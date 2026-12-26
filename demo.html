@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sarah Mitchell — 12-Week Reset · Enpage Demo</title>
+<meta name="description" content="Sample Enpage coach page with working chatbot and booking form.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="index.html">En<span>page</span></a>
+    <div class="nav-links">
+      <a href="#program">Program</a>
+      <a href="#results">Results</a>
+      <a href="#book">Book</a>
+      <a class="btn btn-clay" href="#book">Book my spot</a>
+    </div>
+  </div>
+</nav>
+
+<header class="coach-hero">
+  <div class="wrap coach-grid">
+    <div>
+      <div class="eyebrow">Demo coach page · 5 spots left</div>
+      <h1>Lose 10 kg in 12 weeks, <em>without starving.</em></h1>
+      <p class="lead">I help busy women build a simple food and training routine they can actually stick to. No crash diets. No two-hour workouts. No guilt.</p>
+      <div class="hero-cta">
+        <a class="btn btn-clay" href="#book">Book my spot</a>
+        <a class="btn btn-ghost" href="#" onclick="toggleChat();return false;">Ask a question</a>
+      </div>
+      <div class="proof">
+        <div><b>240+</b><span>Clients coached</span></div>
+        <div><b>9 kg</b><span>Average loss</span></div>
+        <div><b>12 wks</b><span>Program length</span></div>
+      </div>
+    </div>
+
+    <div class="coach-card">
+      <div class="avatar">SM</div>
+      <h2 style="font-size:32px;margin-bottom:4px">Sarah Mitchell</h2>
+      <p style="color:var(--muted);margin-bottom:18px">Online fitness coach · Austin, USA</p>
+      <div class="mrow"><span>Program</span><b>12-Week Reset</b></div>
+      <div class="mrow"><span>Price</span><b>$499</b></div>
+      <div class="mrow"><span>Payment plan</span><b>2 × $260</b></div>
+      <div class="mrow"><span>Next batch</span><b>5 spots left</b></div>
+      <p style="margin-top:20px;color:var(--muted)">Questions? Tap <b style="color:var(--ink)">Chat with us</b> — my assistant replies instantly, day or night.</p>
+    </div>
+  </div>
+</header>
+
+<section id="program">
+  <div class="wrap">
+    <div class="kicker">The program</div>
+    <h2>Simple plan. <em>Serious support.</em></h2>
+    <p class="sub">Everything is built around your life — your schedule, your food, your budget.</p>
+    <div class="grid3">
+      <div class="card"><div class="icon">✦</div><h3>Personal plan</h3><p>Food and training made for your body and your week. Meals you already like, portions that work.</p></div>
+      <div class="card"><div class="icon">◷</div><h3>Weekly check-ins</h3><p>Every week we review progress together and adjust. No plateaus, no guessing.</p></div>
+      <div class="card"><div class="icon">♡</div><h3>Daily support</h3><p>Message me any day of the program. You are never stuck, and never alone in it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="dark">
+  <div class="wrap">
+    <div class="kicker">Client results</div>
+    <h2>Real women. <em>Real change.</em></h2>
+    <p class="sub">Sample testimonials shown for this demo page.</p>
+    <div class="grid3">
+      <div class="card"><p class="quote">"Down 9 kg in 10 weeks. The first plan I could actually follow."</p><p><b>Emily R.</b> · 34, nurse</p></div>
+      <div class="card"><p class="quote">"Sarah replies fast and keeps it simple. Worth every dollar."</p><p><b>Jessica M.</b> · 41, founder</p></div>
+      <div class="card"><p class="quote">"I tried everything before this. This is the one that worked."</p><p><b>Anna K.</b> · 29, teacher</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="book">
+  <div class="wrap">
+    <div class="kicker">Book your spot</div>
+    <h2>Start with <em>one short form.</em></h2>
+    <p class="sub">Fill this in and Sarah will message you with the next steps. No payment on this page.</p>
+    <form id="leadForm">
+      <input id="lname" placeholder="Your name" required>
+      <input id="lphone" placeholder="Phone / WhatsApp number" required>
+      <input id="lemail" type="email" placeholder="Email" required>
+      <select id="lgoal">
+        <option>Goal: Lose weight</option>
+        <option>Goal: Build muscle</option>
+        <option>Goal: Get fit and healthy</option>
+      </select>
+      <button type="submit">Send my details</button>
+    </form>
+    <div id="leads"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <a class="logo" href="index.html">En<span>page</span></a>
+    <div>Enpage — A BrandiQue Venture</div>
+    <div>Demo page. Sarah Mitchell is a sample coach.</div>
+  </div>
+</footer>
+
+<button id="chatBtn" onclick="toggleChat()">Chat with us</button>
+<div id="chat">
+  <div class="chat-head"><b>Sarah's assistant</b><small>Replies instantly · 24/7</small></div>
+  <div id="msgs"></div>
+  <div class="quick">
+    <button onclick="ask('What is the price?')">Price?</button>
+    <button onclick="ask('How long is the program?')">Duration?</button>
+    <button onclick="ask('How do I join?')">How to join?</button>
+  </div>
+  <div class="chat-in">
+    <input id="cin" placeholder="Type your question..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <button onclick="sendMsg()">Send</button>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

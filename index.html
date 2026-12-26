@@ -3,180 +3,202 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sarah Mitchell — Enpage Demo</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-body{background:#0A0C11;color:#fff}
-.top{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid #22263a}
-.logo{font-weight:800;font-size:22px}.logo span{color:#facc15}
-.venture{font-size:12px;color:#9aa3b2}
-.hero{max-width:1080px;margin:0 auto;padding:64px 28px 40px;display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
-.badge{display:inline-block;background:#1a1e2e;color:#facc15;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;margin-bottom:18px}
-h1{font-size:52px;line-height:1.05;margin-bottom:18px}h1 span{color:#facc15}
-.sub{color:#c3cad6;font-size:18px;line-height:1.6;margin-bottom:28px}
-.btn{display:inline-block;background:#facc15;color:#0A0C11;font-weight:800;padding:16px 30px;border-radius:14px;text-decoration:none;font-size:17px}
-.btn2{display:inline-block;border:1px solid #3a405c;color:#fff;font-weight:700;padding:15px 26px;border-radius:14px;text-decoration:none;margin-left:12px}
-.card{background:linear-gradient(160deg,#171b2b,#10131f);border:1px solid #262c44;border-radius:24px;padding:28px}
-.avatar{width:92px;height:92px;border-radius:50%;background:linear-gradient(135deg,#facc15,#f59e0b);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;color:#0A0C11;margin-bottom:16px}
-.card h2{font-size:26px;margin-bottom:6px}.role{color:#9aa3b2;margin-bottom:18px}
-.row{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid #262c44;color:#c3cad6}.row b{color:#fff}
-.section{max-width:1080px;margin:0 auto;padding:30px 28px}
-.section h2{font-size:34px;margin-bottom:20px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.box{background:#121623;border:1px solid #262c44;border-radius:20px;padding:24px}
-.box h3{margin-bottom:10px;color:#facc15}.box p{color:#c3cad6;line-height:1.6}
-.price{font-size:40px;font-weight:800}.price small{font-size:16px;color:#9aa3b2}
-form{display:grid;gap:12px;max-width:560px}
-input,select{padding:15px;border-radius:12px;border:1px solid #333a55;background:#0f1220;color:#fff;font-size:16px}
-button{background:#facc15;color:#0A0C11;font-weight:800;padding:16px;border:0;border-radius:12px;font-size:17px;cursor:pointer}
-#leads{margin-top:18px;color:#c3cad6}
-footer{text-align:center;color:#9aa3b2;padding:36px 20px;border-top:1px solid #22263a;margin-top:40px}
-footer b{color:#fff}
-#chatBtn{position:fixed;right:22px;bottom:22px;background:#facc15;color:#0A0C11;border-radius:999px;padding:16px 24px;font-weight:800;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:10}
-#chat{position:fixed;right:22px;bottom:92px;width:min(380px,calc(100vw - 44px));height:520px;background:#121623;border:1px solid #333a55;border-radius:22px;display:none;flex-direction:column;overflow:hidden;z-index:11;box-shadow:0 24px 60px rgba(0,0,0,.55)}
-#chat.open{display:flex}
-.chatHead{background:#171b2b;padding:16px 18px;font-weight:800}.chatHead small{display:block;color:#9aa3b2;font-weight:500;margin-top:2px}
-#msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.45;font-size:15px}
-.bot{background:#1d2236;align-self:flex-start}.me{background:#facc15;color:#0A0C11;align-self:flex-end}
-.quick{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 10px}
-.quick button{background:#1d2236;color:#fff;padding:9px 12px;font-size:13px;border-radius:999px}
-.chatIn{display:flex;gap:8px;padding:12px;border-top:1px solid #262c44}
-.chatIn input{flex:1}.chatIn button{padding:12px 18px}
-@media(max-width:800px){.hero{grid-template-columns:1fr}h1{font-size:40px}.grid{grid-template-columns:1fr}.btn2{margin:12px 0 0}}
-</style>
+<title>Enpage — Your enquiry page, chatbot and booking in one link</title>
+<meta name="description" content="Enpage gives coaches one premium link: program page, 24/7 chatbot, booking and a leads list. A BrandiQue Venture.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<header class="top">
-  <div class="logo">En<span>page</span></div>
-  <div class="venture">A BrandiQue Venture</div>
+
+<nav class="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="index.html">En<span>page</span></a>
+    <div class="nav-links">
+      <a href="#problem">Problem</a>
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="demo.html">Live demo</a>
+      <a class="btn" href="#pricing">Get my page</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">Now onboarding founding coaches</div>
+      <h1>Every enquiry answered. <em>Every client captured.</em></h1>
+      <p class="lead">Enpage gives you one premium link for your bio: your program, your price, your results, a booking form — and a chatbot that answers questions and collects client details while you sleep.</p>
+      <div class="hero-cta">
+        <a class="btn btn-clay" href="demo.html">See the live demo</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+      <div class="proof">
+        <div><b>24/7</b><span>Chatbot replies</span></div>
+        <div><b>1 link</b><span>For bio, stories &amp; DMs</span></div>
+        <div><b>3 days</b><span>From payment to live</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="screen-head">
+          <div class="avatar">SM</div>
+          <h3>Sarah Mitchell</h3>
+          <p>Online fitness coach · Austin, USA</p>
+        </div>
+        <div class="screen-body">
+          <div class="mrow"><span>Program</span><b>12-Week Reset</b></div>
+          <div class="mrow"><span>Price</span><b>$499</b></div>
+          <div class="mrow"><span>Next batch</span><b>5 spots left</b></div>
+          <div class="chatbox">
+            <div class="bubble me">Hi, how much is the program?</div>
+            <div class="bubble">It's $499 for 12 weeks, or 2 payments of $260. Want me to save your spot?</div>
+            <div class="bubble me">Yes please!</div>
+          </div>
+          <a class="btn btn-clay" href="demo.html">Book my spot</a>
+        </div>
+      </div>
+    </div>
+  </div>
 </header>
 
-<section class="hero">
-  <div>
-    <div class="badge">Demo coach page</div>
-    <h1>Lose 10 kg in 12 weeks, <span>without starving.</span></h1>
-    <p class="sub">I help busy women build a simple food and training routine they can actually stick to. No crash diets. No 2-hour workouts.</p>
-    <a class="btn" href="#book">Book my spot</a>
-    <a class="btn2" href="#" onclick="toggleChat();return false;">Ask a question</a>
-  </div>
-  <div class="card">
-    <div class="avatar">SM</div>
-    <h2>Sarah Mitchell</h2>
-    <div class="role">Online fitness coach · Austin, USA</div>
-    <div class="row"><span>Program</span><b>12-Week Reset</b></div>
-    <div class="row"><span>Price</span><b>$499</b></div>
-    <div class="row"><span>Clients coached</span><b>240+</b></div>
-    <div class="row"><span>Next batch</span><b>5 spots left</b></div>
-  </div>
-</section>
-
-<section class="section">
-  <h2>What you get</h2>
-  <div class="grid">
-    <div class="box"><h3>Personal plan</h3><p>Food and training plan made for your body, your schedule and your budget.</p></div>
-    <div class="box"><h3>Weekly check-ins</h3><p>Every week we review your progress and adjust the plan together.</p></div>
-    <div class="box"><h3>Daily support</h3><p>Message me any day. You never feel stuck or alone in the program.</p></div>
+<section id="problem">
+  <div class="wrap">
+    <div class="kicker">The problem</div>
+    <h2>Your DMs are full. <em>Your calendar isn't.</em></h2>
+    <p class="sub">People ask the price at midnight. You reply the next afternoon. By then, they've joined someone else. Enpage fixes the gap between interest and booking.</p>
+    <div class="grid3">
+      <div class="card">
+        <div class="icon">◷</div>
+        <h3>Late replies lose clients</h3>
+        <p>Most enquiries come outside working hours. A reply 12 hours later is usually a lost sale.</p>
+      </div>
+      <div class="card">
+        <div class="icon">✎</div>
+        <h3>Same questions, every day</h3>
+        <p>Price, duration, how to join — you type the same answers again and again instead of coaching.</p>
+      </div>
+      <div class="card">
+        <div class="icon">⌖</div>
+        <h3>Details scattered everywhere</h3>
+        <p>Names in DMs, numbers in stories, emails nowhere. No single list of people who want to join.</p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="section">
-  <h2>Client results</h2>
-  <div class="grid">
-    <div class="box"><p>"Down 9 kg in 10 weeks. First plan I could actually follow."</p><p><b>— Emily R.</b></p></div>
-    <div class="box"><p>"Sarah replies fast and keeps it simple. Worth every dollar."</p><p><b>— Jessica M.</b></p></div>
-    <div class="box"><p>"I tried everything before. This is the one that worked."</p><p><b>— Anna K.</b></p></div>
+<section id="how" class="dark">
+  <div class="wrap">
+    <div class="kicker">How it works</div>
+    <h2>One link. <em>Three quiet jobs done.</em></h2>
+    <p class="sub">Put your Enpage link in your bio, your stories and your DM replies. It works while you coach, train and sleep.</p>
+    <div class="grid3">
+      <div class="card">
+        <div class="step-num">01</div>
+        <h3>They open your page</h3>
+        <p>Your photo, program, price and client results — presented like a premium brand, not a form.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">02</div>
+        <h3>The chatbot answers</h3>
+        <p>Price, duration, joining, results — answered instantly, in your words, at 2 in the afternoon or 2 in the morning.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">03</div>
+        <h3>You get the lead</h3>
+        <p>Name, phone, email and goal land in your private leads list. You message warm clients, not cold strangers.</p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="section" id="book">
-  <h2>Book your spot</h2>
-  <p class="sub">Fill this in. Sarah will message you with the next steps.</p>
-  <form id="leadForm">
-    <input id="lname" placeholder="Your name" required>
-    <input id="lphone" placeholder="Phone / WhatsApp number" required>
-    <input id="lemail" type="email" placeholder="Email" required>
-    <select id="lgoal">
-      <option>Goal: Lose weight</option>
-      <option>Goal: Build muscle</option>
-      <option>Goal: Get fit and healthy</option>
-    </select>
-    <button type="submit">Send my details</button>
-  </form>
-  <div id="leads"></div>
+<section id="features">
+  <div class="wrap">
+    <div class="kicker">Features</div>
+    <h2>Everything a coach page needs. <em>Nothing it doesn't.</em></h2>
+    <p class="sub">No website builder to learn. No plugins. We set it up for you, in your brand, and keep it running.</p>
+    <div class="grid3">
+      <div class="card"><div class="icon">✦</div><h3>Premium coach page</h3><p>Your story, program, price and results in a page that builds trust before the first message.</p></div>
+      <div class="card"><div class="icon">☰</div><h3>24/7 chatbot</h3><p>Trained on your program details. Answers the questions clients actually ask, instantly.</p></div>
+      <div class="card"><div class="icon">✓</div><h3>Booking form</h3><p>Name, phone, email and goal in under a minute. No account needed for your client.</p></div>
+      <div class="card"><div class="icon">▦</div><h3>Private leads list</h3><p>Every enquiry in one dashboard. Only you see your clients. Ever.</p></div>
+      <div class="card"><div class="icon">⬡</div><h3>Your own link</h3><p><b>enpage.brandique.in/your-name</b> — short enough for a bio, clean enough for a story.</p></div>
+      <div class="card"><div class="icon">♡</div><h3>Done for you</h3><p>Send us your details on a form. We build, test and hand over your page in about 3 days.</p></div>
+    </div>
+  </div>
 </section>
 
-<footer><b>Enpage</b> — A BrandiQue Venture<br>Demo page. Sarah Mitchell is a sample coach.</footer>
-
-<button id="chatBtn" onclick="toggleChat()">Chat with us</button>
-<div id="chat">
-  <div class="chatHead">Sarah's assistant<small>Replies instantly · 24/7</small></div>
-  <div id="msgs"></div>
-  <div class="quick">
-    <button onclick="ask('What is the price?')">Price?</button>
-    <button onclick="ask('How long is the program?')">Duration?</button>
-    <button onclick="ask('How do I join?')">How to join?</button>
+<section id="pricing">
+  <div class="wrap">
+    <div class="kicker">Pricing</div>
+    <h2>One client pays for it. <em>The rest is profit.</em></h2>
+    <p class="sub">Simple, honest pricing. No percentage of your sales. No lock-in tricks.</p>
+    <div class="grid2">
+      <div class="price-card featured">
+        <h3>Setup — one time</h3>
+        <div class="price">$499</div>
+        <p>Your complete Enpage, built for you.</p>
+        <ul class="tick">
+          <li>Premium coach page in your brand</li>
+          <li>Chatbot trained on your program</li>
+          <li>Booking form + private leads list</li>
+          <li>Your own Enpage link</li>
+          <li>Live in about 3 days</li>
+        </ul>
+        <a class="btn btn-clay" href="demo.html">See what you get</a>
+      </div>
+      <div class="price-card">
+        <h3>Care plan — monthly</h3>
+        <div class="price">$49<small> / month</small></div>
+        <p>We keep your page fast, updated and working.</p>
+        <ul class="tick">
+          <li>Hosting and maintenance included</li>
+          <li>Price, dates and content updates</li>
+          <li>Chatbot answer improvements</li>
+          <li>Message support, no calls needed</li>
+          <li>Cancel anytime</li>
+        </ul>
+        <a class="btn btn-ghost" href="#faq">Read the FAQ</a>
+      </div>
+    </div>
   </div>
-  <div class="chatIn">
-    <input id="cin" placeholder="Type your question..." onkeydown="if(event.key==='Enter')send()">
-    <button onclick="send()">Send</button>
-  </div>
-</div>
+</section>
 
-<script>
-const msgs=document.getElementById('msgs');
-let greeted=false;
-function toggleChat(){
-  const c=document.getElementById('chat');
-  c.classList.toggle('open');
-  if(c.classList.contains('open')&&!greeted){
-    greeted=true;
-    add("Hi! I'm Sarah's assistant. Ask me about the price, the program, or how to join.",'bot');
-  }
-}
-function add(t,who){
-  const d=document.createElement('div');d.className='msg '+who;d.textContent=t;
-  msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
-}
-function reply(q){
-  q=q.toLowerCase();
-  if(q.includes('price')||q.includes('cost')||q.includes('much'))
-    return "The 12-Week Reset program is $499. You can also pay in 2 parts of $260. Want me to save your spot?";
-  if(q.includes('long')||q.includes('duration')||q.includes('week'))
-    return "The program runs for 12 weeks, with weekly check-ins and daily message support.";
-  if(q.includes('join')||q.includes('book')||q.includes('start')||q.includes('spot'))
-    return "Easy. Fill the short form on this page with your name and number, and Sarah will message you with the next steps. Only 5 spots are left in this batch.";
-  if(q.includes('food')||q.includes('diet')||q.includes('eat'))
-    return "No starving and no crash diet. Sarah builds a simple food plan around meals you already like.";
-  if(q.includes('result')||q.includes('lose')||q.includes('kg'))
-    return "Most clients lose 6 to 10 kg in the 12 weeks when they follow the plan. Emily lost 9 kg in 10 weeks.";
-  if(q.includes('hi')||q.includes('hello'))
-    return "Hello! Ask me about the price, the program, or how to join.";
-  return "Good question. Sarah can answer that personally — leave your name and number in the form on this page and she will message you. Or ask me about price, duration, or joining.";
-}
-function ask(q){add(q,'me');setTimeout(()=>add(reply(q),'bot'),450);}
-function send(){
-  const i=document.getElementById('cin');
-  if(!i.value.trim())return;
-  ask(i.value.trim());i.value='';
-}
-document.getElementById('leadForm').addEventListener('submit',function(e){
-  e.preventDefault();
-  const lead={
-    name:document.getElementById('lname').value,
-    phone:document.getElementById('lphone').value,
-    email:document.getElementById('lemail').value,
-    goal:document.getElementById('lgoal').value
-  };
-  const all=JSON.parse(localStorage.getItem('enpage_leads')||'[]');
-  all.push(lead);
-  localStorage.setItem('enpage_leads',JSON.stringify(all));
-  document.getElementById('leads').innerHTML=
-    "<b style='color:#facc15'>Done, "+lead.name+".</b> Your details are saved. Sarah will message you soon.<br><br>"+
-    "<b>Coach leads list (demo):</b><br>"+
-    all.map((l,i)=>(i+1)+". "+l.name+" · "+l.phone+" · "+l.email+" · "+l.goal).join("<br>");
-  this.reset();
-});
-</script>
+<section id="faq">
+  <div class="wrap">
+    <div class="kicker">FAQ</div>
+    <h2>Questions, <em>answered plainly.</em></h2>
+    <p class="sub"></p>
+    <div class="faq">
+      <details><summary>Do I need a website already?</summary><p>No. Enpage is your page. If you later want your own domain, we can connect it — you only pay the domain cost.</p></details>
+      <details><summary>What does the chatbot say?</summary><p>Only what you approve: your price, program length, how to join, results and common questions. Anything else, it politely asks the client to leave their details for you.</p></details>
+      <details><summary>Who sees my leads?</summary><p>Only you. Every coach has a separate page and a separate private leads list.</p></details>
+      <details><summary>How do we work together?</summary><p>By message and form only — no calls. You fill a short form, pay securely, and we deliver your page in about 3 days.</p></details>
+      <details><summary>What if it doesn't work for me?</summary><p>The care plan can be cancelled anytime. Your page and your leads list stay yours.</p></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cta">
+      <h2>Stop losing clients<br>to slow replies.</h2>
+      <p>See exactly what your clients will see — try the live demo page and its chatbot.</p>
+      <a class="btn" href="demo.html">Open the live demo</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <a class="logo" href="index.html">En<span>page</span></a>
+    <div>Enpage — A BrandiQue Venture</div>
+    <div>Built for coaches, everywhere.</div>
+  </div>
+</footer>
+
 </body>
 </html>
