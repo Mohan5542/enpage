@@ -243,3 +243,33 @@ function creatorReply(q) {
 }
 function ask(q) { addMsg(q, 'me'); setTimeout(() => addMsg(creatorReply(q), 'bot'), 450); }
 function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.value.trim()); i.value = ''; }
+
+// Fast navigation: prefetch pages + active link + mobile bottom nav
+(function () {
+  const pages = ['index.html','how-it-works.html','features.html','pricing.html','faq.html','demo.html','signin.html'];
+  const here = location.pathname.split('/').pop() || 'index.html';
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    if (a.getAttribute('href') === here) a.classList.add('active');
+  });
+  const prefetch = href => {
+    if (document.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
+    const l = document.createElement('link');
+    l.rel = 'prefetch'; l.href = href; document.head.appendChild(l);
+  };
+  // prefetch everything when browser is idle -> clicks feel instant
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 400));
+  idle(() => pages.forEach(p => { if (p !== here) prefetch(p); }));
+  document.querySelectorAll('a[href$=".html"]').forEach(a => {
+    const go = () => prefetch(a.getAttribute('href'));
+    a.addEventListener('pointerenter', go, { once: true });
+    a.addEventListener('touchstart', go, { once: true, passive: true });
+  });
+  // mobile bottom navigation (app-like)
+  const nav = document.createElement('nav');
+  nav.className = 'bottom-nav';
+  nav.innerHTML = [
+    ['index.html','⌂','Home'],['features.html','✦','Features'],
+    ['pricing.html','◈','Pricing'],['demo.html','▶','Demo'],['signin.html','◉','Sign in']
+  ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
+  document.body.appendChild(nav);
+})();
