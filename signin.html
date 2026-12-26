@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — Enpage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css"></head><body>
+<nav class="nav"><div class="wrap nav-in">
+<a class="logo" href="index.html">En<span>page</span></a>
+<div class="nav-links">
+<a href="how-it-works.html">How it works</a><a href="features.html">Features</a>
+<a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a><a href="demo.html">Live demo</a>
+<a href="signin.html">Sign in</a><a class="btn" href="signin.html">Get my page</a>
+</div></div></nav>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="tabs">
+      <button id="tabIn" class="on" type="button">Sign in</button>
+      <button id="tabUp" type="button">Create account</button>
+    </div>
+    <h1 id="authTitle">Welcome back</h1>
+    <p class="sub2" id="authSub">Sign in to edit your page, check leads and share your link.</p>
+    <form id="authForm">
+      <div id="nameRow" style="display:none">
+        <label>Your name</label>
+        <input id="cname" placeholder="e.g. Sarah Mitchell">
+      </div>
+      <label>Email</label>
+      <input id="email" type="email" placeholder="you@email.com" required>
+      <label>Password</label>
+      <input id="pass" type="password" placeholder="Your password" required>
+      <button id="authBtn" type="submit" style="margin-top:20px">Sign in</button>
+    </form>
+    <div class="err" id="authErr"></div>
+    <p style="color:var(--muted);font-size:14px;margin-top:20px;text-align:center">
+      Visitors never need an account. Only creators sign in.</p>
+  </div>
+</div>
+
+<footer><div class="wrap">
+<div class="foot-grid">
+<div class="foot-brand"><a class="logo" href="index.html">En<span>page</span></a>
+<p>Your enquiry page, chatbot and booking in one premium link. Built for coaches who would rather coach than answer the same DM all day.</p></div>
+<div><h4>Product</h4><a href="how-it-works.html">How it works</a><a href="features.html">Features</a><a href="pricing.html">Pricing</a><a href="demo.html">Live demo</a></div>
+<div><h4>For coaches</h4><a href="features.html">Fitness coaches</a><a href="features.html">Business coaches</a><a href="features.html">Life coaches</a><a href="features.html">Nutrition coaches</a></div>
+<div><h4>Company</h4><a href="faq.html">FAQ</a><a href="signin.html">Sign in</a><a href="signin.html">Get my page</a><a href="demo.html">See a coach page</a></div>
+</div>
+<div class="foot-bottom"><div>© 2026 Enpage — A BrandiQue Venture</div>
+<div>Every enquiry answered. Every client captured.</div></div>
+</div></footer>
+<script src="assets/platform.js"></script>
+</body></html>

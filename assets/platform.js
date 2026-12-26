@@ -1,0 +1,245 @@
+// Enpage platform (demo build): sign in, creator details, payment step,
+// publish, share link, public creator page with its own chatbot.
+// Data lives in this browser until the free backend is connected.
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+const users = () => store.get('enpage_users', {});
+const pages = () => store.get('enpage_pages', {});
+const session = () => store.get('enpage_session', null);
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function slug(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+/* ---------- sign in page ---------- */
+if ($('authForm')) {
+  let mode = 'in';
+  const setMode = m => {
+    mode = m;
+    $('tabIn').classList.toggle('on', m === 'in');
+    $('tabUp').classList.toggle('on', m === 'up');
+    $('nameRow').style.display = m === 'up' ? 'block' : 'none';
+    $('authTitle').textContent = m === 'up' ? 'Create your Enpage' : 'Welcome back';
+    $('authSub').textContent = m === 'up'
+      ? 'Sign up, fill your details, pay, and your page goes live with your own share link.'
+      : 'Sign in to edit your page, check leads and share your link.';
+    $('authBtn').textContent = m === 'up' ? 'Create account' : 'Sign in';
+  };
+  $('tabIn').onclick = () => setMode('in');
+  $('tabUp').onclick = () => setMode('up');
+  if (location.hash === '#up') setMode('up');
+
+  $('authForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = $('email').value.trim().toLowerCase();
+    const pass = $('pass').value;
+    const all = users();
+    const err = $('authErr');
+    err.style.display = 'none';
+    if (mode === 'up') {
+      if (all[email]) { err.textContent = 'Account already exists. Please sign in.'; err.style.display = 'block'; return; }
+      all[email] = { name: $('cname').value.trim(), pass, details: null, paid: false };
+      store.set('enpage_users', all);
+    } else {
+      if (!all[email] || all[email].pass !== pass) {
+        err.textContent = 'Wrong email or password. New here? Create an account.';
+        err.style.display = 'block'; return;
+      }
+    }
+    store.set('enpage_session', email);
+    location.href = 'dashboard.html';
+  });
+}
+
+/* ---------- dashboard ---------- */
+if ($('dashForm')) {
+  const email = session();
+  if (!email || !users()[email]) location.href = 'signin.html';
+  const me = () => users()[email];
+  $('hello').textContent = 'Hello, ' + (me().name || 'Creator');
+  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = 'index.html'; };
+
+  const F = ['name','username','role','city','headline','about','program','price','duration','spots','results','instagram','youtube','whatsapp','extra'];
+  const d = me().details || {};
+  F.forEach(f => { if ($(f)) $(f).value = d[f] || (f === 'name' ? me().name || '' : ''); });
+  if (!$('username').value && me().name) $('username').value = slug(me().name);
+
+  const shareUrl = () => location.origin + location.pathname.replace('dashboard.html', '') + 'creator.html?u=' + slug($('username').value);
+  const showShare = () => {
+    if (me().paid && me().details) {
+      $('sharePanel').style.display = 'block';
+      $('shareLink').value = shareUrl();
+      $('viewMine').href = shareUrl();
+    }
+  };
+  showShare();
+
+  $('copyBtn').onclick = async () => {
+    const link = $('shareLink').value;
+    try { await navigator.clipboard.writeText(link); }
+    catch { $('shareLink').select(); document.execCommand('copy'); }
+    $('copyBtn').textContent = 'Copied';
+    setTimeout(() => $('copyBtn').textContent = 'Copy link', 1800);
+  };
+
+  $('dashForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const details = {};
+    F.forEach(f => details[f] = $(f).value.trim());
+    details.username = slug(details.username || details.name);
+    const all = users();
+    all[email].details = details;
+    all[email].name = details.name;
+    store.set('enpage_users', all);
+    $('payPanel').style.display = me().paid ? 'none' : 'block';
+    $('savedOk').style.display = 'block';
+    $('savedOk').textContent = me().paid
+      ? 'Saved. Your live page is updated.'
+      : 'Details saved. Complete payment below to publish your page.';
+    if (me().paid) publish();
+    $('payPanel').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  function publish() {
+    const all = users();
+    const details = all[email].details;
+    const p = pages();
+    p[details.username] = { ...details, email, leads: (p[details.username] || {}).leads || [] };
+    store.set('enpage_pages', p);
+    showShare();
+    renderLeads();
+  }
+
+  $('payForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const all = users();
+    all[email].paid = true;
+    store.set('enpage_users', all);
+    $('payPanel').style.display = 'none';
+    publish();
+    $('savedOk').style.display = 'block';
+    $('savedOk').textContent = 'Payment done. Your page is live — copy your share link below.';
+    $('sharePanel').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  function renderLeads() {
+    const u = me().details && me().details.username;
+    const leads = (u && pages()[u] && pages()[u].leads) || [];
+    $('leadsList').innerHTML = leads.length
+      ? leads.map((l, i) => `<div class="lead-row"><div><b>${esc(l.name)}</b> <span>· ${esc(l.phone)}</span></div><span>${esc(l.email)}</span><span class="tag">New</span></div>`).join('')
+      : '<p style="color:var(--muted)">No leads yet. Share your link — enquiries from your page will appear here.</p>';
+  }
+  renderLeads();
+}
+
+/* ---------- public creator page ---------- */
+if ($('creatorRoot')) {
+  const u = slug(new URLSearchParams(location.search).get('u') || '');
+  const page = pages()[u];
+  if (!page) {
+    $('creatorRoot').innerHTML = `<section><div class="wrap" style="text-align:center">
+      <h1 style="font-size:44px">This page is <em>not live yet.</em></h1>
+      <p class="lead" style="margin:18px auto 30px">The creator may not have published it, or the link is wrong.</p>
+      <a class="btn btn-clay" href="signin.html">Create your own Enpage</a></div></section>`;
+    $('chatBtn').style.display = 'none';
+  } else {
+    document.title = page.name + ' — ' + (page.program || 'Enpage');
+    const initials = page.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    const links = [
+      page.instagram && `<a href="${esc(page.instagram)}" target="_blank" rel="noopener">Instagram</a>`,
+      page.youtube && `<a href="${esc(page.youtube)}" target="_blank" rel="noopener">YouTube</a>`,
+      page.whatsapp && `<a href="https://wa.me/${esc(page.whatsapp.replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>`
+    ].filter(Boolean).join('');
+    $('creatorRoot').innerHTML = `
+    <header class="coach-hero"><div class="wrap coach-grid">
+      <div>
+        <div class="eyebrow">${esc(page.role || 'Coach')}${page.city ? ' · ' + esc(page.city) : ''}</div>
+        <h1>${esc(page.headline || page.name)}</h1>
+        <p class="lead">${esc(page.about || '')}</p>
+        <div class="hero-cta">
+          <a class="btn btn-clay" href="#book">Book my spot</a>
+          <a class="btn btn-ghost" href="#" onclick="toggleChat();return false;">Ask a question</a>
+        </div>
+        ${links ? `<div class="creator-links">${links}</div>` : ''}
+      </div>
+      <div class="coach-card">
+        <div class="avatar">${esc(initials)}</div>
+        <h2 style="font-size:30px;margin-bottom:4px">${esc(page.name)}</h2>
+        <p style="color:var(--muted);margin-bottom:16px">${esc(page.role || '')}${page.city ? ' · ' + esc(page.city) : ''}</p>
+        ${page.program ? `<div class="mrow"><span>Program</span><b>${esc(page.program)}</b></div>` : ''}
+        ${page.price ? `<div class="mrow"><span>Price</span><b>${esc(page.price)}</b></div>` : ''}
+        ${page.duration ? `<div class="mrow"><span>Duration</span><b>${esc(page.duration)}</b></div>` : ''}
+        ${page.spots ? `<div class="mrow"><span>Spots</span><b>${esc(page.spots)}</b></div>` : ''}
+      </div>
+    </div></header>
+    ${page.results ? `<section class="dark"><div class="wrap">
+      <div class="kicker">Results</div>
+      <h2>What clients <em>achieve.</em></h2>
+      <p class="big-quote" style="text-align:left;margin:0">${esc(page.results)}</p>
+    </div></section>` : ''}
+    <section id="book"><div class="wrap">
+      <div class="kicker">Book your spot</div>
+      <h2>Start with <em>one short form.</em></h2>
+      <p class="sub">Fill this in and ${esc(page.name.split(' ')[0])} will message you with the next steps.</p>
+      <form id="leadForm">
+        <input id="lname" placeholder="Your name" required>
+        <input id="lphone" placeholder="Phone / WhatsApp number" required>
+        <input id="lemail" type="email" placeholder="Email" required>
+        <button type="submit">Send my details</button>
+      </form>
+      <div id="leads"></div>
+    </div></section>`;
+
+    // chatbot answers only for this creator
+    window.__creator = page;
+    $('chatHeadName').textContent = page.name.split(' ')[0] + "'s assistant";
+
+    $('leadForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const lead = { name: $('lname').value, phone: $('lphone').value, email: $('lemail').value };
+      const p = pages();
+      p[u].leads = p[u].leads || [];
+      p[u].leads.push(lead);
+      store.set('enpage_pages', p);
+      $('leads').innerHTML = `<b style="color:var(--clay)">Done, ${esc(lead.name)}.</b> Your details are saved. ${esc(page.name.split(' ')[0])} will message you soon.`;
+      e.target.reset();
+    });
+  }
+}
+
+/* chatbot (creator page) */
+let greeted = false;
+function toggleChat() {
+  const c = $('chat'); if (!c) return;
+  c.classList.toggle('open');
+  if (c.classList.contains('open') && !greeted) {
+    greeted = true;
+    const p = window.__creator || {};
+    addMsg(`Hi! I'm ${esc((p.name || 'the coach').split(' ')[0])}'s assistant. Ask me about the price, the program, or how to join.`, 'bot');
+  }
+}
+function addMsg(t, who) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who; d.textContent = t;
+  $('msgs').appendChild(d); $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+function creatorReply(q) {
+  const p = window.__creator || {};
+  const first = (p.name || 'the coach').split(' ')[0];
+  q = q.toLowerCase();
+  if (/(price|cost|much|pay|fee)/.test(q))
+    return p.price ? `The ${p.program || 'program'} is ${p.price}. Want me to save your spot? Fill the short form on this page.` : `Please leave your details in the form and ${first} will share the price personally.`;
+  if (/(long|duration|week|month)/.test(q))
+    return p.duration ? `The program runs for ${p.duration}.` : `Leave your details in the form and ${first} will explain the full schedule.`;
+  if (/(join|book|start|spot|sign)/.test(q))
+    return `Easy — fill the form on this page with your name and number, and ${first} will message you with the next steps.${p.spots ? ' ' + p.spots + '.' : ''}`;
+  if (/(result|work|success|achiev)/.test(q))
+    return p.results || `${first} will happily share client results — leave your details in the form.`;
+  if (/(hi|hello|hey)/.test(q))
+    return `Hello! Ask me about the price, the program, or how to join.`;
+  if (p.extra) return p.extra + ` For anything else, leave your details in the form and ${first} will reply personally.`;
+  return `Good question — ${first} can answer that personally. Leave your name and number in the form on this page. Or ask me about price, duration, or joining.`;
+}
+function ask(q) { addMsg(q, 'me'); setTimeout(() => addMsg(creatorReply(q), 'bot'), 450); }
+function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.value.trim()); i.value = ''; }
