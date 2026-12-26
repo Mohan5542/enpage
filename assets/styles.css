@@ -176,3 +176,65 @@ body{background:
 .big-quote em{color:var(--clay)}
 @media(max-width:1100px){.fc1,.fc2{display:none}}
 @media(max-width:900px){.hero h1{font-size:46px}.dash-stats{grid-template-columns:1fr}.big-quote{font-size:28px}.compare th,.compare td{padding:14px 16px;font-size:14px}}
+
+/* mobile compact */
+@media(max-width:640px){
+  .wrap{padding:0 18px}
+  .nav-in{padding-top:12px;padding-bottom:12px}
+  .logo{font-size:23px}
+  .nav-links{gap:14px}
+  .nav-links .btn{padding:10px 18px;font-size:14px}
+  .hero{padding:44px 0 40px}
+  .coach-hero{padding:40px 0 30px}
+  h1,.hero h1{font-size:35px;letter-spacing:-.8px;margin-bottom:15px}
+  h2{font-size:28px;margin-bottom:12px}
+  .lead{font-size:16px;margin-bottom:24px}
+  .sub{font-size:15.5px;margin-bottom:30px}
+  section{padding:46px 0}
+  .eyebrow{font-size:12px;padding:6px 13px;margin-bottom:16px}
+  .kicker{font-size:11px;margin-bottom:10px}
+  .hero-cta{gap:10px;margin-bottom:26px}
+  .hero-cta .btn{padding:13px 22px;font-size:15px}
+  .proof{gap:22px}
+  .proof b{font-size:22px}
+  .proof span{font-size:12px}
+  .card{padding:22px;border-radius:18px}
+  .card h3{font-size:17px}
+  .card p{font-size:14.5px}
+  .icon{width:44px;height:44px;font-size:20px;margin-bottom:13px}
+  .phone{border-radius:34px;padding:10px}
+  .screen{border-radius:26px}
+  .screen-head{padding:20px 19px 14px}
+  .screen-body{padding:16px 19px 19px}
+  .avatar{width:54px;height:54px;font-size:19px}
+  .screen-head h3{font-size:21px}
+  .mrow{font-size:14px;padding:9px 0}
+  .bubble{font-size:13.5px;padding:10px 12px}
+  .marquee{padding:14px 0}
+  .marquee-track{font-size:16px}
+  .step-num{font-size:40px}
+  .price-card{padding:26px;border-radius:22px}
+  .price{font-size:44px}
+  .tick{gap:9px;font-size:14.5px}
+  details{padding:17px 19px}
+  summary{font-size:15.5px}
+  details p{font-size:14.5px}
+  .cta{padding:36px 22px;border-radius:26px}
+  .cta p{font-size:15.5px}
+  .dash{border-radius:22px;padding:9px}
+  .dash-head{padding:15px 18px}
+  .dash-stats{padding:16px 18px 2px;gap:11px}
+  .stat{padding:15px}
+  .stat b{font-size:28px}
+  .lead-row{padding:13px 18px;font-size:14px}
+  .big-quote{font-size:24px}
+  .coach-card{padding:24px;border-radius:22px}
+  input,select{padding:14px 15px;font-size:15px}
+  form button{padding:15px;font-size:16px}
+  footer{padding:32px 0;font-size:13.5px}
+  #chatBtn{right:16px;bottom:16px;padding:14px 22px;font-size:15px}
+  #chat{right:16px;bottom:82px;width:calc(100vw - 32px);height:min(520px,72vh)}
+  .page-hero{padding:46px 0 10px}
+}
+.page-hero{padding:76px 0 16px}
+@media(max-width:640px){.page-hero h1{font-size:34px!important}.page-hero{padding:42px 0 6px}}
