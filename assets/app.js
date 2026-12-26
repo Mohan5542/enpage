@@ -70,3 +70,19 @@ if (form) {
     this.reset();
   });
 }
+
+// Scroll reveal + animated counters (landing page)
+document.querySelectorAll('section .card, section h2, .dash, .compare, .price-card, .big-quote').forEach(el => el.classList.add('reveal'));
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    e.target.querySelectorAll('[data-count]').forEach(n => {
+      const target = +n.dataset.count; let cur = 0;
+      const step = Math.max(1, Math.round(target / 40));
+      const t = setInterval(() => { cur += step; if (cur >= target) { cur = target; clearInterval(t); } n.textContent = cur; }, 28);
+    });
+    io.unobserve(e.target);
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
