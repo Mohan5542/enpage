@@ -533,3 +533,6 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
   const m=document.cookie.match(/googtrans=\/en\/([a-z-]+)/);
   if(m&&['ar','ur','he','fa'].includes(m[1]))document.documentElement.dir='rtl';
 })();
+
+// v28 header shadow on scroll
+addEventListener('scroll',()=>document.body.classList.toggle('scrolled',scrollY>24),{passive:true});
