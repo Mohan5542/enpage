@@ -408,3 +408,86 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     };
   }
 })();
+
+// v13: custom pill menus, mobile account icon, bottom nav hides near footer
+(function () {
+  const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>';
+  const USER = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  const SYM = {USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
+
+  function buildPills() {
+    const box = document.querySelector('.head-selects');
+    if (!box || box.dataset.pills) return;
+    const selects = box.querySelectorAll('select');
+    if (selects.length < 2) return;
+    box.dataset.pills = '1';
+    selects.forEach((sel, idx) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'pill-wrap';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'pill-btn';
+      const menu = document.createElement('div');
+      menu.className = 'pill-menu';
+      const paintBtn = () => {
+        const v = sel.value;
+        btn.innerHTML = idx === 0
+          ? GLOBE + '<span>' + v.toUpperCase().replace('ZH-CN','中文') + '</span><span class="chev">▾</span>'
+          : '<span>' + (SYM[v] || '') + ' ' + v + '</span><span class="chev">▾</span>';
+      };
+      [...sel.options].forEach(o => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'pill-item' + (o.value === sel.value ? ' sel' : '');
+        const full = o.dataset.full || o.textContent;
+        item.innerHTML = '<span class="tick">✓</span><span>' + full + '</span><span class="code">' +
+          (idx === 0 ? o.value.toUpperCase() : (SYM[o.value] || '') + ' ' + o.value) + '</span>';
+        item.onclick = () => {
+          menu.classList.remove('open');
+          if (sel.value !== o.value) {
+            sel.value = o.value;
+            sel.dispatchEvent(new Event('change'));
+            paintBtn();
+            menu.querySelectorAll('.pill-item').forEach(x => x.classList.remove('sel'));
+            item.classList.add('sel');
+          }
+        };
+        menu.appendChild(item);
+      });
+      btn.onclick = e => {
+        e.stopPropagation();
+        document.querySelectorAll('.pill-menu.open').forEach(m => { if (m !== menu) m.classList.remove('open'); });
+        menu.classList.toggle('open');
+      };
+      paintBtn();
+      wrap.appendChild(btn); wrap.appendChild(menu);
+      box.appendChild(wrap);
+    });
+    document.addEventListener('click', () =>
+      document.querySelectorAll('.pill-menu.open').forEach(m => m.classList.remove('open')));
+    // mobile account icon after selectors
+    if (!box.querySelector('.mob-account')) {
+      let name = null;
+      try {
+        const email = JSON.parse(localStorage.getItem('enpage_session') || 'null');
+        const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
+        if (email && users[email]) name = users[email].name || 'Account';
+      } catch (e) {}
+      const a = document.createElement('a');
+      a.className = 'mob-account notranslate';
+      a.href = name ? 'dashboard.html' : 'signin.html';
+      a.title = name ? 'Account' : 'Sign in';
+      a.setAttribute('aria-label', a.title);
+      a.innerHTML = name ? '<b>' + name.trim()[0].toUpperCase() + '</b>' : USER;
+      (document.querySelector('.nav')||box).appendChild(a);
+    }
+  }
+  setTimeout(buildPills, 140);
+
+  // bottom nav hides when footer is visible
+  const nav = document.querySelector('.bottom-nav');
+  const footer = document.querySelector('footer');
+  if (nav && footer && 'IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e =>
+      nav.classList.toggle('hide', e.isIntersecting)), {threshold: 0.08}).observe(footer);
+  }
+})();

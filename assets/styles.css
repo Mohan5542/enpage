@@ -624,3 +624,56 @@ body{top:0!important}
   .hv-f3{right:0}
   .hv-float{padding:11px 14px}
 }
+
+/* ===== v13 custom pills, mobile account icon, bottom-nav hide ===== */
+.head-selects select{display:none!important}
+.pill-wrap{position:relative}
+.pill-btn{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:8px 13px;font:inherit;font-weight:800;font-size:12.5px;color:var(--ink);
+  cursor:pointer;box-shadow:0 4px 14px rgba(28,25,23,.06);transition:.2s}
+.pill-btn:hover{border-color:#FDBA74;transform:translateY(-1px)}
+.pill-btn svg{width:15px;height:15px;stroke:var(--clay)}
+.pill-btn .chev{font-size:9px;color:var(--muted)}
+.pill-menu{position:absolute;right:0;top:calc(100% + 10px);min-width:215px;max-height:330px;overflow:auto;
+  background:#FFFDF8;border:1px solid var(--line);border-radius:18px;padding:7px;z-index:120;
+  box-shadow:0 30px 70px rgba(28,25,23,.20);opacity:0;transform:translateY(-6px) scale(.98);
+  pointer-events:none;transition:.22s cubic-bezier(.2,.9,.3,1.2)}
+.pill-menu.open{opacity:1;transform:none;pointer-events:auto}
+.pill-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;
+  font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);padding:10px 12px;border-radius:12px;cursor:pointer}
+.pill-item:hover{background:#FFF1E6}
+.pill-item .code{margin-left:auto;color:var(--muted);font-size:12px;font-weight:800}
+.pill-item .tick{color:var(--clay);font-weight:900;visibility:hidden}
+.pill-item.sel{background:#FFF1E6}
+.pill-item.sel .tick{visibility:visible}
+.mob-account{display:none}
+.bottom-nav{transition:transform .35s ease,opacity .35s ease}
+.bottom-nav.hide{transform:translateY(130%);opacity:0;pointer-events:none}
+section[id],footer[id]{scroll-margin-bottom:110px}
+@media(max-width:760px){
+  .mob-account{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
+    border-radius:50%;background:var(--ink);color:#fff!important;text-decoration:none;flex:none;
+    box-shadow:0 8px 20px rgba(28,25,23,.25)}
+  .mob-account svg{width:18px;height:18px;stroke:#fff}
+  .mob-account b{font-size:14px}
+  body{padding-bottom:104px}
+}
+@media(max-width:760px){
+  .pill-btn{padding:7px 10px;font-size:12px;gap:4px}
+  .head-selects{gap:7px!important}
+  .mob-account{width:36px;height:36px}
+}
+@media(max-width:760px){
+  .nav{padding:10px 12px!important;gap:8px}
+  .logo{font-size:21px!important}
+  .head-selects{margin-left:auto}
+  .pill-btn{padding:6px 9px;font-size:11.5px}
+  .mob-account{width:34px;height:34px}
+}
+@media(max-width:760px){
+  .nav{display:flex!important;align-items:center}
+  .nav-links{display:flex!important;align-items:center;margin-left:auto}
+  .nav-links>a{display:none!important}
+  .head-selects{flex:none}
+  .mob-account{display:inline-flex!important}
+}
