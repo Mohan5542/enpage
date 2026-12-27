@@ -380,7 +380,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     if(window.innerWidth>860)return;
     sheet.dataset.moved='1';
     if(!sheet.querySelector('.sheet-title')){
-      const t=document.createElement('div');t.className='sheet-title';t.textContent='Menu';
+      const t=document.createElement('div');t.className='sheet-title';t.remove();
       sheet.prepend(t);
     }
     const holder=document.createElement('div');holder.className='sheet-selects';

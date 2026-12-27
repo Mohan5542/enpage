@@ -883,3 +883,19 @@ footer .logo{font-size:30px}
 .sheet-selects .pill-wrap{flex:1}
 .sheet-selects .pill-btn{width:100%;justify-content:center;padding:13px}
 .sheet-selects .pill-menu{left:0;right:0;min-width:0}
+
+/* v33 premium compact menu, signin left hamburger right */
+@media(max-width:860px){
+  .nav{gap:9px}
+  .mob-account{order:2;margin-left:auto;height:38px;padding:0 15px;font-size:13px;
+    background:linear-gradient(135deg,#26201B,#171310);box-shadow:0 10px 24px rgba(23,19,16,.28)}
+  .hamburger{order:3;width:40px;height:40px;background:#FFFDF8;
+    box-shadow:0 8px 20px rgba(28,25,23,.10)}
+}
+.menu-sheet{inset:82px 14px auto auto;width:min(320px,calc(100vw - 28px));
+  padding:10px;border-radius:24px;background:rgba(255,253,248,.96);backdrop-filter:blur(18px);
+  box-shadow:0 30px 70px rgba(28,25,23,.22)}
+.menu-sheet .sheet-title{display:none}
+.menu-sheet a{min-height:46px;font-size:15px;padding:0 14px;border-radius:13px}
+.sheet-selects{margin:10px 2px 2px;padding-top:12px;gap:8px}
+.sheet-selects .pill-btn{padding:11px;font-size:12.5px}
