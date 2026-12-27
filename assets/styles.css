@@ -731,3 +731,20 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .card:has(.step-num){display:flex;flex-direction:column;height:100%}
 .step-num{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
   border-radius:13px;background:#FFF1E6;font-size:17px;font-weight:700;margin-bottom:14px}
+
+/* v21 timeline, comparison stacked, chatbot highlight */
+table.compare td:first-child{font-weight:800;white-space:nowrap}
+table.compare td{padding-top:16px;padding-bottom:16px;line-height:1.45}
+.card-hero{background:linear-gradient(160deg,#FFF7ED,#FFEDD5);border-color:#FDBA74;position:relative;
+  box-shadow:0 24px 55px rgba(194,65,12,.16)}
+.card-hero .tag{position:absolute;top:16px;right:16px}
+@media(min-width:900px){.card-hero{grid-column:span 2}}
+@media(max-width:640px){
+  table.compare,table.compare tbody,table.compare tr,table.compare td{display:block;width:100%}
+  table.compare tr:first-child{display:none}
+  table.compare tr{background:#FFFDF8;border:1px solid var(--line);border-radius:18px;
+    padding:14px 18px;margin-bottom:12px}
+  table.compare td{border:0!important;padding:5px 0;font-size:15px}
+  table.compare td.yes::before{content:"✓ ";font-weight:900;color:#166534}
+  table.compare td.no::before{content:"✕ ";font-weight:900;color:#B91C1C}
+}
