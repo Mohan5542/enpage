@@ -794,3 +794,12 @@ details[open] summary::after{transform:rotate(45deg)}
 .sticky-pay{display:none;position:fixed;left:14px;right:14px;bottom:96px;z-index:90;border:0;cursor:pointer;
   background:linear-gradient(135deg,#EA580C,#C2410C);color:#fff;font:inherit;font-weight:800;font-size:15px;
   padding:16px;border-radius:18px;box-shadow:0 20px 45px rgba(194,65,12,.4)}
+
+/* v26 typing dots, social icons */
+.msg.typing{letter-spacing:3px;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.creator-links{display:flex;gap:10px;margin-top:18px}
+.creator-links a{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;
+  border-radius:50%;border:1px solid var(--line);background:#FFFDF8;color:var(--ink)}
+.creator-links a:hover{border-color:#FDBA74;color:var(--clay)}
+.creator-links svg{width:20px;height:20px}

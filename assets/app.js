@@ -15,7 +15,7 @@ function addMsg(text, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who;
   d.textContent = text;
-  msgs.appendChild(d);
+  msgs.appendChild(d); return d;
   msgs.scrollTop = msgs.scrollHeight;
 }
 
@@ -40,7 +40,7 @@ function botReply(q) {
 
 function ask(q) {
   addMsg(q, 'me');
-  setTimeout(() => addMsg(botReply(q), 'bot'), 450);
+  const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(botReply(q),'bot');},650);
 }
 
 function sendMsg() {

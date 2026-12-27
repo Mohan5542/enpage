@@ -138,18 +138,21 @@ if ($('creatorRoot')) {
   const u = slug(new URLSearchParams(location.search).get('u') || '');
   const page = pages()[u];
   if (!page) {
-    $('creatorRoot').innerHTML = `<section><div class="wrap" style="text-align:center">
-      <h1 style="font-size:44px">This page is <em>not live yet.</em></h1>
-      <p class="lead" style="margin:18px auto 30px">The creator may not have published it, or the link is wrong.</p>
-      <a class="btn btn-clay" href="signin/">Create your own Enpage</a></div></section>`;
+    document.querySelector('footer')?.remove();
+    setInterval(()=>document.querySelector('.bottom-nav')?.remove(),300);
+    $('creatorRoot').innerHTML = `<section><div class="wrap" style="text-align:center;padding:40px 0">
+      <div class="logo" style="font-size:30px;margin-bottom:14px">En<span style="color:#C2410C">page</span></div>
+      <h1 style="font-size:30px">This page is coming soon.</h1>
+      <p class="lead" style="margin:14px auto 26px;font-size:16px">Please check the link, or message the coach for their latest page.</p>
+      </div></section>`;
     $('chatBtn').style.display = 'none';
   } else {
     document.title = page.name + ' — ' + (page.program || 'Enpage');
     const initials = page.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
     const links = [
-      page.instagram && `<a href="${esc(page.instagram)}" target="_blank" rel="noopener">Instagram</a>`,
-      page.youtube && `<a href="${esc(page.youtube)}" target="_blank" rel="noopener">YouTube</a>`,
-      page.whatsapp && `<a href="https://wa.me/${esc(page.whatsapp.replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>`
+      page.instagram && `<a href="${esc(page.instagram)}" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>`,
+      page.youtube && `<a href="${esc(page.youtube)}" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></a>`,
+      page.whatsapp && `<a href="https://wa.me/${esc(page.whatsapp.replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-16.6 4.2L3 21l4.9-1.3A9 9 0 0 1 21 12z"/></svg></a>`
     ].filter(Boolean).join('');
     $('creatorRoot').innerHTML = `
     <header class="coach-hero"><div class="wrap coach-grid">
@@ -222,7 +225,7 @@ function toggleChat() {
 function addMsg(t, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = t;
-  $('msgs').appendChild(d); $('msgs').scrollTop = $('msgs').scrollHeight;
+  $('msgs').appendChild(d); return d; $('msgs').scrollTop = $('msgs').scrollHeight;
 }
 function creatorReply(q) {
   const p = window.__creator || {};
@@ -241,7 +244,7 @@ function creatorReply(q) {
   if (p.extra) return p.extra + ` For anything else, leave your details in the form and ${first} will reply personally.`;
   return `Good question — ${first} can answer that personally. Leave your name and number in the form on this page. Or ask me about price, duration, or joining.`;
 }
-function ask(q) { addMsg(q, 'me'); setTimeout(() => addMsg(creatorReply(q), 'bot'), 450); }
+function ask(q) { addMsg(q, 'me'); const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(creatorReply(q),'bot');},650); }
 function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.value.trim()); i.value = ''; }
 
 // Fast navigation: prefetch pages + active link + mobile bottom nav
