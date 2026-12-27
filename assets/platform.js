@@ -491,3 +491,36 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
       nav.classList.toggle('hide', e.isIntersecting)), {threshold: 0.08}).observe(footer);
   }
 })();
+
+// v25 dashboard steps progress, sticky pay, toast + QR
+(function(){
+  const fill=document.getElementById('stepsFill');
+  if(fill){
+    const upd=()=>{
+      const ids=['name','username','headline','instagram','extra'];
+      const done=ids.filter(id=>{const e=document.getElementById(id);return e&&e.value.trim();}).length;
+      fill.style.width=Math.max(12,done/ids.length*100)+'%';
+      document.querySelectorAll('.steps-bar span').forEach((s,i)=>s.classList.toggle('on',i<=Math.floor(done/2)));
+    };
+    document.addEventListener('input',upd);setTimeout(upd,300);
+  }
+  const copy=document.getElementById('copyBtn');
+  if(copy){
+    copy.addEventListener('click',()=>{
+      const t=document.createElement('div');t.className='toast';t.textContent='Link copied ✓';
+      document.body.appendChild(t);setTimeout(()=>t.classList.add('show'),30);
+      setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),350);},2200);
+      const link=document.getElementById('shareLink').value;
+      const qr=document.getElementById('qrBox');
+      if(qr&&link)qr.innerHTML='<img alt="QR code for your Enpage link" width="150" height="150" style="border-radius:16px;border:1px solid #E7DED2" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data='+encodeURIComponent(link)+'"><p style="color:var(--muted);font-size:13px;margin-top:8px">Scan to open your page — print it, story it, share it.</p>';
+    });
+  }
+  const pay=document.getElementById('payPanel');
+  if(pay){
+    const bar=document.createElement('button');bar.className='sticky-pay';bar.type='button';
+    bar.textContent='Continue to payment — $548';
+    bar.onclick=()=>pay.scrollIntoView({behavior:'smooth',block:'start'});
+    document.body.appendChild(bar);
+    setInterval(()=>{bar.style.display=(pay.style.display!=='none'&&window.innerWidth<760)?'block':'none';},600);
+  }
+})();

@@ -778,3 +778,19 @@ details[open] summary::after{transform:rotate(45deg)}
 .field-err{border-color:#DC2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)!important}
 .err{color:#B91C1C;font-weight:700}
 #authTitle{font-size:clamp(24px,4vw,32px);line-height:1.2}
+
+/* v25 dashboard steps, toast, sticky pay */
+.steps-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.steps-bar span{font-size:12.5px;font-weight:800;color:var(--muted);background:#FFF7ED;
+  border:1px solid var(--line);padding:7px 13px;border-radius:999px}
+.steps-bar span.on{background:linear-gradient(135deg,#EA580C,#C2410C);color:#fff;border-color:transparent}
+.steps-progress{height:8px;background:#F3E8D8;border-radius:99px;overflow:hidden;margin-bottom:20px}
+.steps-progress i{display:block;height:100%;width:12%;border-radius:99px;
+  background:linear-gradient(90deg,#F59E0B,#C2410C);transition:width .5s ease}
+.toast{position:fixed;left:50%;bottom:110px;transform:translate(-50%,20px);z-index:200;
+  background:#171310;color:#fff;font-weight:800;font-size:14px;padding:13px 22px;border-radius:999px;
+  opacity:0;transition:.35s ease;box-shadow:0 20px 45px rgba(0,0,0,.3)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sticky-pay{display:none;position:fixed;left:14px;right:14px;bottom:96px;z-index:90;border:0;cursor:pointer;
+  background:linear-gradient(135deg,#EA580C,#C2410C);color:#fff;font:inherit;font-weight:800;font-size:15px;
+  padding:16px;border-radius:18px;box-shadow:0 20px 45px rgba(194,65,12,.4)}
