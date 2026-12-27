@@ -899,3 +899,19 @@ footer .logo{font-size:30px}
 .menu-sheet a{min-height:46px;font-size:15px;padding:0 14px;border-radius:13px}
 .sheet-selects{margin:10px 2px 2px;padding-top:12px;gap:8px}
 .sheet-selects .pill-btn{padding:11px;font-size:12.5px}
+
+/* v34 premium menu sheet, no bottom nav */
+.bottom-nav{display:none!important}
+body{padding-bottom:0!important}
+.menu-sheet{inset:82px 12px auto;width:min(340px,calc(100vw - 24px));padding:14px;
+  border-radius:30px;background:linear-gradient(165deg,#211B16,#171310);border:1px solid #37302A;
+  box-shadow:0 40px 90px rgba(23,19,16,.45)}
+.menu-sheet a{color:#FFF7ED;min-height:54px;font-size:16.5px;padding:0 16px;border-radius:17px;
+  font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:.2px}
+.menu-sheet a:hover,.menu-sheet a:active{background:rgba(234,88,12,.18)}
+.menu-sheet a::after{content:"→";color:#F59E0B;font-family:Inter,sans-serif;font-size:17px}
+.sheet-selects{border-top:1px solid #37302A;margin:12px 2px 2px;padding-top:14px}
+.sheet-selects .pill-btn{background:rgba(255,255,255,.07);border-color:#453B32;color:#FFF7ED;
+  padding:14px;border-radius:16px}
+.sheet-selects .pill-btn svg{stroke:#F59E0B}
+.sheet-selects .pill-btn .chev{color:#B8AEA2}
