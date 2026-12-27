@@ -582,3 +582,41 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   }
   setTimeout(move,350);addEventListener('resize',move);
 })();
+
+// v36 backdrop blur, animated menu, 3-column picker popup
+(function(){
+  const sheet=document.querySelector('.menu-sheet');
+  const burger=document.querySelector('.hamburger');
+  if(sheet&&burger&&!document.querySelector('.menu-backdrop')){
+    const bd=document.createElement('div');bd.className='menu-backdrop';
+    document.body.appendChild(bd);
+    const sync=()=>bd.classList.toggle('open',sheet.classList.contains('open'));
+    burger.addEventListener('click',()=>setTimeout(sync,10));
+    bd.onclick=()=>{sheet.classList.remove('open');bd.classList.remove('open');};
+    sheet.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
+      sheet.classList.remove('open');bd.classList.remove('open');}));
+  }
+  // picker popup replaces dropdown menus
+  function popupFor(sel,title){
+    let pop=document.querySelector('.picker-popup');
+    if(!pop){pop=document.createElement('div');pop.className='picker-popup';document.body.appendChild(pop);}
+    pop.innerHTML='<div class="picker-card"><h3>'+title+'</h3><div class="picker-grid">'+
+      [...sel.options].map(o=>'<button data-v="'+o.value+'" class="'+(o.value===sel.value?'sel':'')+'">'+
+        (o.dataset.full||o.textContent)+'</button>').join('')+'</div></div>';
+    pop.classList.add('open');
+    pop.onclick=e=>{if(e.target===pop)pop.classList.remove('open');};
+    pop.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      pop.classList.remove('open');
+      if(sel.value!==b.dataset.v){sel.value=b.dataset.v;sel.dispatchEvent(new Event('change'));}
+      document.querySelector('.menu-sheet')?.classList.remove('open');
+      document.querySelector('.menu-backdrop')?.classList.remove('open');
+      setTimeout(()=>location.reload(),60);
+    });
+  }
+  setTimeout(()=>{
+    const sels=document.querySelectorAll('.head-selects select');
+    document.querySelectorAll('.pill-btn').forEach((btn,i)=>{
+      btn.onclick=e=>{e.stopPropagation();popupFor(sels[i],i===0?'Choose language':'Choose country / currency');};
+    });
+  },600);
+})();
