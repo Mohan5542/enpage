@@ -116,3 +116,90 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(nav);
 })();
+
+
+// Language + currency selectors (header), country-based pricing
+(function () {
+  const LANGS = [['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['it','Italiano'],['nl','Nederlands'],['ru','Русский'],['tr','Türkçe'],['ar','العربية'],['hi','हिन्दी'],['bn','বাংলা'],['ta','தமிழ்'],['te','తెలుగు'],['ur','اردو'],['id','Bahasa Indonesia'],['ja','日本語'],['ko','한국어'],['zh-CN','中文'],['vi','Tiếng Việt'],['th','ไทย'],['pl','Polski'],['sv','Svenska'],['da','Dansk'],['no','Norsk'],['fi','Suomi'],['el','Ελληνικά'],['he','עברית'],['fa','فارسی'],['ms','Bahasa Melayu']];
+  // currency: [code, symbol, approx rate per USD, label]
+  const CUR = {
+    USD:['$','1','USA $'], EUR:['€','0.92','Europe €'], GBP:['£','0.79','UK £'],
+    INR:['₹','84','India ₹'], AUD:['A$','1.52','Australia A$'], CAD:['C$','1.36','Canada C$'],
+    AED:['د.إ','3.67','UAE د.إ'], SGD:['S$','1.34','Singapore S$'], JPY:['¥','155','Japan ¥'],
+    BRL:['R$','5.1','Brazil R$'], ZAR:['R','18.2','South Africa R'], NZD:['NZ$','1.66','New Zealand NZ$'],
+    CHF:['CHF','0.88','Switzerland CHF'], KRW:['₩','1360','Korea ₩'], MXN:['MX$','17.1','Mexico MX$']
+  };
+  const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN'};
+  let cur = localStorage.getItem('enpage_currency');
+  if (!cur) {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    cur = TZ_CUR[tz] || (tz.startsWith('Europe/') ? 'EUR' : 'USD');
+  }
+  const fmt = (usd, code) => {
+    const [sym, rate] = CUR[code];
+    let v = usd * parseFloat(rate);
+    v = v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v);
+    return sym + v.toLocaleString('en-US');
+  };
+  function applyCurrency(code) {
+    localStorage.setItem('enpage_currency', code);
+    document.querySelectorAll('[data-usd]').forEach(el => {
+      el.textContent = fmt(parseFloat(el.dataset.usd), code) + (el.dataset.suffix || '');
+    });
+  }
+  // tag price texts for conversion
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (/\$(499|49|548)\b/.test(walker.currentNode.textContent)) nodes.push(walker.currentNode);
+  nodes.forEach(n => {
+    const frag = document.createDocumentFragment();
+    n.textContent.split(/(\$499|\$49|\$548)/g).forEach(part => {
+      const m = part.match(/^\$(499|49|548)$/);
+      if (m) {
+        const s = document.createElement('span');
+        s.dataset.usd = m[1]; s.textContent = part; frag.appendChild(s);
+      } else frag.appendChild(document.createTextNode(part));
+    });
+    n.parentNode.replaceChild(frag, n);
+  });
+
+  // header selectors
+  const navLinks = document.querySelector('.nav-links');
+  if (navLinks) {
+    const box = document.createElement('div');
+    box.className = 'head-selects notranslate';
+    const langSel = document.createElement('select');
+    langSel.title = 'Language';
+    LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; langSel.appendChild(o); });
+    const curLang = (document.cookie.match(/googtrans=\/en\/([a-zA-Z-]+)/) || [])[1] || 'en';
+    langSel.value = curLang;
+    langSel.onchange = () => {
+      const v = langSel.value;
+      document.cookie = 'googtrans=/en/' + v + ';path=/';
+      document.cookie = 'googtrans=/en/' + v + ';path=/;domain=' + location.hostname;
+      location.reload();
+    };
+    const curSel = document.createElement('select');
+    curSel.title = 'Country / currency';
+    Object.entries(CUR).forEach(([code, v]) => {
+      const o = document.createElement('option'); o.value = code; o.textContent = v[2]; curSel.appendChild(o);
+    });
+    curSel.value = cur;
+    curSel.onchange = () => applyCurrency(curSel.value);
+    box.append(langSel, curSel);
+    navLinks.insertBefore(box, navLinks.querySelector('.btn'));
+  }
+  applyCurrency(cur);
+
+  // Google Translate engine (full-page, every language above)
+  const holder = document.createElement('div');
+  holder.id = 'google_translate_element';
+  holder.style.display = 'none';
+  document.body.appendChild(holder);
+  window.googleTranslateElementInit = function () {
+    new google.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+  };
+  const s = document.createElement('script');
+  s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+  document.head.appendChild(s);
+})();
