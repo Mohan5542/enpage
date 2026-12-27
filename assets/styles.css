@@ -555,3 +555,28 @@ body{top:0!important}
   .head-selects select{max-width:92px;padding:7px 8px;font-size:12px}
   .nav-in{gap:8px}
 }
+
+/* ===== v11 phone height, compact selectors, eye, account ===== */
+.phone{max-width:400px}
+.screen-head{padding:18px 22px 12px}
+.screen-head .avatar{width:50px;height:50px;font-size:18px;margin-bottom:8px}
+.screen-head h3{font-size:21px}
+.screen-body{padding:14px 22px 18px}
+.mrow{padding:8px 0;font-size:14.5px}
+.chatbox{padding:12px;margin:12px 0}
+.bubble{padding:9px 12px;font-size:13.5px;margin-bottom:7px}
+.head-selects select{max-width:74px;padding:7px 8px;font-size:12.5px}
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:52px}
+.eye-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  background:transparent;border:0;cursor:pointer;font-size:19px;padding:8px;color:var(--muted);line-height:1}
+.account-chip{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff!important;
+  padding:8px 16px 8px 9px;border-radius:999px;font-weight:700;font-size:13.5px;text-decoration:none}
+.account-chip i{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#EA580C,#D97706);
+  display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#fff}
+@media(max-width:760px){
+  .phone{max-width:330px}
+  .head-selects select{max-width:64px}
+  .account-chip span{display:none}
+  .account-chip{padding:7px}
+}

@@ -203,3 +203,51 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
   document.head.appendChild(s);
 })();
+
+
+// v11: compact selectors, account chip when logged in, password eye
+(function () {
+  // shorten selector labels after they are built
+  setTimeout(() => {
+    document.querySelectorAll('.head-selects select').forEach(sel => {
+      [...sel.options].forEach(o => {
+        if (/^[A-Z]{3}$/.test(o.value) || o.value.length <= 5 && /^[a-z-]+$/.test(o.value)) {
+          o.dataset.full = o.textContent;
+          o.textContent = o.value.toUpperCase().replace('ZH-CN', '中文');
+        }
+      });
+    });
+  }, 60);
+
+  // logged-in header: Account chip instead of Sign in
+  try {
+    const email = JSON.parse(localStorage.getItem('enpage_session') || 'null');
+    const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
+    if (email && users[email]) {
+      const name = users[email].name || 'Account';
+      document.querySelectorAll('.nav-links a[href="signin.html"]').forEach(a => {
+        const chip = document.createElement('a');
+        chip.href = 'dashboard.html';
+        chip.className = 'account-chip notranslate';
+        chip.innerHTML = '<i>' + name.trim()[0].toUpperCase() + '</i><span>' + name.split(' ')[0] + '</span>';
+        a.replaceWith(chip);
+      });
+      document.querySelectorAll('.bottom-nav a[href="signin.html"]').forEach(a => {
+        a.href = 'dashboard.html';
+        a.innerHTML = '<b>◉</b>Account';
+      });
+    }
+  } catch (e) {}
+
+  // password eye toggle
+  const eye = document.getElementById('eyeBtn');
+  const pass = document.getElementById('pass');
+  if (eye && pass) {
+    eye.onclick = () => {
+      const show = pass.type === 'password';
+      pass.type = show ? 'text' : 'password';
+      eye.textContent = show ? '🙈' : '👁';
+      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    };
+  }
+})();
