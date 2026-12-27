@@ -253,32 +253,23 @@ function creatorReply(q) {
 function ask(q) { addMsg(q, 'me'); const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(creatorReply(q),'bot');},650); }
 function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.value.trim()); i.value = ''; }
 
-// Fast navigation: prefetch pages + active link + mobile bottom nav
+// Clean active nav + root-absolute mobile links (no stale prefetch caching)
 (function () {
-  const pages = ['./','how-it-works/','features/','pricing/','faq/','demo/','signin/'];
-  const here = location.pathname.split('/').pop() || './';
-  document.querySelectorAll('.nav-links a').forEach(a => {
-    if (a.getAttribute('href') === here) a.classList.add('active');
-  });
-  const prefetch = href => {
-    if (document.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
-    const l = document.createElement('link');
-    l.rel = 'prefetch'; l.href = href; document.head.appendChild(l);
+  const norm = p => {
+    let s = (p || '/').replace(/\/index\.html$/i, '/').replace(/\.html$/i, '/');
+    if (!s.endsWith('/')) s += '/';
+    return s;
   };
-  // prefetch everything when browser is idle -> clicks feel instant
-  const idle = window.requestIdleCallback || (f => setTimeout(f, 400));
-  idle(() => pages.forEach(p => { if (p !== here) prefetch(p); }));
-  document.querySelectorAll('a[href$=".html"]').forEach(a => {
-    const go = () => prefetch(a.getAttribute('href'));
-    a.addEventListener('pointerenter', go, { once: true });
-    a.addEventListener('touchstart', go, { once: true, passive: true });
+  const here = norm(location.pathname);
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    const href = norm(a.getAttribute('href') || '/');
+    a.classList.toggle('active', href === here);
   });
-  // mobile bottom navigation (app-like)
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
   nav.innerHTML = [
-    ['./','⌂','Home'],['features/','✦','Features'],
-    ['pricing/','◈','Pricing'],['demo/','▶','Demo'],['signin/','◉','Sign in']
+    ['/','⌂','Home'],['/features/','✦','Features'],
+    ['/pricing/','◈','Pricing'],['/demo/','▶','Demo'],['/signin/','◉','Sign in']
   ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(nav);
 })();
@@ -348,8 +339,12 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     langSel.value = curLang;
     langSel.onchange = () => {
       const v = langSel.value;
-      document.cookie = 'googtrans=/en/' + v + ';path=/';
-      document.cookie = 'googtrans=/en/' + v + ';path=/;domain=' + location.hostname;
+      if (v === 'en') {
+        document.cookie = 'googtrans=;path=/;max-age=0';
+        document.cookie = 'googtrans=;path=/;domain=' + location.hostname + ';max-age=0';
+      } else {
+        document.cookie = 'googtrans=/en/' + v + ';path=/;max-age=31536000';
+      }
       location.reload();
     };
     const curSel = document.createElement('select');
@@ -363,6 +358,20 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     navLinks.insertBefore(box, navLinks.querySelector('.btn'));
   }
   applyCurrency(cur);
+  window.addEventListener('storage', e => {
+    if (e.key === 'enpage_currency' && e.newValue && CUR[e.newValue]) {
+      applyCurrency(e.newValue);
+      const curSel = document.querySelectorAll('.head-selects select')[1];
+      if (curSel) curSel.value = e.newValue;
+      const curPill = document.querySelectorAll('.pill-btn')[1];
+      if (curPill) curPill.innerHTML = '<span>' + CUR[e.newValue][0] + ' ' + e.newValue + '</span><span class="chev">▾</span>';
+    }
+  });
+  window.addEventListener('pageshow', e => {
+    const saved = localStorage.getItem('enpage_currency');
+    if (saved && CUR[saved]) applyCurrency(saved);
+    if (e.persisted) location.reload();
+  });
 
   // Google Translate engine (full-page, every language above)
   const holder = document.createElement('div');
@@ -405,8 +414,8 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
         chip.innerHTML = '<i>' + esc(name.trim()[0].toUpperCase()) + '</i><span>' + esc(name.split(' ')[0]) + '</span>';
         a.replaceWith(chip);
       });
-      document.querySelectorAll('.bottom-nav a[href="signin/"]').forEach(a => {
-        a.href = 'dashboard/';
+      document.querySelectorAll('.bottom-nav a[href$="signin/"]').forEach(a => {
+        a.href = '/dashboard/';
         a.innerHTML = 'Account';
       });
     }

@@ -8,21 +8,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=43">
+<link rel="stylesheet" href="/assets/styles.css?v=44">
 <meta property="og:title" content="Enpage — Your enquiry page, chatbot and booking in one link"><meta property="og:description" content="Premium coach page, 24/7 chatbot, booking form and private leads list."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"></head>
 <body>
 
 <nav class="nav">
   <div class="wrap nav-in">
-    <a class="logo notranslate" href="./">En<span>page</span></a>
+    <a class="logo notranslate" href="/">En<span>page</span></a>
     <div class="nav-links">
-      <a href="./">Home</a>
-      <a href="how-it-works/">How it works</a>
-      <a href="features/">Features</a>
-      <a href="pricing/">Pricing</a>
-      <a href="faq/">FAQ</a>
-      <a href="demo/">Live demo</a>
-      <a href="signin/">Sign in</a>
+      <a href="/">Home</a>
+      <a href="/how-it-works/">How it works</a>
+      <a href="/features/">Features</a>
+      <a href="/pricing/">Pricing</a>
+      <a href="/faq/">FAQ</a>
+      <a href="/demo/">Live demo</a>
+      <a href="/signin/">Sign in</a>
     </div>
   </div>
 </nav>
@@ -34,8 +34,8 @@
       <h1>Every enquiry answered. <em>Every client captured.</em></h1>
       <p class="lead">Enpage gives you one premium link for your bio: your program, your price, your results, a booking form — and a chatbot that answers questions and collects client details while you sleep.</p>
       <div class="hero-cta">
-        <a class="btn btn-clay" href="demo/">Live demo</a>
-        <a class="btn btn-ghost" href="how-it-works/">How it works</a>
+        <a class="btn btn-clay" href="/demo/">Live demo</a>
+        <a class="btn btn-ghost" href="/how-it-works/">How it works</a>
       </div>
       <div class="proof">
         <div><b>24/7</b><span>Chatbot replies</span></div>
@@ -43,36 +43,66 @@
         <div><b>3 days</b><span>From payment to live</span></div>
       </div>
     </div>
-    <div class="hero-visual">
-      <div class="hv-glow"></div>
-      <div class="hv-card hv-main">
-        <div class="hv-head">
-          <div class="avatar">SM</div>
-          <div><b>Sarah Mitchell</b><span>Online fitness coach · Austin</span></div>
-          <span class="hv-live">Live</span>
+    <div class="hs-stage" id="hsShowcase">
+      <div class="hs-halo" aria-hidden="true"></div>
+      <div class="hs-card">
+        <div class="hs-topbar">
+          <div class="hs-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="hs-url">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>enpage.brandique.in/sarah</span>
+          </div>
+          <span class="hs-live"><i aria-hidden="true"></i>Live</span>
         </div>
-        <div class="hv-rows">
-          <div><span>Program</span><b>12-Week Reset</b></div>
-          <div><span>Price</span><b>$499</b></div>
-          <div><span>Next batch</span><b>5 spots left</b></div>
+
+        <div class="hs-body">
+          <div class="hs-profile">
+            <div class="hs-avatar">SM</div>
+            <div class="hs-meta">
+              <b>Sarah Mitchell</b>
+              <span>Online fitness coach · Austin</span>
+            </div>
+            <span class="hs-badge">12-Week Reset</span>
+          </div>
+
+          <div class="hs-metrics">
+            <div><b>$499</b><span>Program fee</span></div>
+            <div><b>38</b><span>Leads / month</span></div>
+            <div><b>&lt;1 min</b><span>Reply speed</span></div>
+          </div>
+
+          <div class="hs-chat">
+            <div class="hs-chat-lbl">
+              <span>24/7 Assistant Preview</span>
+              <small>Tap to test</small>
+            </div>
+            <p class="hs-msg-me" data-hs-q>How much is the program?</p>
+            <p class="hs-msg-bot" data-hs-a>It's $499 for 12 weeks, or 2 payments of $260. Want me to save your spot?</p>
+            <div class="hs-chips" role="group" aria-label="Quick preview questions">
+              <button type="button" class="hs-chip on" data-hs-chip="price">Price?</button>
+              <button type="button" class="hs-chip" data-hs-chip="duration">Duration?</button>
+              <button type="button" class="hs-chip" data-hs-chip="spots">Spots?</button>
+            </div>
+          </div>
+
+          <div class="hs-actions">
+            <a class="btn btn-clay" href="/demo/#book">Book my spot</a>
+            <a class="btn btn-ghost" href="/demo/">Open live demo</a>
+          </div>
         </div>
-        <div class="hv-chat">
-          <p class="hv-me">Hi, how much is the program?</p>
-          <p class="hv-bot">It's $499 for 12 weeks, or 2 payments of $260. Want me to save your spot?</p>
+
+        <div class="hs-rail">
+          <div class="hs-rail-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+          </div>
+          <div class="hs-rail-txt">
+            <b>New lead captured · Emily R.</b>
+            <span>2:14 AM · 5 spots left in next batch</span>
+          </div>
+          <div class="hs-spark" aria-hidden="true">
+            <i style="height:36%"></i><i style="height:58%"></i><i style="height:46%"></i><i style="height:74%"></i><i style="height:100%"></i>
+          </div>
         </div>
-        <a class="btn btn-clay hv-btn" href="demo/">Book my spot</a>
-      </div>
-      <div class="hv-card hv-float hv-f1">
-        <span class="hv-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
-        <div><b>New lead captured</b><span>Emily R. · just now</span></div>
-      </div>
-      <div class="hv-card hv-float hv-f2">
-        <span class="hv-ic hv-ic2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
-        <div><b>Chatbot replied</b><span>2:14 AM · price question</span></div>
-      </div>
-      <div class="hv-card hv-float hv-f3">
-        <div><b>38 leads</b><span>this month</span></div>
-        <div class="hv-bars"><i style="height:38%"></i><i style="height:55%"></i><i style="height:46%"></i><i style="height:72%"></i><i style="height:100%"></i></div>
       </div>
     </div>
   </div>
@@ -106,7 +136,7 @@
       <div class="card"><div class="step-num">02</div><h3>The chatbot answers</h3><p>Price, duration, joining, results — answered instantly, in your words, at 2 PM or 2 AM.</p></div>
       <div class="card"><div class="step-num">03</div><h3>You get the lead</h3><p>Name, phone, email and goal land in your private leads list. You message warm clients, not cold strangers.</p></div>
     </div>
-    <p style="margin-top:36px"><a class="btn btn-clay" href="how-it-works/">See the full process</a></p>
+    <p style="margin-top:36px"><a class="btn btn-clay" href="/how-it-works/">See the full process</a></p>
   </div>
 </section>
 
@@ -186,7 +216,7 @@
     <div class="cta">
       <h2>Stop losing clients<br>to slow replies.</h2>
       <p>See exactly what your clients will see — try the live demo page and its chatbot.</p>
-      <a class="btn" href="demo/">Open the live demo</a>
+      <a class="btn" href="/demo/">Open the live demo</a>
     </div>
   </div>
 </section>
@@ -195,28 +225,28 @@
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="logo notranslate" href="./">En<span>page</span></a>
+        <a class="logo notranslate" href="/">En<span>page</span></a>
         <p>Your enquiry page, chatbot and booking in one premium link. Built for coaches who would rather coach than answer the same DM all day.</p>
       </div>
       <div>
         <h4>Product</h4>
-        <a href="how-it-works/">How it works</a>
-        <a href="features/">Features</a>
-        <a href="pricing/">Pricing</a>
-        <a href="demo/">Live demo</a>
+        <a href="/how-it-works/">How it works</a>
+        <a href="/features/">Features</a>
+        <a href="/pricing/">Pricing</a>
+        <a href="/demo/">Live demo</a>
       </div>
       <div>
         <h4>For coaches</h4>
-        <a href="features/#fitness">Fitness coaches</a>
-        <a href="features/#business">Business coaches</a>
-        <a href="features/#life">Life coaches</a>
-        <a href="features/#nutrition">Nutrition coaches</a>
+        <a href="/features/#fitness">Fitness coaches</a>
+        <a href="/features/#business">Business coaches</a>
+        <a href="/features/#life">Life coaches</a>
+        <a href="/features/#nutrition">Nutrition coaches</a>
       </div>
       <div>
         <h4>Company</h4>
-        <a href="faq/">FAQ</a>
-        <a href="./">About Enpage</a>
-        <a href="demo/">See a coach page</a>
+        <a href="/faq/">FAQ</a>
+        <a href="/">About Enpage</a>
+        <a href="/demo/">See a coach page</a>
       </div>
     </div>
     <div class="foot-bottom">
@@ -224,7 +254,7 @@
       <div>Every enquiry answered. Every client captured.</div>
     </div>
   </div>
-<div class="foot-legal"><a href="contact/">Contact</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div></footer>
-<script src="assets/app.js?v=43"></script>
+<div class="foot-legal"><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div></footer>
+<script src="/assets/app.js?v=44"></script>
 </body>
 </html>
