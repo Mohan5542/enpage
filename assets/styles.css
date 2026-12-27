@@ -951,3 +951,16 @@ body{padding-bottom:0!important}
 .picker-grid button:hover{border-color:#FDBA74}
 .picker-grid button.sel{background:linear-gradient(135deg,#EA580C,#C2410C);color:#fff;border-color:transparent}
 @media(max-width:520px){.picker-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* v37 light blur, header above backdrop, pills always visible */
+.menu-backdrop{background:rgba(23,19,16,.16);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:118}
+.nav-wrap,header .nav{position:relative;z-index:140}
+.menu-sheet{z-index:135}
+.sheet-selects{display:flex!important}
+.sheet-selects .pill-wrap{display:block!important;flex:1}
+.sheet-selects .pill-btn{display:inline-flex!important;width:100%}
+body>header,header.site-head,.topbar{position:relative;z-index:145}
+nav.nav{z-index:145!important}
+.menu-sheet{background:#FFFDF8!important;opacity:0}
+.menu-sheet.open{opacity:1!important}
+.menu-sheet{z-index:150!important}

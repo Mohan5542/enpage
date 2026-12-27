@@ -620,3 +620,20 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     });
   },600);
 })();
+
+// v37 reliable pill move into sheet (retry until ready)
+(function(){
+  let tries=0;
+  const iv=setInterval(()=>{
+    tries++;
+    const sheet=document.querySelector('.menu-sheet');
+    const pills=document.querySelectorAll('.head-selects .pill-wrap');
+    if(sheet&&pills.length>=2){
+      let holder=sheet.querySelector('.sheet-selects');
+      if(!holder){holder=document.createElement('div');holder.className='sheet-selects';sheet.appendChild(holder);}
+      pills.forEach(p=>holder.appendChild(p));
+      clearInterval(iv);
+    }
+    if(tries>40)clearInterval(iv);
+  },200);
+})();
