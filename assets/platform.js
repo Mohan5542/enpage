@@ -48,17 +48,19 @@ if ($('authForm')) {
       }
     }
     store.set('enpage_session', email);
-    location.href = 'dashboard/';
+    location.href = '/dashboard/';
   });
 }
 
 /* ---------- dashboard ---------- */
 if ($('dashForm')) {
   const email = session();
-  if (!email || !users()[email]) location.href = 'signin/';
+  if (!email || !users()[email]) {
+    location.href = '/signin/';
+  } else {
   const me = () => users()[email];
   $('hello').textContent = 'Hello, ' + (me().name || 'Creator');
-  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = './'; };
+  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = '/'; };
 
   const F = ['name','username','role','city','headline','about','program','price','duration','spots','results','instagram','youtube','whatsapp','extra'];
   const d = me().details || {};
@@ -131,6 +133,7 @@ if ($('dashForm')) {
       : '<p style="color:var(--muted)">No leads yet. Share your link — enquiries from your page will appear here.</p>';
   }
   renderLeads();
+  }
 }
 
 /* ---------- public creator page ---------- */
@@ -225,7 +228,10 @@ function toggleChat() {
 function addMsg(t, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = t;
-  $('msgs').appendChild(d); return d; $('msgs').scrollTop = $('msgs').scrollHeight;
+  const m = $('msgs');
+  m.appendChild(d);
+  m.scrollTop = m.scrollHeight;
+  return d;
 }
 function creatorReply(q) {
   const p = window.__creator || {};
@@ -304,13 +310,20 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
   function applyCurrency(code) {
     localStorage.setItem('enpage_currency', code);
     document.querySelectorAll('[data-usd]').forEach(el => {
-      el.textContent = fmt(parseFloat(el.dataset.usd), code) + (el.dataset.suffix || '');
+      el.textContent = fmt(parseFloat(String(el.dataset.usd).replace(/,/g, '')), code) + (el.dataset.suffix || '');
     });
   }
-  // tag price texts for conversion
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // tag price texts for conversion (skip scripts, styles, and form controls)
+  const skipTags = new Set(['SCRIPT','STYLE','NOSCRIPT','INPUT','TEXTAREA','SELECT','OPTION']);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentElement;
+      if (!p || skipTags.has(p.tagName)) return NodeFilter.FILTER_REJECT;
+      return /\$[0-9][0-9,]*\b/.test(node.textContent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
   const nodes = [];
-  while (walker.nextNode()) if (/\$[0-9][0-9,]*\b/.test(walker.currentNode.textContent)) nodes.push(walker.currentNode);
+  while (walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(n => {
     const frag = document.createDocumentFragment();
     n.textContent.split(/(\$[0-9][0-9,]*)/g).forEach(part => {
@@ -385,11 +398,11 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
     if (email && users[email]) {
       const name = users[email].name || 'Account';
-      document.querySelectorAll('.nav-links a[href="signin/"]').forEach(a => {
+      document.querySelectorAll('.nav-links a[href$="signin/"]').forEach(a => {
         const chip = document.createElement('a');
-        chip.href = 'dashboard/';
+        chip.href = '/dashboard/';
         chip.className = 'account-chip notranslate';
-        chip.innerHTML = '<i>' + name.trim()[0].toUpperCase() + '</i><span>' + name.split(' ')[0] + '</span>';
+        chip.innerHTML = '<i>' + esc(name.trim()[0].toUpperCase()) + '</i><span>' + esc(name.split(' ')[0]) + '</span>';
         a.replaceWith(chip);
       });
       document.querySelectorAll('.bottom-nav a[href="signin/"]').forEach(a => {
@@ -477,10 +490,10 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
       } catch (e) {}
       const a = document.createElement('a');
       a.className = 'mob-account notranslate';
-      a.href = name ? 'dashboard/' : 'signin/';
+      a.href = name ? '/dashboard/' : '/signin/';
       a.title = name ? 'Account' : 'Sign in';
       a.setAttribute('aria-label', a.title);
-      a.innerHTML = name ? '<b>' + name.trim()[0].toUpperCase() + '</b>' : USER;
+      a.innerHTML = name ? '<b>' + esc(name.trim()[0].toUpperCase()) + '</b>' : USER;
       (document.querySelector('.nav')||box).appendChild(a);
     }
   }
@@ -540,14 +553,19 @@ addEventListener('scroll',()=>document.body.classList.toggle('scrolled',scrollY>
 // v31 Escape closes chat/menus, active nav, hamburger sheet
 addEventListener('keydown',e=>{if(e.key==='Escape'){
   document.querySelectorAll('.pill-menu.open').forEach(m=>m.classList.remove('open'));
-  const p=document.getElementById('chatPanel');
+  document.querySelector('.menu-sheet')?.classList.remove('open');
+  document.querySelector('.menu-backdrop')?.classList.remove('open');
+  document.querySelector('.picker-popup')?.classList.remove('open');
+  document.querySelector('.hamburger')?.setAttribute('aria-expanded','false');
+  const p=document.getElementById('chat');
   if(p&&p.classList.contains('open'))toggleChat();
 }});
 (function(){
   const path=location.pathname;
   document.querySelectorAll('.nav-links a').forEach(a=>{
     const href=a.getAttribute('href')||'';
-    if(href&&href!=='./'&&path.includes(href.replace('../','')))a.classList.add('active');
+    if(href&&href!=='./'&&href!=='../'&&href!=='/'&&path.includes(href.replace(/^\.\.\//,'').replace(/^\//,'')))a.classList.add('active');
+    else if((href==='./'||href==='../'||href==='/')&&(path==='/'||path.endsWith('/index.html')))a.classList.add('active');
   });
   // hamburger for mobile
   const nav=document.querySelector('.nav');
@@ -556,34 +574,16 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     b.setAttribute('aria-expanded','false');
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const sheet=document.createElement('div');sheet.className='menu-sheet';
-    const base=location.pathname.includes('/enpage/')&&document.querySelector('.nav-links a[href^="../"]')?'../':'';
-    sheet.innerHTML=['','how-it-works/','features/','pricing/','faq/','demo/','signin/','contact/']
-      .map((h,i)=>'<a href="'+(base+h||base||'./')+'">'+['Home','How it works','Features','Pricing','FAQ','Live demo','Sign in','Contact'][i]+'</a>').join('');
-    b.onclick=()=>{const open=sheet.classList.toggle('open');b.setAttribute('aria-expanded',open);};
+    const routes=['/','/how-it-works/','/features/','/pricing/','/faq/','/demo/','/signin/','/contact/'];
+    const labels=['Home','How it works','Features','Pricing','FAQ','Live demo','Sign in','Contact'];
+    sheet.innerHTML=routes.map((h,i)=>'<a href="'+h+'">'+labels[i]+'</a>').join('');
+    b.onclick=()=>{const open=sheet.classList.toggle('open');b.setAttribute('aria-expanded',String(open));};
     nav.appendChild(b);document.body.appendChild(sheet);
   }
+  if(document.getElementById('chatBtn'))document.querySelector('footer')?.classList.add('has-chat');
 })();
 
-// v32 move language/currency pills into menu sheet on mobile
-(function(){
-  function move(){
-    const sheet=document.querySelector('.menu-sheet');
-    const box=document.querySelector('.head-selects');
-    if(!sheet||!box||sheet.dataset.moved)return;
-    if(window.innerWidth>860)return;
-    sheet.dataset.moved='1';
-    if(!sheet.querySelector('.sheet-title')){
-      const t=document.createElement('div');t.className='sheet-title';t.remove();
-      sheet.prepend(t);
-    }
-    const holder=document.createElement('div');holder.className='sheet-selects';
-    box.querySelectorAll('.pill-wrap').forEach(p=>holder.appendChild(p));
-    sheet.appendChild(holder);
-  }
-  setTimeout(move,350);addEventListener('resize',move);
-})();
-
-// v36 backdrop blur, animated menu, 3-column picker popup
+// v43 backdrop blur, animated menu, picker popup with close btn, responsive pill sync (desktop stays in header!)
 (function(){
   const sheet=document.querySelector('.menu-sheet');
   const burger=document.querySelector('.hamburger');
@@ -592,48 +592,65 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     document.body.appendChild(bd);
     const sync=()=>bd.classList.toggle('open',sheet.classList.contains('open'));
     burger.addEventListener('click',()=>setTimeout(sync,10));
-    bd.onclick=()=>{sheet.classList.remove('open');bd.classList.remove('open');};
+    bd.onclick=()=>{sheet.classList.remove('open');bd.classList.remove('open');burger.setAttribute('aria-expanded','false');};
     sheet.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
-      sheet.classList.remove('open');bd.classList.remove('open');}));
+      sheet.classList.remove('open');bd.classList.remove('open');burger.setAttribute('aria-expanded','false');}));
   }
-  // picker popup replaces dropdown menus
-  function popupFor(sel,title){
+  const SYM={USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
+  const GLOBE='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>';
+  function paintPill(btn,sel,idx){
+    const v=sel.value;
+    btn.innerHTML=idx===0
+      ? GLOBE+'<span>'+v.toUpperCase().replace('ZH-CN','中文')+'</span><span class="chev">▾</span>'
+      : '<span>'+(SYM[v]||'')+' '+v+'</span><span class="chev">▾</span>';
+  }
+  function popupFor(sel,title,idx){
     let pop=document.querySelector('.picker-popup');
     if(!pop){pop=document.createElement('div');pop.className='picker-popup';document.body.appendChild(pop);}
-    pop.innerHTML='<div class="picker-card"><h3>'+title+'</h3><div class="picker-grid">'+
-      [...sel.options].map(o=>'<button data-v="'+o.value+'" class="'+(o.value===sel.value?'sel':'')+'">'+
+    pop.innerHTML='<div class="picker-card"><div class="picker-head"><h3>'+title+'</h3><button type="button" class="picker-close" aria-label="Close">×</button></div><div class="picker-grid">'+
+      [...sel.options].map(o=>'<button type="button" data-v="'+o.value+'" class="'+(o.value===sel.value?'sel':'')+'">'+
         (o.dataset.full||o.textContent)+'</button>').join('')+'</div></div>';
     pop.classList.add('open');
+    pop.querySelector('.picker-close').onclick=()=>pop.classList.remove('open');
     pop.onclick=e=>{if(e.target===pop)pop.classList.remove('open');};
-    pop.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    pop.querySelectorAll('.picker-grid button').forEach(b=>b.onclick=()=>{
       pop.classList.remove('open');
-      if(sel.value!==b.dataset.v){sel.value=b.dataset.v;sel.dispatchEvent(new Event('change'));}
+      if(sel.value!==b.dataset.v){
+        sel.value=b.dataset.v;
+        sel.dispatchEvent(new Event('change'));
+        const pills=document.querySelectorAll('.pill-btn');
+        if(pills[idx])paintPill(pills[idx],sel,idx);
+      }
       document.querySelector('.menu-sheet')?.classList.remove('open');
       document.querySelector('.menu-backdrop')?.classList.remove('open');
-      setTimeout(()=>location.reload(),60);
+      burger?.setAttribute('aria-expanded','false');
     });
   }
-  setTimeout(()=>{
-    const sels=document.querySelectorAll('.head-selects select');
+  function syncPills(){
+    const sheet=document.querySelector('.menu-sheet');
+    const box=document.querySelector('.head-selects');
+    const pills=[...document.querySelectorAll('.pill-wrap')];
+    if(!sheet||!box||pills.length<2)return;
+    const sels=box.querySelectorAll('select');
     document.querySelectorAll('.pill-btn').forEach((btn,i)=>{
-      btn.onclick=e=>{e.stopPropagation();popupFor(sels[i],i===0?'Choose language':'Choose country / currency');};
+      if(!btn.dataset.popBound&&sels[i]){
+        btn.dataset.popBound='1';
+        btn.onclick=e=>{e.stopPropagation();popupFor(sels[i],i===0?'Choose language':'Choose country / currency',i);};
+      }
     });
-  },600);
-})();
-
-// v37 reliable pill move into sheet (retry until ready)
-(function(){
+    if(window.innerWidth<=860){
+      let holder=sheet.querySelector('.sheet-selects');
+      if(!holder){holder=document.createElement('div');holder.className='sheet-selects';sheet.appendChild(holder);}
+      pills.forEach(p=>{if(p.parentElement!==holder)holder.appendChild(p);});
+    } else {
+      pills.forEach(p=>{if(p.parentElement!==box)box.appendChild(p);});
+    }
+  }
   let tries=0;
   const iv=setInterval(()=>{
     tries++;
-    const sheet=document.querySelector('.menu-sheet');
-    const pills=document.querySelectorAll('.head-selects .pill-wrap');
-    if(sheet&&pills.length>=2){
-      let holder=sheet.querySelector('.sheet-selects');
-      if(!holder){holder=document.createElement('div');holder.className='sheet-selects';sheet.appendChild(holder);}
-      pills.forEach(p=>holder.appendChild(p));
-      clearInterval(iv);
-    }
-    if(tries>40)clearInterval(iv);
-  },200);
+    if(document.querySelectorAll('.pill-wrap').length>=2){syncPills();clearInterval(iv);}
+    if(tries>30)clearInterval(iv);
+  },150);
+  addEventListener('resize',syncPills);
 })();
