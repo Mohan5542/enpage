@@ -803,3 +803,17 @@ details[open] summary::after{transform:rotate(45deg)}
   border-radius:50%;border:1px solid var(--line);background:#FFFDF8;color:var(--ink)}
 .creator-links a:hover{border-color:#FDBA74;color:var(--clay)}
 .creator-links svg{width:20px;height:20px}
+
+/* v27 footer light, RTL, tap targets */
+footer p,footer a,footer .foot-note{color:#D8CFC2}
+footer a:hover{color:#fff}
+.btn{white-space:normal;word-break:break-word}
+[dir="rtl"] .nav,[dir="rtl"] .hero-grid,[dir="rtl"] .coach-grid{direction:rtl}
+[dir="rtl"] .lead-row .tag{justify-self:start}
+[dir="rtl"] .pill-menu{right:auto;left:0}
+@media(max-width:760px){
+  footer a{display:flex;align-items:center;min-height:44px}
+  .nav-links a,.bottom-nav a{min-height:44px}
+  details summary{min-height:44px;display:flex;align-items:center;justify-content:space-between}
+  .pill-item{min-height:44px}
+}

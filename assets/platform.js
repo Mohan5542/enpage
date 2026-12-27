@@ -527,3 +527,9 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     setInterval(()=>{bar.style.display=(pay.style.display!=='none'&&window.innerWidth<760)?'block':'none';},600);
   }
 })();
+
+// v27 RTL direction for Arabic/Urdu/Hebrew/Persian
+(function(){
+  const m=document.cookie.match(/googtrans=\/en\/([a-z-]+)/);
+  if(m&&['ar','ur','he','fa'].includes(m[1]))document.documentElement.dir='rtl';
+})();

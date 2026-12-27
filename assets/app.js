@@ -334,3 +334,9 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       nav.classList.toggle('hide', e.isIntersecting)), {threshold: 0.08}).observe(footer);
   }
 })();
+
+// v27 RTL direction for Arabic/Urdu/Hebrew/Persian
+(function(){
+  const m=document.cookie.match(/googtrans=\/en\/([a-z-]+)/);
+  if(m&&['ar','ur','he','fa'].includes(m[1]))document.documentElement.dir='rtl';
+})();
