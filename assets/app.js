@@ -370,3 +370,22 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     nav.appendChild(b);document.body.appendChild(sheet);
   }
 })();
+
+// v32 move language/currency pills into menu sheet on mobile
+(function(){
+  function move(){
+    const sheet=document.querySelector('.menu-sheet');
+    const box=document.querySelector('.head-selects');
+    if(!sheet||!box||sheet.dataset.moved)return;
+    if(window.innerWidth>860)return;
+    sheet.dataset.moved='1';
+    if(!sheet.querySelector('.sheet-title')){
+      const t=document.createElement('div');t.className='sheet-title';t.textContent='Menu';
+      sheet.prepend(t);
+    }
+    const holder=document.createElement('div');holder.className='sheet-selects';
+    box.querySelectorAll('.pill-wrap').forEach(p=>holder.appendChild(p));
+    sheet.appendChild(holder);
+  }
+  setTimeout(move,350);addEventListener('resize',move);
+})();
