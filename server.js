@@ -42,6 +42,10 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get('/favicon.ico', (_req, res) => {
+  res.status(204).end();
+});
+
 app.use((req, res, next) => {
   let cleanPath = '/';
   try {
@@ -65,6 +69,13 @@ app.use((req, res, next) => {
     }
   }
 
+  // Recover nested asset requests (e.g. /pricing/assets/styles.css -> /assets/styles.css).
+  const assetsIdx = segments.indexOf('assets');
+  if (assetsIdx > 0 && assetsIdx < segments.length - 1) {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    return res.redirect(302, '/' + segments.slice(assetsIdx).join('/') + qs);
+  }
+
   next();
 });
 
@@ -81,21 +92,23 @@ app.use(express.static(__dirname, {
   },
 }));
 
-// Recover stale relative paths from cached/nested pages (e.g. /pricing/features/ -> /features/, /enpage/demo/ -> /demo/).
+// Recover stale relative or /enpage/ paths from cached/nested pages.
 app.use((req, res) => {
   const segments = (req.path || '').split('/').filter(Boolean);
+  const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  if (segments.length >= 1 && segments[0] === 'enpage') {
+    const rest = segments.slice(1).filter((s) => s.toLowerCase() !== 'index.html');
+    if (rest.length === 0) return res.redirect(302, '/' + qs);
+    const last = rest[rest.length - 1].replace(/\.html$/i, '');
+    if (KNOWN_PAGES.has(last)) return res.redirect(302, '/' + last + '/' + qs);
+    return res.redirect(302, '/' + qs);
+  }
   if (segments.length >= 2) {
     const last = segments[segments.length - 1].replace(/\.html$/i, '');
-    if (KNOWN_PAGES.has(last)) {
-      const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
-      return res.redirect(302, '/' + last + '/' + qs);
+    if (KNOWN_PAGES.has(last)) return res.redirect(302, '/' + last + '/' + qs);
+    if (last === 'index' && KNOWN_PAGES.has(segments[segments.length - 2])) {
+      return res.redirect(302, '/' + segments[segments.length - 2] + '/' + qs);
     }
-    if (segments[0] === 'enpage' && segments.length === 1) {
-      return res.redirect(302, '/');
-    }
-  }
-  if (segments.length === 1 && segments[0] === 'enpage') {
-    return res.redirect(302, '/');
   }
   return res.status(404).sendFile(path.join(__dirname, '404.html'));
 });
