@@ -983,3 +983,26 @@ body{padding-top:92px}
   .mob-account{order:2;margin-left:auto}
   .hamburger{order:3}
 }
+
+/* v39 header on very top + compact premium mobile everywhere */
+nav.nav{z-index:300!important}
+.menu-sheet{z-index:310!important}
+.menu-backdrop{z-index:290!important}
+.picker-popup{z-index:400!important}
+@media(max-width:860px){
+  body{padding-top:84px;font-size:15px}
+  .wrap{padding-left:18px;padding-right:18px}
+  section{padding:44px 0}
+  h1{font-size:34px!important;line-height:1.12}
+  h2{font-size:26px!important;line-height:1.18}
+  h3{font-size:18px}
+  .lead{font-size:15.5px;line-height:1.6}
+  .btn{padding:13px 20px;font-size:14.5px;border-radius:999px}
+  .card{padding:20px;border-radius:22px}
+  .grid{gap:14px}
+  .kicker{font-size:11px;letter-spacing:.14em}
+  footer{padding:44px 0 28px}
+  input,select,textarea{font-size:16px;padding:13px 14px;border-radius:14px}
+  .stat b{font-size:20px}
+  .price{font-size:38px}
+}
