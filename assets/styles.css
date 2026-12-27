@@ -418,3 +418,40 @@ h1,h2{font-optical-sizing:auto}
   .logo{margin-left:2px}
   .nav-links a::after{display:none!important}
 }
+
+/* ===== full-width fluid v6 — same layout any screen / zoom ===== */
+.wrap{max-width:none;width:100%;padding-left:clamp(18px,4vw,76px);padding-right:clamp(18px,4vw,76px)}
+.dash-wrap{max-width:none;width:100%;padding-left:clamp(18px,4vw,76px);padding-right:clamp(18px,4vw,76px)}
+h1{font-size:clamp(34px,4.6vw,76px)}
+.hero h1{font-size:clamp(36px,5vw,84px)}
+h2{font-size:clamp(28px,3.4vw,54px)}
+.lead{font-size:clamp(15.5px,1.35vw,20px);max-width:42em}
+.sub{font-size:clamp(15px,1.25vw,19px);max-width:46em}
+section{padding:clamp(46px,6vw,96px) 0}
+.hero{padding:clamp(44px,6vw,96px) 0 clamp(40px,5vw,80px)}
+.hero-grid{gap:clamp(28px,4vw,72px)}
+.grid3,.who{gap:clamp(16px,1.8vw,28px)}
+.card{padding:clamp(22px,2.2vw,36px)}
+.big-quote{font-size:clamp(25px,3vw,44px)}
+.price{font-size:clamp(42px,4vw,64px)}
+.phone{max-width:min(420px,100%)}
+@media(min-width:761px){
+  body{padding-top:96px}
+  .nav{position:fixed;top:14px;left:clamp(14px,2.5vw,44px);right:clamp(14px,2.5vw,44px);z-index:80;
+    background:rgba(255,253,248,.86);backdrop-filter:blur(20px) saturate(1.5);
+    -webkit-backdrop-filter:blur(20px) saturate(1.5);
+    border:1px solid rgba(231,222,210,.95);border-radius:22px;
+    box-shadow:0 18px 48px rgba(28,25,23,.13)}
+  .nav-in{padding:13px clamp(16px,2vw,30px)!important}
+  .nav .wrap{padding:0}
+  .logo{font-size:clamp(24px,1.9vw,31px)}
+  .nav-links{gap:clamp(16px,2.2vw,36px);font-size:clamp(14px,1.05vw,16.5px)}
+  .nav-links .btn{background:linear-gradient(135deg,#EA580C,#C2410C);border-color:transparent;
+    box-shadow:0 9px 24px rgba(194,65,12,.30);padding:12px 26px}
+  .fc1{right:calc(50% - 34vw)}
+  .fc2{right:calc(50% - 37vw)}
+}
+@media(max-width:760px){
+  .wrap{padding-left:18px;padding-right:18px}
+  h1,.hero h1{font-size:clamp(29px,8.4vw,36px)}
+}
