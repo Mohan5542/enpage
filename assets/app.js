@@ -1,4 +1,13 @@
 // Enpage demo chatbot + lead capture
+const SITE_ROOT = (() => {
+  const cs = document.currentScript && document.currentScript.src;
+  if (cs) return cs.replace(/assets\/(app|platform)\.js.*$/i, '');
+  const css = document.querySelector('link[href*="assets/styles.css"]');
+  if (css && css.href) return css.href.replace(/assets\/styles\.css.*$/i, '');
+  const m = location.pathname.match(/^\/enpage(\/|$)/);
+  return location.origin + (m ? '/enpage/' : '/');
+})();
+const siteUrl = p => SITE_ROOT + String(p || '').replace(/^\/+/, '');
 const msgs = document.getElementById('msgs');
 let greeted = false;
 
@@ -89,7 +98,7 @@ const io = new IntersectionObserver(entries => {
 }, { threshold: 0.15 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
-// Clean active nav + root-absolute mobile links (no stale prefetch caching)
+// Clean active nav + subpath-safe mobile links (works on GitHub Pages /enpage/ and root domains)
 (function () {
   const norm = p => {
     let s = (p || '/').replace(/\/index\.html$/i, '/').replace(/\.html$/i, '/');
@@ -98,16 +107,20 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   };
   const here = norm(location.pathname);
   document.querySelectorAll('.nav-links a').forEach(a => {
-    const href = norm(a.getAttribute('href') || '/');
-    a.classList.toggle('active', href === here);
+    let target = '';
+    try { target = norm(new URL(a.getAttribute('href') || './', location.href).pathname); } catch {}
+    a.classList.toggle('active', target === here);
   });
-  // mobile bottom navigation (hidden by CSS, kept root-absolute for safety)
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
   nav.innerHTML = [
-    ['/','⌂','Home'],['/features/','✦','Features'],
-    ['/pricing/','◈','Pricing'],['/demo/','▶','Demo'],['/signin/','◉','Sign in']
-  ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
+    ['','⌂','Home'],['features/','✦','Features'],
+    ['pricing/','◈','Pricing'],['demo/','▶','Demo'],['signin/','◉','Sign in']
+  ].map(([h,i,t]) => {
+    const full = siteUrl(h);
+    const active = norm(new URL(full).pathname) === here;
+    return `<a href="${full}" class="${active ? 'active' : ''}"><b>${i}</b>${t}</a>`;
+  }).join('');
   document.body.appendChild(nav);
 })();
 
@@ -248,13 +261,13 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       const escName = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       document.querySelectorAll('.nav-links a[href$="signin/"]').forEach(a => {
         const chip = document.createElement('a');
-        chip.href = '/dashboard/';
+        chip.href = siteUrl('dashboard/');
         chip.className = 'account-chip notranslate';
         chip.innerHTML = '<i>' + escName(name.trim()[0].toUpperCase()) + '</i><span>' + escName(name.split(' ')[0]) + '</span>';
         a.replaceWith(chip);
       });
       document.querySelectorAll('.bottom-nav a[href$="signin/"]').forEach(a => {
-        a.href = '/dashboard/';
+        a.href = siteUrl('dashboard/');
         a.innerHTML = 'Account';
       });
     }
@@ -338,7 +351,7 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       } catch (e) {}
       const a = document.createElement('a');
       a.className = 'mob-account notranslate';
-      a.href = name ? '/dashboard/' : '/signin/';
+      a.href = siteUrl(name ? 'dashboard/' : 'signin/');
       a.title = name ? 'Account' : 'Sign in';
       a.setAttribute('aria-label', a.title);
       a.innerHTML = name ? '<b>' + String(name.trim()[0] || 'A').toUpperCase().replace(/[&<>"']/g, '') + '</b>' : USER;
@@ -376,22 +389,28 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   if(p&&p.classList.contains('open'))toggleChat();
 }});
 (function(){
-  const path=location.pathname;
-  document.querySelectorAll('.nav-links a').forEach(a=>{
-    const href=a.getAttribute('href')||'';
-    if(href&&href!=='./'&&href!=='../'&&href!=='/'&&path.includes(href.replace(/^\.\.\//,'').replace(/^\//,'')))a.classList.add('active');
-    else if((href==='./'||href==='../'||href==='/')&&(path==='/'||path.endsWith('/index.html')))a.classList.add('active');
+  const normPath = p => {
+    let s = (p || '/').replace(/\/index\.html$/i, '/').replace(/\.html$/i, '/');
+    if (!s.endsWith('/')) s += '/';
+    return s;
+  };
+  const path = normPath(location.pathname);
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    try {
+      const target = normPath(new URL(a.getAttribute('href') || './', location.href).pathname);
+      if (target === path) a.classList.add('active');
+    } catch {}
   });
-  // hamburger for mobile
+  // hamburger for mobile (subpath-safe for GitHub Pages /enpage/ and root domains)
   const nav=document.querySelector('.nav');
   if(nav&&!nav.querySelector('.hamburger')){
     const b=document.createElement('button');b.className='hamburger';b.setAttribute('aria-label','Menu');
     b.setAttribute('aria-expanded','false');
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const sheet=document.createElement('div');sheet.className='menu-sheet';
-    const routes=['/','/how-it-works/','/features/','/pricing/','/faq/','/demo/','/signin/','/contact/'];
+    const routes=['','how-it-works/','features/','pricing/','faq/','demo/','signin/','contact/'];
     const labels=['Home','How it works','Features','Pricing','FAQ','Live demo','Sign in','Contact'];
-    sheet.innerHTML=routes.map((h,i)=>'<a href="'+h+'">'+labels[i]+'</a>').join('');
+    sheet.innerHTML=routes.map((h,i)=>'<a href="'+siteUrl(h)+'">'+labels[i]+'</a>').join('');
     b.onclick=()=>{const open=sheet.classList.toggle('open');b.setAttribute('aria-expanded',String(open));};
     nav.appendChild(b);document.body.appendChild(sheet);
   }

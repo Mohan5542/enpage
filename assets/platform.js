@@ -1,6 +1,15 @@
 // Enpage platform (demo build): sign in, creator details, payment step,
 // publish, share link, public creator page with its own chatbot.
 // Data lives in this browser until the free backend is connected.
+const SITE_ROOT = (() => {
+  const cs = document.currentScript && document.currentScript.src;
+  if (cs) return cs.replace(/assets\/(app|platform)\.js.*$/i, '');
+  const css = document.querySelector('link[href*="assets/styles.css"]');
+  if (css && css.href) return css.href.replace(/assets\/styles\.css.*$/i, '');
+  const m = location.pathname.match(/^\/enpage(\/|$)/);
+  return location.origin + (m ? '/enpage/' : '/');
+})();
+const siteUrl = p => SITE_ROOT + String(p || '').replace(/^\/+/, '');
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -48,7 +57,7 @@ if ($('authForm')) {
       }
     }
     store.set('enpage_session', email);
-    location.href = '/dashboard/';
+    location.href = siteUrl('dashboard/');
   });
 }
 
@@ -56,18 +65,18 @@ if ($('authForm')) {
 if ($('dashForm')) {
   const email = session();
   if (!email || !users()[email]) {
-    location.href = '/signin/';
+    location.href = siteUrl('signin/');
   } else {
   const me = () => users()[email];
   $('hello').textContent = 'Hello, ' + (me().name || 'Creator');
-  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = '/'; };
+  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = siteUrl(''); };
 
   const F = ['name','username','role','city','headline','about','program','price','duration','spots','results','instagram','youtube','whatsapp','extra'];
   const d = me().details || {};
   F.forEach(f => { if ($(f)) $(f).value = d[f] || (f === 'name' ? me().name || '' : ''); });
   if (!$('username').value && me().name) $('username').value = slug(me().name);
 
-  const shareUrl = () => location.origin + location.pathname.replace('dashboard/', '') + 'creator/?u=' + slug($('username').value);
+  const shareUrl = () => siteUrl('creator/?u=' + slug($('username').value));
   const showShare = () => {
     if (me().paid && me().details) {
       $('sharePanel').style.display = 'block';
@@ -253,7 +262,7 @@ function creatorReply(q) {
 function ask(q) { addMsg(q, 'me'); const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(creatorReply(q),'bot');},650); }
 function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.value.trim()); i.value = ''; }
 
-// Clean active nav + root-absolute mobile links (no stale prefetch caching)
+// Clean active nav + subpath-safe mobile links (works on GitHub Pages /enpage/ and root domains)
 (function () {
   const norm = p => {
     let s = (p || '/').replace(/\/index\.html$/i, '/').replace(/\.html$/i, '/');
@@ -262,15 +271,20 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
   };
   const here = norm(location.pathname);
   document.querySelectorAll('.nav-links a').forEach(a => {
-    const href = norm(a.getAttribute('href') || '/');
-    a.classList.toggle('active', href === here);
+    let target = '';
+    try { target = norm(new URL(a.getAttribute('href') || './', location.href).pathname); } catch {}
+    a.classList.toggle('active', target === here);
   });
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
   nav.innerHTML = [
-    ['/','⌂','Home'],['/features/','✦','Features'],
-    ['/pricing/','◈','Pricing'],['/demo/','▶','Demo'],['/signin/','◉','Sign in']
-  ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
+    ['','⌂','Home'],['features/','✦','Features'],
+    ['pricing/','◈','Pricing'],['demo/','▶','Demo'],['signin/','◉','Sign in']
+  ].map(([h,i,t]) => {
+    const full = siteUrl(h);
+    const active = norm(new URL(full).pathname) === here;
+    return `<a href="${full}" class="${active ? 'active' : ''}"><b>${i}</b>${t}</a>`;
+  }).join('');
   document.body.appendChild(nav);
 })();
 
@@ -409,13 +423,13 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
       const name = users[email].name || 'Account';
       document.querySelectorAll('.nav-links a[href$="signin/"]').forEach(a => {
         const chip = document.createElement('a');
-        chip.href = '/dashboard/';
+        chip.href = siteUrl('dashboard/');
         chip.className = 'account-chip notranslate';
         chip.innerHTML = '<i>' + esc(name.trim()[0].toUpperCase()) + '</i><span>' + esc(name.split(' ')[0]) + '</span>';
         a.replaceWith(chip);
       });
       document.querySelectorAll('.bottom-nav a[href$="signin/"]').forEach(a => {
-        a.href = '/dashboard/';
+        a.href = siteUrl('dashboard/');
         a.innerHTML = 'Account';
       });
     }
@@ -499,7 +513,7 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
       } catch (e) {}
       const a = document.createElement('a');
       a.className = 'mob-account notranslate';
-      a.href = name ? '/dashboard/' : '/signin/';
+      a.href = siteUrl(name ? 'dashboard/' : 'signin/');
       a.title = name ? 'Account' : 'Sign in';
       a.setAttribute('aria-label', a.title);
       a.innerHTML = name ? '<b>' + esc(name.trim()[0].toUpperCase()) + '</b>' : USER;
@@ -570,22 +584,28 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   if(p&&p.classList.contains('open'))toggleChat();
 }});
 (function(){
-  const path=location.pathname;
-  document.querySelectorAll('.nav-links a').forEach(a=>{
-    const href=a.getAttribute('href')||'';
-    if(href&&href!=='./'&&href!=='../'&&href!=='/'&&path.includes(href.replace(/^\.\.\//,'').replace(/^\//,'')))a.classList.add('active');
-    else if((href==='./'||href==='../'||href==='/')&&(path==='/'||path.endsWith('/index.html')))a.classList.add('active');
+  const normPath = p => {
+    let s = (p || '/').replace(/\/index\.html$/i, '/').replace(/\.html$/i, '/');
+    if (!s.endsWith('/')) s += '/';
+    return s;
+  };
+  const path = normPath(location.pathname);
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    try {
+      const target = normPath(new URL(a.getAttribute('href') || './', location.href).pathname);
+      if (target === path) a.classList.add('active');
+    } catch {}
   });
-  // hamburger for mobile
+  // hamburger for mobile (subpath-safe for GitHub Pages /enpage/ and root domains)
   const nav=document.querySelector('.nav');
   if(nav&&!nav.querySelector('.hamburger')){
     const b=document.createElement('button');b.className='hamburger';b.setAttribute('aria-label','Menu');
     b.setAttribute('aria-expanded','false');
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const sheet=document.createElement('div');sheet.className='menu-sheet';
-    const routes=['/','/how-it-works/','/features/','/pricing/','/faq/','/demo/','/signin/','/contact/'];
+    const routes=['','how-it-works/','features/','pricing/','faq/','demo/','signin/','contact/'];
     const labels=['Home','How it works','Features','Pricing','FAQ','Live demo','Sign in','Contact'];
-    sheet.innerHTML=routes.map((h,i)=>'<a href="'+h+'">'+labels[i]+'</a>').join('');
+    sheet.innerHTML=routes.map((h,i)=>'<a href="'+siteUrl(h)+'">'+labels[i]+'</a>').join('');
     b.onclick=()=>{const open=sheet.classList.toggle('open');b.setAttribute('aria-expanded',String(open));};
     nav.appendChild(b);document.body.appendChild(sheet);
   }
