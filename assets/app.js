@@ -343,3 +343,30 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
 // v28 header shadow on scroll
 addEventListener('scroll',()=>document.body.classList.toggle('scrolled',scrollY>24),{passive:true});
+
+// v31 Escape closes chat/menus, active nav, hamburger sheet
+addEventListener('keydown',e=>{if(e.key==='Escape'){
+  document.querySelectorAll('.pill-menu.open').forEach(m=>m.classList.remove('open'));
+  const p=document.getElementById('chatPanel');
+  if(p&&p.classList.contains('open'))toggleChat();
+}});
+(function(){
+  const path=location.pathname;
+  document.querySelectorAll('.nav-links a').forEach(a=>{
+    const href=a.getAttribute('href')||'';
+    if(href&&href!=='./'&&path.includes(href.replace('../','')))a.classList.add('active');
+  });
+  // hamburger for mobile
+  const nav=document.querySelector('.nav');
+  if(nav&&!nav.querySelector('.hamburger')){
+    const b=document.createElement('button');b.className='hamburger';b.setAttribute('aria-label','Menu');
+    b.setAttribute('aria-expanded','false');
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    const sheet=document.createElement('div');sheet.className='menu-sheet';
+    const base=location.pathname.includes('/enpage/')&&document.querySelector('.nav-links a[href^="../"]')?'../':'';
+    sheet.innerHTML=['','how-it-works/','features/','pricing/','faq/','demo/','signin/','contact/']
+      .map((h,i)=>'<a href="'+(base+h||base||'./')+'">'+['Home','How it works','Features','Pricing','FAQ','Live demo','Sign in','Contact'][i]+'</a>').join('');
+    b.onclick=()=>{const open=sheet.classList.toggle('open');b.setAttribute('aria-expanded',open);};
+    nav.appendChild(b);document.body.appendChild(sheet);
+  }
+})();
