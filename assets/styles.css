@@ -748,3 +748,16 @@ table.compare td{padding-top:16px;padding-bottom:16px;line-height:1.45}
   table.compare td.yes::before{content:"✓ ";font-weight:900;color:#166534}
   table.compare td.no::before{content:"✕ ";font-weight:900;color:#B91C1C}
 }
+
+/* v22 pricing balance, faq press */
+.price-grid{align-items:stretch}
+.price-card{height:100%;display:flex;flex-direction:column}
+.price-card .btn{margin-top:auto}
+.then-line{color:#FDBA74;font-weight:700;font-size:14px;margin:2px 0 8px}
+details{cursor:pointer;transition:background .2s}
+details summary{cursor:pointer;padding:6px 4px;border-radius:12px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary:active{background:#FFF1E6}
+details summary::after{content:"+";float:right;font-size:22px;color:var(--clay);
+  transition:transform .3s ease;line-height:1}
+details[open] summary::after{transform:rotate(45deg)}

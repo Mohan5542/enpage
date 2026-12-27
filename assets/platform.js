@@ -307,11 +307,11 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
   // tag price texts for conversion
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];
-  while (walker.nextNode()) if (/\$(499|49|548)\b/.test(walker.currentNode.textContent)) nodes.push(walker.currentNode);
+  while (walker.nextNode()) if (/\$[0-9][0-9,]*\b/.test(walker.currentNode.textContent)) nodes.push(walker.currentNode);
   nodes.forEach(n => {
     const frag = document.createDocumentFragment();
-    n.textContent.split(/(\$499|\$49|\$548)/g).forEach(part => {
-      const m = part.match(/^\$(499|49|548)$/);
+    n.textContent.split(/(\$[0-9][0-9,]*)/g).forEach(part => {
+      const m = part.match(/^\$([0-9][0-9,]*)$/);
       if (m) {
         const s = document.createElement('span');
         s.dataset.usd = m[1]; s.textContent = part; frag.appendChild(s);
