@@ -915,3 +915,16 @@ body{padding-bottom:0!important}
   padding:14px;border-radius:16px}
 .sheet-selects .pill-btn svg{stroke:#F59E0B}
 .sheet-selects .pill-btn .chev{color:#B8AEA2}
+
+/* v35 compact premium light menu, no arrows */
+.menu-sheet{width:min(272px,calc(100vw - 24px));padding:10px;border-radius:24px;
+  background:rgba(255,253,248,.97);border:1px solid #EDE3D3;
+  box-shadow:0 28px 65px rgba(28,25,23,.20)}
+.menu-sheet a{color:#1C1917;min-height:44px;font-size:15px;padding:0 14px;border-radius:13px;
+  font-family:Inter,sans-serif;font-weight:700}
+.menu-sheet a::after{content:none!important}
+.menu-sheet a:hover,.menu-sheet a:active{background:#FFF1E6;color:#C2410C}
+.sheet-selects{border-top:1px solid #EDE3D3;margin:8px 2px 2px;padding-top:10px}
+.sheet-selects .pill-btn{background:#FFF7ED;border-color:#EDE3D3;color:#1C1917;padding:11px;border-radius:13px}
+.sheet-selects .pill-btn svg{stroke:#C2410C}
+.menu-sheet{left:auto!important;right:12px!important}
