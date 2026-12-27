@@ -709,3 +709,15 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .hv-bars{height:28px}
 .hv-bars i{width:7px}
 @media(max-width:760px){.hv-float{padding:10px 13px}}
+
+/* v19 hero buttons, stats dividers, marquee */
+.hero .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:52px}
+.proof>div{padding-left:18px;border-left:1px solid var(--line)}
+.proof>div:first-child{padding-left:0;border-left:0}
+.proof span{font-size:13px}
+.marquee-track{animation-duration:44s;padding-left:24px}
+.marquee:hover .marquee-track,.marquee:active .marquee-track{animation-play-state:paused}
+@media(max-width:760px){
+  .hero .btn{min-height:50px;flex:1}
+  .proof>div{padding-left:12px}
+}
