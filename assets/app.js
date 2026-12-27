@@ -246,7 +246,7 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     eye.onclick = () => {
       const show = pass.type === 'password';
       pass.type = show ? 'text' : 'password';
-      eye.textContent = show ? '🙈' : '👁';
+      eye.querySelector('span').textContent = show ? 'Hide' : 'Show'; eye.classList.toggle('off', show);
       eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     };
   }

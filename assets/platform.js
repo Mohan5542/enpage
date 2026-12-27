@@ -20,7 +20,7 @@ if ($('authForm')) {
     $('tabIn').classList.toggle('on', m === 'in');
     $('tabUp').classList.toggle('on', m === 'up');
     $('nameRow').style.display = m === 'up' ? 'block' : 'none';
-    $('authTitle').textContent = m === 'up' ? 'Create your Enpage' : 'Welcome back';
+    $('authTitle').textContent = m === 'up' ? 'Create your Enpage — page, leads & share link' : 'Your page, leads & share link — all in one place';
     $('authSub').textContent = m === 'up'
       ? 'Sign up, fill your details, pay, and your page goes live with your own share link.'
       : 'Sign in to edit your page, check leads and share your link.';
@@ -403,7 +403,7 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     eye.onclick = () => {
       const show = pass.type === 'password';
       pass.type = show ? 'text' : 'password';
-      eye.textContent = show ? '🙈' : '👁';
+      eye.querySelector('span').textContent = show ? 'Hide' : 'Show'; eye.classList.toggle('off', show);
       eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     };
   }

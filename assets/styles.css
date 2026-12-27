@@ -769,3 +769,12 @@ details[open] summary::after{transform:rotate(45deg)}
 @media(max-width:760px){#chatBtn{bottom:96px!important;padding:10px 16px!important;font-size:13.5px!important}}
 .avatar{box-shadow:0 0 0 3px #FFFDF8,0 0 0 6px #FDBA74,0 14px 30px rgba(194,65,12,.28)}
 .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+
+/* v24 form labels, eye svg, field error */
+.flabel{display:block;font-weight:700;font-size:13.5px;margin:14px 0 6px}
+.eye-btn{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:700}
+.eye-btn svg{width:19px;height:19px}
+.eye-btn.off{opacity:.55}
+.field-err{border-color:#DC2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)!important}
+.err{color:#B91C1C;font-weight:700}
+#authTitle{font-size:clamp(24px,4vw,32px);line-height:1.2}
