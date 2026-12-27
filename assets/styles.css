@@ -836,3 +836,9 @@ section .sub{margin-top:0;margin-bottom:32px}
 p a,li a,.lead a{color:var(--clay);text-decoration:underline;text-underline-offset:3px;font-weight:700}
 footer a{text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(216,207,194,.45)}
 footer a:hover{text-decoration-color:#fff}
+
+/* v30 card variants — text colour from card, not parent section */
+.card,.check-list div{color:#1A120B}
+.dark .card{color:#fff}
+.dark .check-list div{background:#211B16;border-color:#37302A;color:#fff}
+.dark .check-list div::before{color:#FDBA74}
