@@ -684,3 +684,19 @@ small,.ev{font-size:13px}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* v17 focus ring + hero floats outside card */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #EA580C!important;outline-offset:3px;border-radius:10px}
+.hv-f1{top:-14px;right:-34px}
+.hv-f2{bottom:118px;left:-58px}
+.hv-f3{bottom:-16px;right:-24px}
+@media(max-width:1100px){.hv-f1{right:-8px}.hv-f2{left:-18px}.hv-f3{right:0}}
+@media(max-width:760px){
+  .hero-visual{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+  .hv-main{order:1}
+  .hv-float{position:static;animation:none;width:100%;box-sizing:border-box}
+  .hv-f1{order:2}.hv-f2{order:3}.hv-f3{order:4}
+}
+.hv-f2{bottom:34px;left:-72px}
+@media(max-width:1100px){.hv-f2{left:-30px}}
