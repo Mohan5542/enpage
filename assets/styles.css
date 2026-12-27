@@ -761,3 +761,11 @@ details summary:active{background:#FFF1E6}
 details summary::after{content:"+";float:right;font-size:22px;color:var(--clay);
   transition:transform .3s ease;line-height:1}
 details[open] summary::after{transform:rotate(45deg)}
+
+/* v23 faq groups, chat button, avatar ring */
+.faq-group{font-family:Fraunces,Georgia,serif;font-size:20px;margin:26px 0 10px;color:var(--clay)}
+.faq-group:first-of-type{margin-top:6px}
+#chatBtn{bottom:104px!important;padding:11px 18px!important;font-size:14px!important}
+@media(max-width:760px){#chatBtn{bottom:96px!important;padding:10px 16px!important;font-size:13.5px!important}}
+.avatar{box-shadow:0 0 0 3px #FFFDF8,0 0 0 6px #FDBA74,0 14px 30px rgba(194,65,12,.28)}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
