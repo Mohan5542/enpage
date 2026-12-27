@@ -1,5 +1,5 @@
 :root{
-  --cream:#FAF6EF; --paper:#FFFDF8; --ink:#1C1917; --muted:#6B6259;
+  --cream:#FAF6EF; --paper:#FFFDF8; --ink:#1C1917; --muted:#554C43;
   --clay:#C2410C; --clay2:#EA580C; --gold:#D97706; --line:#E7DED2;
   --dark:#171310; --radius:22px;
 }
@@ -676,4 +676,11 @@ section[id],footer[id]{scroll-margin-bottom:110px}
   .nav-links>a{display:none!important}
   .head-selects{flex:none}
   .mob-account{display:inline-flex!important}
+}
+
+/* v16 contrast, min text, svg icons, reduced motion */
+.ic{width:1.05em;height:1.05em;vertical-align:-0.16em;display:inline-block}
+small,.ev{font-size:13px}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

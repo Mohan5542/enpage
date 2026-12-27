@@ -89,8 +89,8 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
 // Fast navigation: prefetch pages + active link + mobile bottom nav
 (function () {
-  const pages = ['index.html','how-it-works.html','features.html','pricing.html','faq.html','demo.html','signin.html'];
-  const here = location.pathname.split('/').pop() || 'index.html';
+  const pages = ['./','how-it-works/','features/','pricing/','faq/','demo/','signin/'];
+  const here = location.pathname.split('/').pop() || './';
   document.querySelectorAll('.nav-links a').forEach(a => {
     if (a.getAttribute('href') === here) a.classList.add('active');
   });
@@ -111,8 +111,8 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
   nav.innerHTML = [
-    ['index.html','⌂','Home'],['features.html','✦','Features'],
-    ['pricing.html','◈','Pricing'],['demo.html','▶','Demo'],['signin.html','◉','Sign in']
+    ['./','⌂','Home'],['features/','✦','Features'],
+    ['pricing/','◈','Pricing'],['demo/','▶','Demo'],['signin/','◉','Sign in']
   ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(nav);
 })();
@@ -225,16 +225,16 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
     if (email && users[email]) {
       const name = users[email].name || 'Account';
-      document.querySelectorAll('.nav-links a[href="signin.html"]').forEach(a => {
+      document.querySelectorAll('.nav-links a[href="signin/"]').forEach(a => {
         const chip = document.createElement('a');
-        chip.href = 'dashboard.html';
+        chip.href = 'dashboard/';
         chip.className = 'account-chip notranslate';
         chip.innerHTML = '<i>' + name.trim()[0].toUpperCase() + '</i><span>' + name.split(' ')[0] + '</span>';
         a.replaceWith(chip);
       });
-      document.querySelectorAll('.bottom-nav a[href="signin.html"]').forEach(a => {
-        a.href = 'dashboard.html';
-        a.innerHTML = '<b>◉</b>Account';
+      document.querySelectorAll('.bottom-nav a[href="signin/"]').forEach(a => {
+        a.href = 'dashboard/';
+        a.innerHTML = 'Account';
       });
     }
   } catch (e) {}
@@ -317,7 +317,7 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       } catch (e) {}
       const a = document.createElement('a');
       a.className = 'mob-account notranslate';
-      a.href = name ? 'dashboard.html' : 'signin.html';
+      a.href = name ? 'dashboard/' : 'signin/';
       a.title = name ? 'Account' : 'Sign in';
       a.setAttribute('aria-label', a.title);
       a.innerHTML = name ? '<b>' + name.trim()[0].toUpperCase() + '</b>' : USER;

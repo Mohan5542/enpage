@@ -48,24 +48,24 @@ if ($('authForm')) {
       }
     }
     store.set('enpage_session', email);
-    location.href = 'dashboard.html';
+    location.href = 'dashboard/';
   });
 }
 
 /* ---------- dashboard ---------- */
 if ($('dashForm')) {
   const email = session();
-  if (!email || !users()[email]) location.href = 'signin.html';
+  if (!email || !users()[email]) location.href = 'signin/';
   const me = () => users()[email];
   $('hello').textContent = 'Hello, ' + (me().name || 'Creator');
-  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = 'index.html'; };
+  $('signOut').onclick = () => { localStorage.removeItem('enpage_session'); location.href = './'; };
 
   const F = ['name','username','role','city','headline','about','program','price','duration','spots','results','instagram','youtube','whatsapp','extra'];
   const d = me().details || {};
   F.forEach(f => { if ($(f)) $(f).value = d[f] || (f === 'name' ? me().name || '' : ''); });
   if (!$('username').value && me().name) $('username').value = slug(me().name);
 
-  const shareUrl = () => location.origin + location.pathname.replace('dashboard.html', '') + 'creator.html?u=' + slug($('username').value);
+  const shareUrl = () => location.origin + location.pathname.replace('dashboard/', '') + 'creator/?u=' + slug($('username').value);
   const showShare = () => {
     if (me().paid && me().details) {
       $('sharePanel').style.display = 'block';
@@ -141,7 +141,7 @@ if ($('creatorRoot')) {
     $('creatorRoot').innerHTML = `<section><div class="wrap" style="text-align:center">
       <h1 style="font-size:44px">This page is <em>not live yet.</em></h1>
       <p class="lead" style="margin:18px auto 30px">The creator may not have published it, or the link is wrong.</p>
-      <a class="btn btn-clay" href="signin.html">Create your own Enpage</a></div></section>`;
+      <a class="btn btn-clay" href="signin/">Create your own Enpage</a></div></section>`;
     $('chatBtn').style.display = 'none';
   } else {
     document.title = page.name + ' — ' + (page.program || 'Enpage');
@@ -246,8 +246,8 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
 
 // Fast navigation: prefetch pages + active link + mobile bottom nav
 (function () {
-  const pages = ['index.html','how-it-works.html','features.html','pricing.html','faq.html','demo.html','signin.html'];
-  const here = location.pathname.split('/').pop() || 'index.html';
+  const pages = ['./','how-it-works/','features/','pricing/','faq/','demo/','signin/'];
+  const here = location.pathname.split('/').pop() || './';
   document.querySelectorAll('.nav-links a').forEach(a => {
     if (a.getAttribute('href') === here) a.classList.add('active');
   });
@@ -268,8 +268,8 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
   nav.innerHTML = [
-    ['index.html','⌂','Home'],['features.html','✦','Features'],
-    ['pricing.html','◈','Pricing'],['demo.html','▶','Demo'],['signin.html','◉','Sign in']
+    ['./','⌂','Home'],['features/','✦','Features'],
+    ['pricing/','◈','Pricing'],['demo/','▶','Demo'],['signin/','◉','Sign in']
   ].map(([h,i,t]) => `<a href="${h}" class="${h === here ? 'active' : ''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(nav);
 })();
@@ -382,16 +382,16 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
     const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
     if (email && users[email]) {
       const name = users[email].name || 'Account';
-      document.querySelectorAll('.nav-links a[href="signin.html"]').forEach(a => {
+      document.querySelectorAll('.nav-links a[href="signin/"]').forEach(a => {
         const chip = document.createElement('a');
-        chip.href = 'dashboard.html';
+        chip.href = 'dashboard/';
         chip.className = 'account-chip notranslate';
         chip.innerHTML = '<i>' + name.trim()[0].toUpperCase() + '</i><span>' + name.split(' ')[0] + '</span>';
         a.replaceWith(chip);
       });
-      document.querySelectorAll('.bottom-nav a[href="signin.html"]').forEach(a => {
-        a.href = 'dashboard.html';
-        a.innerHTML = '<b>◉</b>Account';
+      document.querySelectorAll('.bottom-nav a[href="signin/"]').forEach(a => {
+        a.href = 'dashboard/';
+        a.innerHTML = 'Account';
       });
     }
   } catch (e) {}
@@ -474,7 +474,7 @@ function sendMsg() { const i = $('cin'); if (!i.value.trim()) return; ask(i.valu
       } catch (e) {}
       const a = document.createElement('a');
       a.className = 'mob-account notranslate';
-      a.href = name ? 'dashboard.html' : 'signin.html';
+      a.href = name ? 'dashboard/' : 'signin/';
       a.title = name ? 'Account' : 'Sign in';
       a.setAttribute('aria-label', a.title);
       a.innerHTML = name ? '<b>' + name.trim()[0].toUpperCase() + '</b>' : USER;
