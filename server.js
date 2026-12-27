@@ -1,6 +1,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -10,7 +11,7 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
-app.disable('etag');
+app.set('etag', 'weak');
 
 const BLOCKED_FILES = new Set([
   '/server.js',
@@ -34,19 +35,95 @@ const KNOWN_PAGES = new Set([
   'terms',
 ]);
 
-// Disable caching so a single refresh always reflects the latest full site everywhere.
-app.use((req, res, next) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  next();
-});
+const COMPRESSIBLE_EXT = new Set(['.html', '.css', '.js', '.json', '.svg', '.txt', '.xml']);
+
+// Serve gzipped text assets from an in-memory cache keyed by path+mtime for fast page switches.
+const gzipCache = new Map();
+function sendFastFile(req, res, filePath, isVersionedAsset) {
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) return false;
+
+  const ext = path.extname(filePath).toLowerCase();
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  res.setHeader('ETag', etag);
+  res.setHeader('Last-Modified', stat.mtime.toUTCString());
+  if (isVersionedAsset) {
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+  } else {
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  }
+
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return true;
+  }
+
+  const mimeMap = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.woff2': 'font/woff2',
+    '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8',
+  };
+  res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (COMPRESSIBLE_EXT.has(ext) && /\bgzip\b/i.test(acceptEncoding) && stat.size > 512) {
+    const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+    let buf = gzipCache.get(cacheKey);
+    if (!buf) {
+      try {
+        const raw = fs.readFileSync(filePath);
+        buf = zlib.gzipSync(raw, { level: 6 });
+        if (gzipCache.size > 64) gzipCache.clear();
+        gzipCache.set(cacheKey, buf);
+      } catch {
+        buf = null;
+      }
+    }
+    if (buf) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(buf.length));
+      if (req.method === 'HEAD') {
+        res.status(200).end();
+      } else {
+        res.status(200).end(buf);
+      }
+      return true;
+    }
+  }
+
+  res.setHeader('Content-Length', String(stat.size));
+  if (req.method === 'HEAD') {
+    res.status(200).end();
+  } else {
+    fs.createReadStream(filePath).pipe(res);
+  }
+  return true;
+}
 
 app.get('/favicon.ico', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
   res.status(204).end();
 });
 
 app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+
   let cleanPath = '/';
   try {
     cleanPath = decodeURIComponent(req.path || '/');
@@ -61,12 +138,13 @@ app.use((req, res, next) => {
     return res.status(404).sendFile(path.join(__dirname, '404.html'));
   }
 
-  // Serve real page directory routes directly without trailing-slash 301 hops.
+  // Root or directory route (e.g. /, /pricing, /pricing/) served directly without redirect hops.
+  if (segments.length === 0) {
+    if (sendFastFile(req, res, path.join(__dirname, 'index.html'), false)) return;
+  }
   if (segments.length === 1 && KNOWN_PAGES.has(segments[0])) {
     const idxFile = path.join(__dirname, segments[0], 'index.html');
-    if (fs.existsSync(idxFile)) {
-      return res.sendFile(idxFile);
-    }
+    if (sendFastFile(req, res, idxFile, false)) return;
   }
 
   // Recover nested asset requests (e.g. /pricing/assets/styles.css -> /assets/styles.css).
@@ -76,21 +154,22 @@ app.use((req, res, next) => {
     return res.redirect(302, '/' + segments.slice(assetsIdx).join('/') + qs);
   }
 
+  // Fast gzipped static file serving with smart cache headers.
+  const rel = cleanPath.replace(/^\/+/, '');
+  const direct = path.join(__dirname, rel);
+  const isAsset = segments[0] === 'assets';
+  if (direct.startsWith(__dirname) && fs.existsSync(direct)) {
+    const st = fs.statSync(direct);
+    if (st.isFile() && sendFastFile(req, res, direct, isAsset)) return;
+    if (st.isDirectory() && sendFastFile(req, res, path.join(direct, 'index.html'), false)) return;
+  }
+  if (!path.extname(rel)) {
+    const htmlAlt = path.join(__dirname, rel + '.html');
+    if (htmlAlt.startsWith(__dirname) && sendFastFile(req, res, htmlAlt, false)) return;
+  }
+
   next();
 });
-
-app.use(express.static(__dirname, {
-  extensions: ['html'],
-  etag: false,
-  lastModified: false,
-  maxAge: 0,
-  redirect: false,
-  setHeaders(res) {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-  },
-}));
 
 // Recover stale relative or /enpage/ paths from cached/nested pages.
 app.use((req, res) => {
@@ -110,7 +189,10 @@ app.use((req, res) => {
       return res.redirect(302, '/' + segments[segments.length - 2] + '/' + qs);
     }
   }
-  return res.status(404).sendFile(path.join(__dirname, '404.html'));
+  res.status(404);
+  if (!sendFastFile(req, res, path.join(__dirname, '404.html'), false)) {
+    res.send('Not found');
+  }
 });
 
 app.listen(PORT, HOST, () => {

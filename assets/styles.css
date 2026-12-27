@@ -1883,5 +1883,48 @@ footer.has-chat .foot-legal{padding-bottom:74px}
   .wiz-seg button{font-size:12px!important;padding:9px 4px!important}
 }
 
+/* ===== v49: Fast cross-page transitions & desktop Sign in pill button ===== */
+@media (prefers-reduced-motion: no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root){animation:epFadeOut .12s ease both}
+  ::view-transition-new(root){animation:epFadeIn .16s ease both}
+}
+@keyframes epFadeOut{from{opacity:1}to{opacity:.92}}
+@keyframes epFadeIn{from{opacity:.92}to{opacity:1}}
 
-
+@media(min-width:861px){
+  .nav-links .head-selects{order:2}
+  .nav-links .account-chip{order:3}
+  .nav-links a[href$="signin/"]:not(.account-chip){
+    order:3;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:9px 20px;
+    border-radius:999px;
+    background:var(--ink);
+    color:#fff!important;
+    font-size:13.5px;
+    font-weight:700;
+    letter-spacing:-.01em;
+    line-height:1.2;
+    white-space:nowrap;
+    border:1px solid var(--ink);
+    box-shadow:0 8px 20px rgba(28,25,23,.18);
+    transition:background .18s ease,border-color .18s ease,transform .16s ease,box-shadow .18s ease;
+  }
+  .nav-links a[href$="signin/"]:not(.account-chip)::after{display:none!important}
+  .nav-links a[href$="signin/"]:not(.account-chip):hover{
+    background:var(--clay);
+    border-color:var(--clay);
+    color:#fff!important;
+    transform:translateY(-1px);
+    box-shadow:0 10px 24px rgba(194,65,12,.26);
+  }
+  .nav-links a[href$="signin/"]:not(.account-chip).active{
+    background:var(--clay);
+    border-color:var(--clay);
+    color:#fff!important;
+  }
+  .nav-links a[href$="signin/"]:not(.account-chip):active{transform:translateY(0)}
+}

@@ -1426,39 +1426,43 @@ function sendMsg() {
       if (curPill) curPill.innerHTML = '<span>' + CUR[e.newValue][0] + ' ' + e.newValue + '</span><span class="chev">▾</span>';
     }
   });
-  window.addEventListener('pageshow', e => {
+  window.addEventListener('pageshow', () => {
     const saved = localStorage.getItem('enpage_currency');
     if (saved && CUR[saved]) applyCurrency(saved);
-    if (e.persisted) location.reload();
   });
 
-  // Google Translate engine (full-page, every language above)
-  const holder = document.createElement('div');
-  holder.id = 'google_translate_element';
-  holder.style.display = 'none';
-  document.body.appendChild(holder);
-  window.googleTranslateElementInit = function () {
-    new google.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+  // Google Translate engine: load immediately only if a non-English language is active, otherwise on demand.
+  const activeLang = (document.cookie.match(/googtrans=\/en\/([a-zA-Z-]+)/) || [])[1];
+  window.__loadEnpageTranslate = function () {
+    if (window.__enpageTranslateLoaded) return;
+    window.__enpageTranslateLoaded = true;
+    const holder = document.createElement('div');
+    holder.id = 'google_translate_element';
+    holder.style.display = 'none';
+    document.body.appendChild(holder);
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+    };
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    document.head.appendChild(s);
   };
-  const s = document.createElement('script');
-  s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-  document.head.appendChild(s);
+  if (activeLang && activeLang !== 'en') window.__loadEnpageTranslate();
 })();
 
 
 // v11: compact selectors, account chip when logged in, password eye
 (function () {
-  // shorten selector labels after they are built
-  setTimeout(() => {
-    document.querySelectorAll('.head-selects select').forEach(sel => {
-      [...sel.options].forEach(o => {
-        if (/^[A-Z]{3}$/.test(o.value) || o.value.length <= 5 && /^[a-z-]+$/.test(o.value)) {
-          o.dataset.full = o.textContent;
-          o.textContent = o.value.toUpperCase().replace('ZH-CN', '中文');
-        }
-      });
+  // shorten selector labels immediately (no layout delay)
+  document.querySelectorAll('.head-selects select').forEach(sel => {
+    [...sel.options].forEach(o => {
+      if (/^[A-Z]{3}$/.test(o.value) || o.value.length <= 5 && /^[a-z-]+$/.test(o.value)) {
+        o.dataset.full = o.textContent;
+        o.textContent = o.value.toUpperCase().replace('ZH-CN', '中文');
+      }
     });
-  }, 60);
+  });
 
   // logged-in header: Account chip instead of Sign in
   try {
@@ -1565,7 +1569,7 @@ function sendMsg() {
       (document.querySelector('.nav')||box).appendChild(a);
     }
   }
-  setTimeout(buildPills, 140);
+  buildPills();
 
   // bottom nav hides when footer is visible
   const nav = document.querySelector('.bottom-nav');
@@ -1689,11 +1693,58 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
       pills.forEach(p=>{if(p.parentElement!==box)box.appendChild(p);});
     }
   }
-  let tries=0;
-  const iv=setInterval(()=>{
-    tries++;
-    if(document.querySelectorAll('.pill-wrap').length>=2){syncPills();clearInterval(iv);}
-    if(tries>30)clearInterval(iv);
-  },150);
+  syncPills();
   addEventListener('resize',syncPills);
+})();
+
+// Instant navigation: hover/touch/idle prefetch + Chromium speculation rules (subpath-safe)
+(function(){
+  const prefetched = new Set();
+  const norm = u => {
+    try {
+      const parsed = new URL(u, location.href);
+      if (parsed.origin !== location.origin) return null;
+      parsed.hash = '';
+      return parsed.href;
+    } catch { return null; }
+  };
+  const current = norm(location.href);
+  function prefetchUrl(raw) {
+    const url = norm(raw);
+    if (!url || url === current || prefetched.has(url)) return;
+    prefetched.add(url);
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'document';
+    link.href = url;
+    document.head.appendChild(link);
+  }
+  const onIntent = e => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || a.target === '_blank') return;
+    prefetchUrl(a.href);
+  };
+  document.addEventListener('pointerenter', onIntent, true);
+  document.addEventListener('touchstart', onIntent, { capture: true, passive: true });
+  document.addEventListener('focusin', onIntent, true);
+
+  const conn = navigator.connection;
+  const slow = conn && (conn.saveData || /2g/i.test(conn.effectiveType || ''));
+  if (!slow) {
+    const routes = ['', 'how-it-works/', 'features/', 'pricing/', 'faq/', 'demo/', 'signin/'];
+    const urls = routes.map(r => siteUrl(r)).filter(u => norm(u) !== current);
+    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      const sr = document.createElement('script');
+      sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({
+        prefetch: [{ source: 'list', urls, eagerness: 'moderate' }],
+        prerender: [{ source: 'list', urls, eagerness: 'moderate' }]
+      });
+      document.head.appendChild(sr);
+    }
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 250));
+    idle(() => urls.forEach(prefetchUrl));
+  }
 })();
