@@ -1020,3 +1020,19 @@ h1,h2,h3,p,a,button,li,td,th{overflow-wrap:break-word;word-break:break-word}
   .grid,.cards{grid-template-columns:1fr!important}
   .wrap{width:100%}
 }
+
+/* v42 pricing no cut, signin compact */
+.price-card,.pricing-card{overflow:hidden}
+.price-card .btn{font-size:13.5px;padding:13px 14px}
+@media(max-width:860px){
+  .auth-card,.signin-card{padding:20px!important;border-radius:24px}
+  .auth-card h1,.signin-card h1{font-size:25px!important;line-height:1.2}
+  .auth-card p,.signin-card p{font-size:13.5px}
+  .auth-card input,.signin-card input{padding:12px 13px;font-size:15px}
+  .auth-card .btn,.signin-card .btn{padding:12px;font-size:14px}
+  .tabs button{padding:10px;font-size:13.5px}
+}
+@media(max-width:860px){
+  main h1,section h1{font-size:28px!important}
+  .wrap>.card h1{font-size:24px!important}
+}
