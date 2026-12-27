@@ -825,3 +825,14 @@ html{background:#FAF6EF;overscroll-behavior-y:none}
 body{background:#FAF6EF}
 .nav{box-shadow:0 6px 24px rgba(28,25,23,.07);transition:box-shadow .3s ease}
 body.scrolled .nav{box-shadow:0 18px 45px rgba(28,25,23,.16)}
+
+/* v29 shadow hierarchy, button centre, section spacing, link underline */
+.card{box-shadow:0 10px 30px rgba(28,25,23,.06)}
+.card-hero,.price-card.featured,.coach-card,.hv-main{box-shadow:0 34px 80px rgba(28,25,23,.17)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;
+  padding-left:26px;padding-right:26px;line-height:1.2}
+section h2{margin-bottom:12px}
+section .sub{margin-top:0;margin-bottom:32px}
+p a,li a,.lead a{color:var(--clay);text-decoration:underline;text-underline-offset:3px;font-weight:700}
+footer a{text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(216,207,194,.45)}
+footer a:hover{text-decoration-color:#fff}
