@@ -4,7 +4,7 @@ Coaching service pages, enquiries and an owner dashboard. GitHub Pages serves th
 
 ## Run and verify
 
-Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm start`. Open http://localhost:3000. For a disposable test database use `ENPAGE_DB=:memory: npm start`. With that server running, install Playwright and Chromium and run `node tests/browser.mjs` against the disposable server only. The browser test creates a test account and a test profile.
+Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm start`. Open http://localhost:3000. For a disposable test database use `ENPAGE_DB=:memory: npm start`. Install Playwright and Chromium and run `node tests/browser.mjs`. This starts an isolated in-memory server with simulated payment confirmation.
 
 ## Publication
 
@@ -15,11 +15,13 @@ Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm st
 
 ## Before release
 
-Choose hosting, account verification and recovery, migration of existing accounts, domain and reserved slugs, abuse monitoring, retention and deletion rules. Review the three plan fees and services, conversion rates, billing, renewal, cancellation, refunds, permissions for claims and media, and privacy notices. No charge is made, no subscription is activated and a call request does not reserve a slot. Orders shown in the dashboard are local history only. The plan selector is a preview and does not enforce paid entitlements.
+Choose hosting, account verification and recovery, migration of existing accounts, domain and reserved slugs, abuse monitoring, retention and deletion rules. Review the three plan fees and services, conversion rates, billing, renewal, cancellation, refunds, permissions for claims and media, and privacy notices. No charge is made, no subscription is activated and a call request does not reserve a slot. Orders shown in the dashboard are local history only. Portfolio & orders requires verified payment. New unpaid accounts and drafts expire seven days from signup even when payment is unavailable. GitHub Pages only cleans up in the same browser while active or on return. It cannot grant paid access or reserve names globally. Express purges expired records at startup, on requests and every minute. Existing accounts without a registration date have no retroactive deadline. Migrate verified existing purchases before rollout.
+
+The default server has no payment provider. Pass a trusted adapter to createApi via its payments option. createCheckout receives owner, plan, checkout and expires and must return an HTTPS checkout URL. onVerified registers a callback accepting owner, checkout and plan. Invoke it only after verifying provider signature, payment status, amount, currency and checkout binding on the server. A client return URL never grants access.
 
 ## Static sharing test
 
-Serve the checkout under /enpage/ on port 3159. Install Playwright, pngjs and jsqr with npm install --no-save playwright pngjs jsqr and run node tests/share.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
+Serve the checkout under /enpage/ on port 3160. Install Playwright and run node tests/share.mjs and node tests/short.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
 
 assets/qr.js is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). QR codes are generated locally.
 

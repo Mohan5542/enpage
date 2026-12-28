@@ -770,9 +770,11 @@
             </div>
           </div>
           <div class="pf-field">
-            <label for="peHead">Hero headline *</label>
-            <input id="peHead" required value="${esc(c.headline || '')}" placeholder="Clear promise explaining who you help and the result you deliver">
+            <label for="peHead">Hero headline</label>
+            <input id="peHead" value="${esc(c.headline || '')}" placeholder="Clear promise explaining who you help and the result you deliver">
           </div>
+          <div class="pf-field"><label for="peExperience">Experience (optional)</label>
+            <input id="peExperience" value="${esc(c.yearsExp)}"></div>
           <div class="pf-field">
             <label for="peAbout">Bio / intro paragraph</label>
             <textarea id="peAbout" rows="3" placeholder="Briefly describe how you work with clients...">${esc(c.about || '')}</textarea>
@@ -799,6 +801,11 @@
           </div>
           <div class="pf-form-grid2">
             <div class="pf-field">
+              <label for="peEmail">Public email · optional</label>
+              <input type="email" id="peEmail" value="${esc(c.publicEmail)}">
+              <label for="pePhone">Public phone · optional</label>
+              <input type="tel" pattern="[+0-9 ()\\-]{5,30}" id="pePhone" value="${esc(c.publicPhone)}">
+              <small>Only these public details appear under Discovery call. Clear a field to remove it.</small>
               <label for="peWa">WhatsApp number (with country code)</label>
               <input id="peWa" value="${esc(c.whatsapp || '')}" placeholder="e.g. +91 98765 43210">
             </div>
@@ -835,7 +842,7 @@
           e.preventDefault();
           const name = wrap.querySelector('#peName').value.trim();
           const headline = wrap.querySelector('#peHead').value.trim();
-          if (!name || !headline) return;
+          if (!name) return;
           const locVal = wrap.querySelector('#peLoc').value.trim();
           const waVal = wrap.querySelector('#peWa').value.trim();
           const saved = await S.saveCreator(username, {
@@ -846,11 +853,14 @@
             city: locVal,
             botLanguages: wrap.querySelector('#peLang').value.trim(),
             headline,
+            yearsExp:wrap.querySelector('#peExperience').value.trim(),
             about: wrap.querySelector('#peAbout').value.trim(),
             availabilityStatus: wrap.querySelector('#peAvail').value.trim(),
             nextOpening: wrap.querySelector('#peNext').value.trim(),
             responseTime: wrap.querySelector('#peResp').value.trim(),
             clientsHelped: wrap.querySelector('#peClients').value.trim(),
+            publicPhone: wrap.querySelector('#pePhone').value.trim(),
+            publicEmail: wrap.querySelector('#peEmail').value.trim(),
             whatsapp: waVal,
             calendar: safeHttpUrl(wrap.querySelector('#peCal').value),
             instagram: safeSocialUrl(wrap.querySelector('#peIg').value, 'ig'),
@@ -1242,6 +1252,68 @@
   }
 
   // Guides use the same publish and preview policy as services.
+  function assistantEditor(username,creator,refresh){
+    const fields = {
+      botGreeting:'Greeting',botIdeal:'Who this is for',botIncluded:'What is included',
+      botHours:'Working hours',botSchedule:'Scheduling and communication',
+      botPaymentInfo:'Payment and refund information',botPrereq:'Prerequisites'
+    };
+    openModal({
+      title:'Assistant & FAQs',kicker:'Public answers',
+      bodyHtml:`<form class="pf-co-form">
+        <p>These answers are public after approval. Leave fields empty to remove them. Keep private instructions out of these fields.</p>
+        <div class="pf-field"><label for="answer-tone">Greeting tone</label>
+          <select id="answer-tone" name="botTone">${['warm','pro','energetic'].map(t=>`<option value="${t}" ${creator.botTone===t?'selected':''}>${t}</option>`).join('')}</select></div>
+        ${Object.entries(fields).map(([key,label])=>`<div class="pf-field"><label for="answer-${key}">${label}</label>
+          <textarea id="answer-${key}" name="${key}" rows="2">${esc(creator[key])}</textarea></div>`).join('')}
+        <div class="guide-fields"></div>
+        <button type="button" class="btn btn-ghost" data-add>+ Add question</button>
+        <button class="btn btn-clay" type="submit">Save answers</button><p role="status"></p>
+      </form>`,
+      onMount(wrap,close){
+        const form=wrap.querySelector('form');
+        const list=form.querySelector('.guide-fields');
+        function add(item={}){
+          const row=document.createElement('fieldset');
+          row.className='pf-field';
+          row.innerHTML=`<label>Question<input required value="${esc(item.q)}"></label>
+            <label>Answer<textarea required rows="3">${esc(item.a)}</textarea></label>
+            <button type="button" class="db-row-act">Remove question</button>`;
+          row.querySelector('button').onclick=()=>row.remove();
+          list.append(row);
+        }
+        const questions=[...(creator.faqs||[]),...(creator.customQa||[])];
+        questions.filter((q,i)=>q.q && questions.findIndex(x=>x.q===q.q)===i).forEach(add);
+        form.querySelector('[data-add]').onclick=()=>{add();list.lastChild.querySelector('input').focus();};
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const faqs=[...list.children].map(row=>({q:row.querySelector('input').value.trim(),a:row.querySelector('textarea').value.trim()}));
+          try{
+            const data=Object.fromEntries(new FormData(form));
+            await S.saveCreator(username,{...data,faqs,customQa:[]});
+            close();
+            await refresh();
+            showToast('Answers saved to your draft');
+          } catch { form.querySelector('[role=status]').textContent='Could not save answers. Please try again.'; }
+        };
+      }
+    });
+  }
+
+  function dashboardGuide(){
+    const items=[
+      ['Create your profile','In Edit steps, choose your specialty and check your name, country and suggested headline. Add your offer, optional contacts and assistant answers.'],
+      ['Choose your plan','Review the plan in step 5. Confirmed payment opens Portfolio & orders. Saving a draft does not pay or publish.'],
+      ['Edit profile & contact','In My profile, choose Edit profile to change your photo, headline, specialty, bio, calendar or public contact details. Clear optional fields to remove them.'],
+      ['Manage offers and media','In Services, videos & portfolio, add or edit prices, images, deliverables, videos and projects. Use Delete to remove a draft item.'],
+      ['Update the assistant','Choose Assistant & FAQs to write your answers. Add guides in My profile. Edit credentials, process and results in the preview.'],
+      ['Check and publish','Use Visitor preview, including Mobile. In Overview & links, approve and publish. Share & QR is available after publication. Publish again after edits.'],
+      ['Follow up','Use Leads for enquiries, Orders & buyers for recorded orders, and Analytics & data for visits and backups.']
+    ];
+    openModal({title:'Step-by-step guide',kicker:'Creator dashboard',
+      bodyHtml:'<ol class="guide-steps">'+items.map(([title,copy])=>`<li><div><b>${title}</b><p>${copy}</p></div></li>`).join('')+'</ol>'});
+  }
+
   function editGuides(username, creator, refresh) {
     openModal({
       title:'Learning guides', kicker:'Portfolio',size:'lg',
@@ -1366,7 +1438,7 @@
         nav.insertBefore(jump('colours','Colour pairings'),nav.querySelector('[href="#practice"]'));
         if (!page.avatarUrl && !page.videos?.length) {
           const card=find('.pf-identity-card');
-          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=59'))}">`);
+          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=60'))}">`);
         }
       }
     } else if (!hasContent) {
@@ -1950,7 +2022,7 @@
       <div class="pf-mob-cta-bar" id="pfMobBar" aria-label="Quick actions">
         <a href="#services" class="btn btn-clay pf-mob-btn-main">Explore services</a>
         <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Request a call</a>
-        <button type="button" class="pf-mob-chat-btn" aria-controls="chat" aria-expanded="false" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
+        ${isBp ? '<button type="button" class="pf-mob-chat-btn" aria-controls="chat" aria-expanded="false" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>' : ''}
       </div>` : ''}
     `;
 
@@ -1960,7 +2032,7 @@
     if (opts.shared) {
       if (opts.portable) r$('.pf-meta-line').insertAdjacentHTML('afterbegin','<span>Shared copy · unverified</span>');
       const book = r$('#book .wrap');
-      book.innerHTML = '<div class="kicker">Contact</div><h2>Get in touch</h2>';
+      book.innerHTML = '<div class="kicker">Discovery call</div><h2>Get in touch</h2>';
       const contacts = document.createElement('div');
       contacts.className = 'ep-actions';
       for (const [label,url] of [['WhatsApp',waUrl(page.whatsapp)],['Calendar',safeHttpUrl(page.calendar)],
@@ -1972,7 +2044,7 @@
         contacts.append(a);
       }
       book.append(contacts);
-      if (!contacts.children.length) {
+      if (!contacts.children.length && !page.publicEmail && !page.publicPhone) {
         root.classList.add('ep-no-contact');
         book.closest('section').hidden = true;
         root.querySelectorAll('a[href="#book"]').forEach(a=>a.remove());
@@ -1982,6 +2054,17 @@
         root.querySelectorAll('a[href="#services"]').forEach(a=>a.remove());
         r$('#services').hidden=true;
         r$('.pf-hero-actions a')?.classList.replace('btn-ghost','btn-clay');
+      }
+    }
+
+    if (!isBp && (page.publicPhone || page.publicEmail || (!opts.shared && page.whatsapp))) {
+      const contacts = r$('#book .ep-actions') || r$('#book .pf-book-facts');
+      for (const [label,url] of [[page.publicPhone,'tel:'+String(page.publicPhone||'').replace(/[^+0-9]/g,'')],
+        [page.publicEmail,'mailto:'+page.publicEmail],[!opts.shared && page.whatsapp && 'WhatsApp',waUrl(page.whatsapp)]]) {
+        if (!label || !url) continue;
+        const a=document.createElement('a');
+        Object.assign(a,{href:url,textContent:label,className:'ep-direct'});
+        contacts.append(a);
       }
     }
 
@@ -1998,15 +2081,11 @@
         info.innerHTML=details.map(([label,value])=>`<article><h2>${esc(label)}</h2><p>${esc(value)}</p></article>`).join('');
         r$('.pf-jump-bar').after(info);
       }
-      if (!opts.portable && !isEmbedded) {
-        const url = siteUrl('creator/'+encodeURIComponent(page.username));
-        const copy = document.createElement('button');
-        copy.className='btn btn-ghost';
-        copy.textContent='Share & QR';
-        copy.onclick=()=>PortfolioShare.show(page,url,true);
-        r$('.pf-hero-actions').append(copy);
-      }
       const beauty=/make[ -]?up|beauty/i.test(page.role || '');
+      if (!activeServices.length && !guides.length && !canEdit) {
+        root.querySelectorAll('a[href="#services"]').forEach(a=>a.remove());
+        r$('#services').hidden=true;
+      }
       const hasContent=!!(activeServices.length || featuredVideo || portfolioItems.length || resList.length ||
         credentials.length || processSteps.length || faqs.length || guarantees.length || details.length);
       addVisitorTools(root,page,{beauty,guides,hasOffers:activeServices.length,hasContent});
@@ -2034,12 +2113,6 @@
         tag.textContent='@'+page.username;
         tag.className='ep-handle';
         r$('.pf-hero-copy').prepend(tag);
-      }
-      if (!activeServices.length && !guides.length && opts.shared && !socialLinks && !page.calendar && !page.botGreeting &&
-          !details.length && !faqs.length && !featuredVideo && !page.about) {
-        if (launcher) launcher.hidden = true;
-        r$('#pfMobChatBtn')?.remove();
-        if (!r$('.pf-jump-in a')) r$('.pf-jump-bar').hidden=true;
       }
     }
     // Wire Sticky Mobile Chat button & hide near booking/footer
@@ -2726,7 +2799,7 @@
       showToast('Enquiry sent');
     });
 
-    if(!isEmbedded && launcher) r$('.pf-jump-in')?.prepend(launcher);
+    if(isBp && launcher) r$('.pf-jump-in')?.prepend(launcher);
     renderServices('All');
     renderVideos('All');
     renderWork('All');
@@ -2781,28 +2854,14 @@
       }
     }
     if(!page){
-      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Ask the creator for a new link from Share &amp; QR. A draft saved on another device cannot open here.</p></section>';
+      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Ask the creator for an updated link. A draft saved on another device cannot open here.</p></section>';
       return;
     }
     document.title = page.name + ' · Enpage';
-    $('chatHeadName').textContent = page.name;
-    if (page.guides?.length && !page.services.length) {
-      const quick=document.querySelector('#chat .quick');
-      quick.replaceChildren();
-      for(const guide of page.guides.slice(0,4)){
-        const btn=document.createElement('button');
-        btn.textContent=guide.title;
-        btn.onclick=()=>window.ask(guide.title);
-        quick.append(btn);
-      }
-      document.querySelector('#chat .chat-head small').textContent='Guides and questions';
-      $('cin').placeholder='Ask about a technique…';
-      $('chatBtn').textContent='Ask a question';
-    }
-    $('chatBtn').hidden = false;
-    window.__enpageChatGreeting = ()=>page.botGreeting || 'What would you like to know?';
-    window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,page);
+    window.__enpageChatGreeting = ()=>CreatorTools.greeting(page);
+    window.__enpageChatReply = CreatorTools.assistant(page,svc=>S.formatServicePrice(svc));
     await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,deepServiceId:params.get('service')});
+    CreatorTools.setupVisitor(page,siteUrl);
     if (published) return;
     if (portable) {
       const original = location.hash;
@@ -3100,7 +3159,7 @@
 
   async function renderLiveWorkspace() {
     const ws = $('liveWorkspace');
-    if (!ws) return;
+    if (!ws || !window.enpagePaid) return;
     const ctx = window.__enpageDashboardCtx;
     const username = ctx ? ctx.getUsername() : '';
     if (!username) return;
@@ -3114,7 +3173,7 @@
     let remote;
     if (account.serverId) {
       try { remote = await epRequest('owner'); } catch {}
-      if(!remote || remote.id!==account.serverId || creator.serverId!==remote.id){
+      if(!remote?.paid || remote.id!==account.serverId || creator.serverId!==remote.id){
         ws.innerHTML='<p role="alert">Session unavailable. <a href="'+esc(siteUrl('signin/'))+'">Sign in again</a>.</p>';
         return;
       }
@@ -3202,7 +3261,8 @@
           <p>${esc(snapshot.role || snapshot.headline || 'Add your role and a short introduction')}</p>
         </div>
         <div class="ep-actions">
-          <button class="btn btn-ghost" id="dbPvEditProfile">Edit profile</button>
+          <button class="btn btn-ghost" id="dbPvEditProfile">Edit profile &amp; contact</button>
+          <button class="btn btn-ghost" id="editAnswers">Assistant &amp; FAQs</button>
           <button class="btn btn-clay" id="epShare"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM10 11h3v3h3M11 16h-1M16 10v2"/></svg> ${remote&&!shareUrl?'Publish &amp; share':'Share &amp; QR'}</button>
         </div>
       </section>
@@ -3236,8 +3296,6 @@
           ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
           <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service</button>
           <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video</button>
-          ${!activePlan ? `<button type="button" class="btn btn-ghost" id="dbGoCheckoutBtn">Review plans →</button>` : ''}
-          <button type="button" class="btn btn-ghost" id="dbEditStepsBtn">Edit setup steps</button>
         </div>
       </div>
 
@@ -3769,20 +3827,6 @@
       </div>
     `;
 
-    // Bind Header & Tabs (note dbEditStepsBtn / dbQuickAddSvc only mount when showWorkspaceSummary is true)
-    $('dbEditStepsBtn')?.addEventListener('click', () => {
-      if (ctx) {
-        ctx.saveUser({ lastStep:1 });
-        location.hash='setup';
-        location.reload();
-      }
-    });
-    $('dbGoCheckoutBtn')?.addEventListener('click', () => {
-      if (ctx) {
-        location.hash='step5';
-        location.reload();
-      }
-    });
     $('dbQuickAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
     $('dbQuickAddVid')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
 
@@ -3817,6 +3861,7 @@
     $('approvePage')?.addEventListener('click',()=>publish(false));
     $('withdrawPage')?.addEventListener('click',()=>publish(true));
     $('dbViewDraft')?.addEventListener('click',()=>ws.querySelector('[data-db-tab="preview"]').click());
+    $('editAnswers').onclick=()=>assistantEditor(username,creator,renderLiveWorkspace);
     $('epShare').onclick = () => {
       if (remote && !shareUrl) return ws.querySelector('[data-db-tab="overview"]').click();
       PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl,remote ? '' : username);
@@ -4231,7 +4276,8 @@
   }
 
   if ($('liveWorkspace')) {
-    mountWizardHelpers();
+    $('dashboardHelp').onclick=dashboardGuide;
+    if(!window.enpagePaid) mountWizardHelpers();
     if (!$('liveWorkspace').hidden) {
       renderLiveWorkspace();
     }

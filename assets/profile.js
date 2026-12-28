@@ -23,7 +23,9 @@ globalThis.ProfilePolicy = (function profilePolicy(){
     return out;
   }
   function project(p){
-    const out = select(p,'name role city location botHours avatarUrl headline about instagram website linkedin youtube calendar whatsapp availabilityStatus nextOpening responseTime clientsHelped yearsExp botLanguages botPaymentInfo botSchedule botPrereq botGreeting botIncluded botIdeal');
+    const out = select(p,'name role city location botHours botTone avatarUrl headline about instagram website linkedin youtube calendar whatsapp availabilityStatus nextOpening responseTime clientsHelped yearsExp botLanguages botPaymentInfo botSchedule botPrereq botGreeting botIncluded botIdeal');
+    if (/^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(clean(p.publicEmail))) out.publicEmail=clean(p.publicEmail);
+    if (/^\+?[0-9 ()-]{5,30}$/.test(clean(p.publicPhone)) && clean(p.publicPhone).replace(/\D/g,'').length>=5) out.publicPhone=clean(p.publicPhone);
     function rows(key,fields,required){
       return (Array.isArray(p[key]) ? p[key] : []).filter(x=>x && !x.isSample && x.active!==false)
         .map(x=>select(x,fields)).filter(x=>x[required]);
@@ -56,11 +58,27 @@ globalThis.ProfilePolicy = (function profilePolicy(){
       .filter((f,i,list)=>f.a && list.findIndex(x=>x.q===f.q)===i && (out.videos.length || !/video|walkthrough|youtube/i.test(f.q+' '+f.a)));
     return out;
   }
+  function roleCopy(role,name) {
+    const specialities=[
+      [/make[ -]?up|beauty/i,'Makeup techniques','a look you want to practise, your routine and the products you use'],
+      [/yoga|pilates|fitness|coach.*loss|fat loss|sports|athlet|personal train|running|strength|dance/i,'Training and movement','your goals, current routine and available equipment'],
+      [/nutrition|wellness|sleep|diet/i,'Everyday wellness','your routine, preferences and goals'],
+      [/career|resume|interview/i,'Career development','your target role, experience and next career step'],
+      [/business|startup|sales|marketing|brand|social media|freelance|agency|commerce|leadership|productivity/i,'Business and strategy','your audience, current challenges and business goals'],
+      [/finance|wealth|stock|real estate|trading/i,'Financial education','the topics you want to understand and your learning goals'],
+      [/language|educat|exam|teacher|tutor|coding|software|automation|data science/i,'Learning and skills','your current level, target skills and preferred learning pace'],
+      [/life|mind|parent|relationship|therap|confidence|habit|spiritual|communication|astrology/i,'Personal development','what you want to change and the support you are looking for'],
+      [/design|photo|video|fashion|stylist|wedding|event|travel/i,'Creative projects','your ideas, visual references and timeline']
+    ];
+    const match=specialities.find(([pattern])=>pattern.test(role));
+    return {headline:match ? match[1]+' with '+name : role+' · '+name,
+      about:'Interested in working with '+name+'? Start by outlining '+(match?.[2]||'your goals, preferences and timeline')+'.'};
+  }
   function validUsername(value) {
     return typeof value==='string' && value.length<=40 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
       && !(value in Object.prototype) && !['index','assets','directory','api','admin','dashboard','signin'].includes(value);
   }
-  return {project,youtube,validUsername};
+  return {project,youtube,validUsername,roleCopy};
 })();
 
 if(typeof window!=='undefined'){

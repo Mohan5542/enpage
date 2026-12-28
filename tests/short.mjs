@@ -1,8 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {PNG} from 'pngjs';
-import jsQR from 'jsqr';
-const root=process.env.ROOT || 'http://127.0.0.1:3159/enpage/';
+
+const root=process.env.ROOT || 'http://127.0.0.1:3160/enpage/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
 try {
   const page=await browser.newPage({viewport:{width:1024,height:576}});
@@ -16,8 +15,21 @@ try {
   assert.match(await page.innerText('.ep-public h1'),/Makeup/);
   assert.match(await page.innerText('#creatorRoot'),/Beauty & Makeup Educator/);
   assert.equal(await page.locator('#pfLeadForm,[data-owner-edit-profile]').count(),0);
+  assert.equal(await page.getByText('Share & QR',{exact:true}).count(),0);
+  assert.equal(await page.locator('#dashboardHelp').count(),0);
+  assert.equal(await page.locator('.ep-invite').count(),0);
+  await page.waitForSelector('.ep-invite[open]',{timeout:25000});
+  assert.equal(await page.locator('.ep-invite a').first().getAttribute('href'),root+'signin/#up');
+  await page.fill('#inviteName','My-Page');
+  await page.locator('.ep-invite a').first().click();
+  await page.waitForURL(root+'signin/#up');
+  await page.waitForFunction(()=>document.querySelector('#signupUsername')?.value==='my-page');
+  await page.goto(address+'/');
+  await page.waitForSelector('.ep-public h1');
   for (const width of [1024,375]) {
     await page.setViewportSize({width,height:width===375?740:576});
+    const bot=await page.locator('#chatBtn').boundingBox();
+    assert.ok(bot.x>width-85 && bot.y>(width===375?740:576)-90);
     await page.screenshot({path:'/tmp/profile'+width+'.png'});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   }
@@ -30,15 +42,10 @@ try {
   await page.locator('#practice input').first().check();
   assert.match(await page.innerText('#practice output'),/1 of 6/);
   assert.equal(await page.locator('#faq details').count(),7);
-  await page.locator('#pfMobChatBtn').click();
+  await page.locator('#chatBtn').click();
   await page.locator('#chat .quick button').first().click();
   await page.locator('#msgs').getByText(/freshly washed face/).waitFor();
   await page.keyboard.press('Escape');
-  await page.click('.pf-hero-actions button');
-  assert.equal(await page.inputValue('.ep-share input[readonly]'),address);
-  const src=await page.locator('.ep-share img').getAttribute('src');
-  const png=PNG.sync.read(Buffer.from(src.split(',')[1],'base64'));
-  assert.equal(jsQR(png.data,png.width,png.height).data,address);
   await page.goto(root+'creator/?u=mohan');
   await page.waitForURL(address+'/');
   await page.goto(root+'signin/#up');
@@ -49,5 +56,5 @@ try {
   await page.click('#authForm button[type=submit]');
   await page.getByText(/Username already taken/).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Short URL, QR, old address, responsive layout and duplicate username passed');
+  console.log('Short URL, invitation, bot, old address, responsive layout and duplicate username passed');
 } finally {await browser.close()}

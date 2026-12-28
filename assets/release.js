@@ -1,3 +1,50 @@
+// Only new, device-local accounts have this marker. A local flag cannot prove payment.
+// The server handles its own identities, including verified settlements.
+(() => {
+  const week=7*86400000;
+  let wake;
+  function sweep(){
+    clearTimeout(wake);
+    try {
+      const users=JSON.parse(localStorage.getItem('enpage_users')||'{}');
+      const now=Date.now();
+      let next=Infinity,changed=false,signedOut=false;
+      for(const [email,user] of Object.entries(users)){
+        if(user?.serverId || !Number.isSafeInteger(user?.localRegistration)) continue;
+        const due=user.localRegistration+week;
+        if (due>now) { next=Math.min(next,due); continue; }
+        const pages=JSON.parse(localStorage.getItem('enpage_pages')||'{}');
+        for (const [slug,page] of Object.entries(pages)){
+          if(page?.email!==email || page.serverId) continue;
+          for(const key of ['enpage_orders_v2','enpage_analytics_v2']){
+            const records=JSON.parse(localStorage.getItem(key)||'{}');
+            if(Object.hasOwn(records,slug)){
+              delete records[slug];
+              localStorage.setItem(key,JSON.stringify(records));
+            }
+          }
+          delete pages[slug];
+          localStorage.setItem('enpage_pages',JSON.stringify(pages));
+        }
+        delete users[email];
+        changed=true;
+        if(JSON.parse(localStorage.getItem('enpage_session')||'null')===email) signedOut=true;
+      }
+      if(changed) localStorage.setItem('enpage_users',JSON.stringify(users));
+      if(signedOut){
+        localStorage.removeItem('enpage_session');
+        if(location.pathname.includes('/dashboard/')) location.replace('../signin/?expired=1');
+      }
+      if(Number.isFinite(next)) wake=setTimeout(sweep,Math.min(week,Math.max(1,next-Date.now())));
+    } catch { /* Storage unavailable. Never clear unrelated data. */ }
+  }
+  window.enpageCheckExpiry=sweep;
+  sweep();
+  window.addEventListener('pageshow',sweep);
+  document.addEventListener('visibilitychange',sweep);
+  window.addEventListener('storage',event=>{if(event.key==='enpage_users') sweep();});
+})();
+
 // Check for a site-wide release on entry and on return from browser history.
 (() => {
   if (!('serviceWorker' in navigator)) return;

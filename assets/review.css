@@ -195,3 +195,31 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
   #creatorRoot .ep-teaching .ep-handle{margin-bottom:8px}
   #creatorRoot .ep-teaching .pf-hero-actions{margin-bottom:0}
 }
+
+/* Public assistant stays outside the portfolio grid and the mobile action row. */
+.pf-body #chatBtn.creator-bot:not([hidden]){
+ display:grid!important;place-items:center;position:fixed!important;z-index:850;
+ width:54px;height:54px;padding:0!important;right:14px!important;bottom:max(14px,env(safe-area-inset-bottom))!important;
+ border:2px solid var(--paper);color:var(--paper);background:var(--clay);
+}
+.pf-body #chatBtn.creator-bot:hover{background:var(--ink)}
+.pf-body #chatBtn.creator-bot[aria-expanded=true]{visibility:hidden}
+.pf-body #chatBtn[hidden],#workspaceSwitch[hidden],#wizardWorkspace[hidden],#liveWorkspace[hidden]{display:none!important}
+@media(min-width:861px) and (max-width:1300px){
+ #creatorRoot .wrap{padding-right:82px}
+}
+@media(max-width:860px){
+ #creatorRoot #pfMobBar{padding-right:72px;padding-bottom:env(safe-area-inset-bottom);height:calc(60px + env(safe-area-inset-bottom))}
+ .pf-body #chatBtn.creator-bot:not([hidden]){width:48px;height:48px;bottom:calc(6px + env(safe-area-inset-bottom))!important;right:10px!important}
+ #creatorRoot #pfMobBar:not(:has(a)){display:none!important}
+}
+.ep-direct{display:block;color:var(--clay);font-weight:650;overflow-wrap:anywhere;max-width:100%;padding-block:10px}
+.ep-invite .db-row-act{float:right}
+.ep-invite .btn{margin:4px 2px;text-decoration:none}
+.ep-later{display:block;padding:12px 0 0;background:none;border:none;cursor:pointer;color:var(--muted);text-decoration:underline;font:inherit}
+#msgs .msg{white-space:pre-line}
+.ep-access{padding:12px 18px;background:var(--paper);border:1px solid var(--line);border-radius:16px;color:var(--muted);font-size:.9rem;margin-bottom:18px}
+.ep-profile .ep-actions{max-width:410px;justify-content:end}
+#dashboardHelp{min-height:42px}
+@media(max-width:900px){.ep-profile .ep-actions{max-width:none;justify-content:start}}
+.ep-invite input{display:block;width:100%;padding:10px 14px;margin:6px 0 12px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit}

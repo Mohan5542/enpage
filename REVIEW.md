@@ -7,11 +7,11 @@ GitHub Pages serves manually approved short profiles. The existing GitHub Pages 
 | Item | Change | Verification |
 | --- | --- | --- |
 | 1 | Only active videos with a supported YouTube URL contribute a player, thumbnail, duration or count. Empty portfolios show “No videos”. | Empty-slot rendering checked. Real playback pending. |
-| 2 | Chat sits in the section navigation, outside the service buttons. | Inspect the second service at 1024 × 576. |
+| 2 | Profile chat floats at bottom right with space for page actions. Demo chat stays in navigation. | Inspect the second service at 1024 × 576. |
 | 3 | The panel stacks above navigation and limits height to the viewport. | Check short screens and the mobile keyboard. |
 | 4 | Demo currency changes rebuild offers, detail and checkout prices and the dial code. | Isolated INR render showed ₹41,920 and ₹12,520 in details and checkout with +91. |
 | 5 | The services question reads active offers before matching checkout FAQ keywords. | Demo and filtered creator replies checked in isolation. |
-| 6 | Signed-in plan links route to dashboard step 5. | Starter step rendered ₹16,720 setup and ₹2,440 care in isolation. Check the full sign-in redirect in a browser. |
+| 6 | Unpaid accounts complete Edit steps before checkout. Paid accounts skip setup. | Starter step rendered ₹16,720 setup and ₹2,440 care in isolation. Check the full sign-in redirect in a browser. |
 | 7 | The home and features dashboard illustrations carry sample labels. | Checked HTML. |
 | 8 | Express and SQLite store a separate approved snapshot. Server links require publication. Static mode shares an approved, unsigned copy by URL and QR. Existing published handles also resolve from the old query link. | Clean-browser and persistent-host checks pending. |
 | 9 | Removed automatic starter content. The preview and API use the same allowlist. | Ran the original starter fixture through the migration. Only the supplied name and empty collections remained. Check edited legacy records individually before approval. |

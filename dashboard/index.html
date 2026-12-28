@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=59">
+<link rel="stylesheet" href="../assets/styles.css?v=60">
 <meta property="og:title" content="Your Enpage dashboard">
 <meta property="og:description" content="Guided 5-step onboarding to build and launch your Enpage.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=59">
-<script defer src="../assets/release.js?v=59"></script>
+<link rel="stylesheet" href="../assets/review.css?v=60">
+<script src="../assets/release.js?v=60"></script>
 </head>
 <body class="wiz-body">
 
@@ -41,14 +41,12 @@
       <p id="dashSub">Complete one calm step at a time. Your progress saves automatically — pay only on the final step.</p>
     </div>
     <div class="wiz-top-actions">
-      <div id="workspaceSwitch" class="wiz-mode-switch" hidden>
-        <button type="button" id="modeSetupBtn" class="on">Edit steps</button>
-        <button type="button" id="modeLiveBtn">Portfolio &amp; orders</button>
-      </div>
+      <button class="btn btn-ghost" type="button" id="dashboardHelp">Step-by-step guide</button>
       <button id="signOut" class="btn btn-ghost wiz-signout" type="button">Sign out</button>
     </div>
   </header>
 
+  <p id="accessNotice" class="ep-access" role="status"></p>
   <!-- Published Workspace View (Share Link, QR, Leads) -->
   <section id="liveWorkspace" class="wiz-live-ws" hidden><p role="status">Loading dashboard…</p></section>
 
@@ -123,7 +121,7 @@
             </div>
 
             <div class="wiz-field">
-              <label for="phoneNumber">Mobile / WhatsApp number</label>
+              <label for="phoneNumber">Private mobile number</label>
               <div class="wiz-phone-row">
                 <select id="phoneCode" aria-label="Phone country code"></select>
                 <input id="phoneNumber" type="tel" inputmode="tel" placeholder="98765 43210" autocomplete="tel-national">
@@ -256,12 +254,16 @@
               <label for="waNumberStep3">WhatsApp number shown on page</label>
               <div class="wiz-phone-row">
                 <select id="waCodeStep3" aria-label="WhatsApp country code"></select>
-                <input id="waNumberStep3" type="tel" inputmode="tel" placeholder="Same as Step 1 — edit if different">
+                <input id="waNumberStep3" type="tel" inputmode="tel" placeholder="Optional business number">
               </div>
-              <span class="wiz-hint" id="waPreviewHint">Synced with Step 1. You can use a separate WhatsApp business number if needed.</span>
+              <span class="wiz-hint" id="waPreviewHint">Only enter a number here if you want visitors to see it.</span>
             </div>
 
-            <div class="wiz-connected-strip" id="connectedStrip"></div>
+            <div class="wiz-grid2">
+              <div class="wiz-field"><label for="publicEmail">Public email (optional)</label><input type="email" id="publicEmail" placeholder="Shown under Discovery call"></div>
+              <div class="wiz-field"><label for="publicPhone">Public phone (optional)</label><input type="tel" id="publicPhone" placeholder="Include country code"></div>
+            </div>
+            <div class="wiz-connected-strip"  id="connectedStrip"></div>
             <div class="wiz-err" id="errStep3" role="alert"></div>
           </section>
 
@@ -269,13 +271,13 @@
           <section class="wiz-step" data-step="4" id="step4" hidden>
             <div class="wiz-step-head">
               <span class="wiz-step-kicker">Step 4 of 5 · Assistant</span>
-              <h2>Train your 24/7 chatbot</h2>
+              <h2>Set up your assistant</h2>
               <p>The more real details you share here, the more accurately your assistant handles DMs, pricing questions, objections, and bookings.</p>
             </div>
 
             <div class="wiz-train-meter">
               <div>
-                <b id="trainScoreText">Assistant training: 20%</b>
+                <b id="trainScoreText">Assistant details · 0%</b>
                 <span>Fill inclusions, schedule, FAQs &amp; tone for sharper replies.</span>
               </div>
               <div class="wiz-train-bar"><i id="trainScoreFill"></i></div>
@@ -365,8 +367,8 @@
             </div>
 
             <div class="wiz-field">
-              <label for="extra">Additional instructions or notes</label>
-              <textarea id="extra" rows="2" placeholder="Anything else your assistant should mention or avoid (e.g. Always encourage booking a 15-min intro call)."></textarea>
+              <label for="extra">Private notes (not used for public answers)</label>
+              <textarea id="extra" rows="2" placeholder="Notes for your own reference (e.g. Always encourage booking a 15-min intro call)."></textarea>
             </div>
 
             <!-- Live Test Chat Sandbox -->
@@ -399,7 +401,7 @@
             <div class="wiz-step-head">
               <span class="wiz-step-kicker">Step 5 of 5 · Final step</span>
               <h2 id="step5Title">Review your draft</h2>
-              <p id="step5Sub">Review the plan estimate. Save your draft, then approve it separately from Overview.</p>
+              <p id="step5Sub">Check your details and select your plan. Portfolio &amp; orders unlocks after confirmed payment.</p>
             </div>
 
             <div class="wiz-summary-list" id="launchSummary"></div>
@@ -438,15 +440,9 @@
 
               <div class="wiz-err" id="errStep5" role="alert"></div>
               <button type="button" id="payPublishBtn" class="wiz-pay-btn">Save draft and review →</button>
-              <p class="wiz-checkout-disclaimer">Demo checkout — no real money is charged in this preview build.</p>
+              <p id="paymentNotice" role="status" class="wiz-checkout-disclaimer">Demo checkout — no real money is charged in this preview build.</p>
             </div>
 
-            <!-- Shown if ALREADY paid -->
-            <div id="alreadyPaidBox" class="wiz-paid-box" hidden>
-              <b>Your page is already active</b>
-              <p>Save your latest updates to refresh your live link and trained assistant instantly.</p>
-              <button type="button" id="republishBtn" class="wiz-pay-btn">Save &amp; update live page →</button>
-            </div>
           </section>
 
           <!-- Shared Wizard Footer Nav -->
@@ -522,10 +518,11 @@
   </div>
   <div class="foot-legal"><a href="../contact/">Contact</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div>
 </footer>
-<script src="../assets/profile.js?v=59"></script>
-<script src="../assets/qr.js?v=59"></script>
-<script src="../assets/share.js?v=59"></script>
-<script src="../assets/store.js?v=59"></script>
-<script src="../assets/dashboard.js?v=59"></script>
+<script src="../assets/profile.js?v=60"></script>
+<script src="../assets/creator-tools.js?v=60"></script>
+<script src="../assets/qr.js?v=60"></script>
+<script src="../assets/share.js?v=60"></script>
+<script src="../assets/store.js?v=60"></script>
+<script src="../assets/dashboard.js?v=60"></script>
 </body>
 </html>

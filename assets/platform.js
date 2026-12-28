@@ -229,100 +229,21 @@ function epFormatPrice(d) {
   return c.sym + num.toLocaleString('en-US', { maximumFractionDigits: num % 1 ? 2 : 0 });
 }
 
-/* ---------- shared chatbot reply engine (used in Step 4 sandbox & public creator page) ---------- */
-function smartCreatorReply(q, p) {
-  p = p || {};
-  const first = (p.name || 'the coach').split(/\s+/)[0];
-  const low = String(q || '').toLowerCase().trim();
-  const tone = p.botTone || 'warm';
-  const wrap = txt => {
-    if (tone === 'energetic' && !txt.endsWith('!')) return txt + ' Let’s get you started!';
-    return txt;
-  };
-  const ctaSuffix = p.calendar
-    ? ` You can also book directly here: ${p.calendar}`
-    : ` Fill the short booking form on this page and ${first} will reach out personally.`;
-
-  // 1) Custom Q&A training pairs (highest priority — fuzzy keyword match)
-  const faqs = Array.isArray(p.faqs) ? p.faqs.filter(f => f && f.q && f.a) : [];
-  if (faqs.length && low.length >= 2) {
-    const stop = new Set(['the','and','for','are','can','you','your','this','that','with','how','what','when','where','does','have','will','from','about','into','they','is','do','to','of','in','a','an','me','my','i','it','on','or','be']);
-    const qWords = low.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
-    let best = null, bestScore = 0;
-    faqs.forEach(item => {
-      const target = item.q.toLowerCase();
-      if (target.includes(low) || low.includes(target)) { best = item; bestScore = 10; return; }
-      const tWords = target.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
-      const score = qWords.filter(w => tWords.some(tw => tw === w || tw.includes(w) || w.includes(tw))).length;
-      if (score > bestScore) { bestScore = score; best = item; }
-    });
-    if (best && bestScore >= 1) return wrap(best.a.trim());
-  }
-
-  // 2) Structured intents trained from Step 1–4
-  if (/^(hi|hello|hey|namaste|hii+|good\s*(morning|afternoon|evening))\b/.test(low)) {
-    return p.botGreeting || `Hi! I’m ${first}’s assistant. Ask me about pricing, what’s included, schedule, results, or how to join.`;
-  }
-  if (/(refund|emi|installment|split|part\s*pay|money\s*back|guarantee|cancel)/.test(low)) {
-    if (p.botPaymentInfo) return wrap(p.botPaymentInfo);
-    return `For payment plan or refund details, leave your number in the form and ${first} will share the exact options.`;
-  }
-  if (/(price|cost|much|fee|charge|invest|pay\b)/.test(low)) {
-    const pr = p.price || epFormatPrice(p);
-    let msg = pr ? `The ${p.program || 'program'} is ${pr}.` : `Please leave your details in the form and ${first} will share pricing personally.`;
-    if (p.botPaymentInfo) msg += ` ${p.botPaymentInfo}`;
-    return wrap(msg + (pr ? ctaSuffix : ''));
-  }
-  if (/(includ|get\b|cover|feature|what.*inside|benefit|deliverable|offer)/.test(low)) {
-    if (p.botIncluded) return wrap(`Here’s what’s included: ${p.botIncluded}.${p.duration ? ` Duration: ${p.duration}.` : ''}`);
-    return `Leave your details and ${first} will walk you through everything included in ${p.program || 'the program'}.`;
-  }
-  if (/(who.*for|ideal|suit|fit\s*for|target|right\s*for\s*me)/.test(low)) {
-    if (p.botIdeal) return wrap(`This is designed for: ${p.botIdeal}.`);
-    if (p.botPrereq) return wrap(`Experience level: ${p.botPrereq}.`);
-  }
-  if (/(beginner|experience|prereq|require|equip|gym|home|level)/.test(low)) {
-    if (p.botPrereq) return wrap(`${p.botPrereq}.`);
-    if (p.extra) return wrap(p.extra);
-  }
-  if (/(schedule|time|hour|when|day|timing|commit|busy|live\s*call|record)/.test(low)) {
-    const parts = [];
-    if (p.botSchedule) parts.push(p.botSchedule);
-    if (p.botHours) parts.push(`Support hours: ${p.botHours}`);
-    if (parts.length) return wrap(parts.join(' · '));
-  }
-  if (/(long|duration|week|month|period|last)/.test(low)) {
-    return p.duration
-      ? wrap(`The program runs for ${p.duration}.${p.botSchedule ? ' ' + p.botSchedule : ''}`)
-      : `Leave your details in the form and ${first} will share the full timeline.`;
-  }
-  if (/(language|telugu|hindi|tamil|english|spanish|speak|medium)/.test(low)) {
-    if (p.botLanguages) return wrap(`Coaching is available in: ${p.botLanguages}.`);
-  }
-  if (/(reply|respond|available|office|support|reach|whatsapp|contact|call|book|join|start|spot|sign|enroll)/.test(low)) {
-    const parts = [];
-    if (p.spots) parts.push(`Current availability: ${p.spots}.`);
-    if (p.botHours) parts.push(`Reply hours: ${p.botHours}.`);
-    if (p.calendar) parts.push(`Schedule a call: ${p.calendar}`);
-    else parts.push(`Fill the short form on this page and ${first} will message you with next steps.`);
-    return wrap(parts.join(' '));
-  }
-  if (/(result|work|success|achiev|proof|review|testimon|transform)/.test(low)) {
-    if (p.noResults) return `${first} shares verified case studies personally on the intro call.${ctaSuffix}`;
-    return p.results
-      ? wrap(`Client wins: ${p.results}`)
-      : `${first} will happily share client results — leave your details in the form.`;
-  }
-  if (p.extra) return wrap(`${p.extra} — for anything specific,${ctaSuffix.toLowerCase()}`);
-  return `Good question! ${first} can answer that personally.${ctaSuffix}`;
-}
-
 /* ---------- sign in / create account page ---------- */
 if ($('authForm')) {
   let mode = 'in';
   const urlParams = new URLSearchParams(location.search);
-  const reqPlan = EP_PLANS[urlParams.get('plan')] ? urlParams.get('plan') : 'complete';
+  const reqPlan = Object.hasOwn(EP_PLANS,urlParams.get('plan')) ? urlParams.get('plan') : 'complete';
 
+  if (!location.hostname.endsWith('.github.io')) epRequest('status').then(info=>{
+    if (!info.checkout) return;
+    $('localInfo').hidden=false;
+    $('localInfo').textContent='Pay within seven days of registration to keep your account and username. Unpaid accounts are deleted when that period ends.';
+  }).catch(()=>{});
+  if(urlParams.has('expired')){
+    $('localInfo').hidden=false;
+    $('localInfo').textContent='Your seven-day setup period ended. The unpaid account and its local draft were removed.';
+  }
   const existingEmail = session();
   const existingUser = existingEmail && users()[existingEmail];
   if (existingUser && Object.hasOwn(EP_PLANS,urlParams.get('plan'))) {
@@ -412,6 +333,13 @@ if ($('authForm')) {
     $('addressHint').textContent = ProfilePolicy.validUsername(newHandle.value)
       ? displayUrl(creatorUrl(newHandle.value)) : 'Use letters, numbers and single hyphens, up to 40 characters.';
   });
+  if(location.hash==='#up') {
+    try {
+      const suggestion=sessionStorage.getItem('enpage:suggested-name');
+      sessionStorage.removeItem('enpage:suggested-name');
+      if(suggestion){newHandle.value=suggestion; newHandle.dispatchEvent(new Event('input'));}
+    } catch {}
+  }
   async function accountDetails(email, user) {
     const details = user.details || {};
     const base = slug(details.username || user.name) || 'creator';
@@ -429,6 +357,7 @@ if ($('authForm')) {
     const name = $('cname').value.trim();
     const email = $('email').value.trim().toLowerCase();
     const pass = $('pass').value;
+    window.enpageCheckExpiry?.();
     const all = users();
     const username = newHandle.value.trim().toLowerCase();
     showErr('');
@@ -463,9 +392,9 @@ if ($('authForm')) {
     if (server) {
       try {
         const account = await epRequest('account','POST',{email,password:pass,register:mode==='up',username});
-        const remote = await epRequest('owner');
+        const remote = await epRequest('session');
         const user = all[email]?.serverId === account.id ? all[email] :
-          {serverId:account.id,name:name || remote.profile?.name || email.split('@')[0],maxStep:5,selectedPlan:reqPlan};
+          {serverId:account.id,name:name || remote.profile?.name || email.split('@')[0],maxStep:1,lastStep:1,selectedPlan:reqPlan};
         const base = remote.slug || user.details?.username || slug(user.name) || 'creator';
         const records = pages();
         let key = base;
@@ -478,7 +407,7 @@ if ($('authForm')) {
         all[email] = user;
         store.set('enpage_users',all);
         store.set('enpage_session',email);
-        location.href=siteUrl('dashboard/'+(urlParams.has('plan')?'?plan='+reqPlan+'#step5':''));
+        location.href=siteUrl('dashboard/');
       } catch(error) {
         showErr(error.status===409?'Username or email already taken. Try another username or sign in.':error.status===401?'Check your email and password.':'Unable to sign in. Please retry.');
       }
@@ -496,7 +425,7 @@ if ($('authForm')) {
         newHandle.focus();
         return showErr('Username already taken. Please choose another.');
       }
-      const userObj = { name, salt, digest, details: {username}, paid: false, selectedPlan: reqPlan, lastStep: 1, maxStep: 5 };
+      const userObj = { name, salt, digest, localRegistration:Date.now(), details: {username}, paid: false, selectedPlan: reqPlan, lastStep: 1, maxStep: 1 };
       userObj.details = await accountDetails(email, userObj);
       all[email] = userObj;
       store.set('enpage_users', all);
@@ -513,7 +442,7 @@ if ($('authForm')) {
         delete user.pass;
       }
       all[email].details = await accountDetails(email, all[email]);
-      all[email].maxStep = Math.max(Number(all[email].maxStep) || 1, 5);
+
       store.set('enpage_users', all);
       store.set('enpage_session', email);
       location.href = siteUrl('dashboard/');
@@ -527,6 +456,7 @@ if ($('dashForm')) {
   if (!email || !users()[email]) {
     location.href = siteUrl('signin/');
   } else {
+    const paid = window.enpagePaid===true;
     const me = () => users()[email] || {};
     const saveUser = patch => {
       const all = users();
@@ -583,7 +513,7 @@ if ($('dashForm')) {
     let selectedPlan = Object.hasOwn(EP_PLANS,pickedPlan) ? pickedPlan : EP_PLANS[me().selectedPlan] ? me().selectedPlan : 'complete';
     let state = {
       step: Math.min(5, Math.max(1, Number(me().lastStep) || 1)),
-      maxStep: Math.min(5, Math.max(1, Number(me().maxStep) || 5)),
+      maxStep: Math.min(5, Math.max(1, Number(me().maxStep) || 1)),
       priceType: saved.priceType || 'fixed',
       phoneManual: Boolean(saved.phoneManual),
       currencyManual: Boolean(saved.currencyManual),
@@ -616,7 +546,9 @@ if ($('dashForm')) {
     $('phoneCode').value = saved.phoneCode || initC[3];
     $('phoneNumber').value = saved.phoneNumber || (saved.whatsapp ? saved.whatsapp.replace(/^\+\d+\s*/, '') : '');
     $('waCodeStep3').value = saved.waCode || $('phoneCode').value;
-    $('waNumberStep3').value = saved.waNumber || $('phoneNumber').value;
+    $('waNumberStep3').value = saved.waManual ? saved.waNumber || '' : '';
+    $('publicEmail').value=saved.publicEmail||'';
+    $('publicPhone').value=saved.publicPhone||'';
 
     // Step 2
     $('headline').value = saved.headline || '';
@@ -669,7 +601,7 @@ if ($('dashForm')) {
       const phoneCode = $('phoneCode').value || c[3];
       const phoneNumber = $('phoneNumber').value.trim();
       const waCode = state.waManual ? ($('waCodeStep3').value || phoneCode) : phoneCode;
-      const waNumber = state.waManual ? $('waNumberStep3').value.trim() : phoneNumber;
+      const waNumber = $('waNumberStep3').value.trim();
       const cleanResults = $('noResultsToggle').checked ? [] : state.resultsList.filter(r => r && (r.outcome || '').trim());
       const resultsText = cleanResults.map(r => {
         const who = (r.client || '').trim();
@@ -680,7 +612,7 @@ if ($('dashForm')) {
       const d = {
         name: $('name').value.trim(),
         username: slug($('username').value || $('name').value),
-        role: getRole(),
+        role: getRole(),roleSuggestion:lastSuggestion,introSuggestion:lastIntro,
         country: c[0],
         countryName: c[1],
         city,
@@ -688,6 +620,7 @@ if ($('dashForm')) {
         currency: $('currency').value || c[4],
         phoneCode,
         phoneNumber,
+        publicEmail:$('publicEmail').value.trim(),publicPhone:$('publicPhone').value.trim(),
         phoneManual: state.phoneManual,
         currencyManual: state.currencyManual,
         waCode,
@@ -728,7 +661,9 @@ if ($('dashForm')) {
     // Persist draft + keep live creator storefront & rich arrays synchronized
     let saveTimer;
     const persistDraft = (immediate = false) => {
+      if (paid || session()!==email) return;
       const doSave = async () => {
+        if (session()!==email || !users()[email]) return;
         const d = collectDetails();
         const nextSlug = d.username || committedUsername || slug(d.name) || 'creator';
         d.username = nextSlug;
@@ -799,7 +734,7 @@ if ($('dashForm')) {
       persistDraft();
     });
     $('phoneNumber').addEventListener('input', () => {
-      if (!state.waManual) $('waNumberStep3').value = $('phoneNumber').value;
+
       updateAllUI();
       persistDraft();
     });
@@ -813,10 +748,26 @@ if ($('dashForm')) {
       persistDraft();
     });
 
+    // Offer a role-specific starting point without replacing authored copy.
+    let lastSuggestion=saved.roleSuggestion||'';
+    let lastIntro=saved.introSuggestion||'';
+    function suggestHeadline(){
+      const role=getRole();
+      if (!role) return;
+      const copy=ProfilePolicy.roleCopy(role,$('name').value.trim()||'the creator');
+      if (!$('headline').value || $('headline').value===lastSuggestion) {
+        $('headline').value=lastSuggestion=copy.headline;
+      }
+      if (!$('about').value || $('about').value===lastIntro) {
+        $('about').value=lastIntro=copy.about;
+      }
+    }
+    $('roleCustom').addEventListener('input',suggestHeadline);
     // Role custom toggle
     roleSel.addEventListener('change', () => {
       $('roleCustomWrap').hidden = roleSel.value !== '__other__';
       if (roleSel.value === '__other__') $('roleCustom').focus();
+      suggestHeadline();
       updateAllUI(); persistDraft();
     });
     $('durationSelect').addEventListener('change', () => {
@@ -832,6 +783,7 @@ if ($('dashForm')) {
 
     // Username slug auto-generation
     $('name').addEventListener('input', () => {
+      suggestHeadline();
       if (!state.slugManual) $('username').value = slug($('name').value);
       updateAllUI(); persistDraft();
     });
@@ -975,14 +927,15 @@ if ($('dashForm')) {
       if (!sbMsgs) return;
       sbMsgs.innerHTML = '';
       const d = collectDetails();
-      const first = (d.name || 'Coach').split(/\s+/)[0];
-      appendSb(d.botGreeting || `Hi! I’m ${first}’s assistant. Ask me anything about the program to test your training.`, 'bot');
+      appendSb(CreatorTools.greeting(d),'bot');
     };
     const runSandbox = q => {
       const text = String(q || '').trim();
       if (!text) return;
       appendSb(text, 'me');
-      setTimeout(() => appendSb(smartCreatorReply(text, collectDetails()), 'bot'), 180);
+      const draft={...(mine?.email===email?mine:{}),...collectDetails(),...window.__enpagePendingDraftExtra};
+      const reply=CreatorTools.assistant(draft,svc=>EnpageStore.formatServicePrice(svc));
+      setTimeout(()=>appendSb(reply(text),'bot'),180);
     };
     document.querySelectorAll('[data-test-q]').forEach(b => b.onclick = () => runSandbox(b.dataset.testQ));
     $('sandboxSendBtn').onclick = () => { runSandbox($('sandboxInput').value); $('sandboxInput').value = ''; };
@@ -997,7 +950,7 @@ if ($('dashForm')) {
       const d = collectDetails();
       const initials = (d.name || 'Enpage').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'EC';
       const urlSlug = d.username || 'your-name';
-      const fullLink = creatorUrl(urlSlug);
+      const fullLink = creatorUrl(window.enpageReservedSlug||urlSlug);
       const shortLink = displayUrl(fullLink);
       $('slugPreview').textContent = 'Username · '+shortLink;
       $('pvUrl').textContent = shortLink;
@@ -1053,10 +1006,10 @@ if ($('dashForm')) {
       ];
       const filled = checks.filter(Boolean).length;
       const pct = Math.min(100, Math.round((filled / checks.length) * 100));
-      $('trainScoreText').textContent = `Assistant training: ${pct}% (${filled}/${checks.length} details)`;
+      $('trainScoreText').textContent = `Assistant details · ${pct}% (${filled}/${checks.length} details)`;
       $('trainScoreFill').style.width = pct + '%';
       const faqCount = d.faqs.filter(f => f.q && f.a).length;
-      $('pvBotLabel').textContent = `Assistant ${pct}% trained`;
+      $('pvBotLabel').textContent = `Assistant details · ${pct}%`;
       $('pvBotMeta').textContent = faqCount ? `${faqCount} custom Q&A${faqCount > 1 ? 's' : ''} + ${filled} details loaded` : 'Add FAQs & details in Step 4';
 
       // Checkout totals in selected currency & selected plan (Step 5)
@@ -1073,7 +1026,8 @@ if ($('dashForm')) {
       $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode} · estimate`;
       $('payUsdRef').hidden = curCode === 'USD';
       $('payUsdRef').textContent = `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
-      $('payPublishBtn').textContent = 'Save draft and review →';
+      $('payPublishBtn').textContent = window.enpageCheckout?'Continue to payment →':'Save draft';
+      $('paymentNotice').textContent=window.enpageCheckout?'Checkout opens with the payment provider.':'Payments are not connected. You can save your draft here. No charge will be made.';
       document.querySelectorAll('[data-plan-pick]').forEach(btn => btn.classList.toggle('on', btn.dataset.planPick === plan.id));
 
       // Launch summary (Step 5)
@@ -1081,7 +1035,7 @@ if ($('dashForm')) {
         [1, 'Profile & contact', `${d.name || '—'} · ${d.role || 'Role missing'} · ${d.location || d.countryName}${d.whatsapp ? ' · ' + d.whatsapp : ''}`],
         [2, 'Offer & results', `${d.program || d.headline || '—'} · ${d.price || 'No price'} · ${d.duration || 'No duration'} · ${d.spots || 'No spots'}${d.noResults ? ' · Results hidden' : d.resultsList.length ? ` · ${d.resultsList.length} result(s)` : ''}`],
         [3, 'Connected links', activeLinks.length ? activeLinks.join(', ') : 'None added (optional)'],
-        [4, 'Trained chatbot', `${pct}% trained · ${faqCount} custom Q&A${faqCount === 1 ? '' : 's'} · Tone: ${d.botTone === 'pro' ? 'Professional' : d.botTone === 'energetic' ? 'Energetic' : 'Warm'}`]
+        [4, 'Assistant answers', `${pct}% complete · ${faqCount} custom Q&A${faqCount === 1 ? '' : 's'} · Tone: ${d.botTone === 'pro' ? 'Professional' : d.botTone === 'energetic' ? 'Energetic' : 'Warm'}`]
       ].map(([num, label, val]) => `
         <div class="wiz-sum-row">
           <div><strong>${num}. ${label}</strong><span>${esc(val)}</span></div>
@@ -1094,7 +1048,7 @@ if ($('dashForm')) {
     };
 
     // Listen to regular inputs for live preview + autosave
-    ['city','headline','about','program','priceAmount','instagram','youtube','linkedin','website','calendar','roleCustom','durationCustom','spotsCustom','botTone','botHours','botGreeting','botIdeal','botIncluded','botSchedule','botPaymentInfo','botPrereq','botLanguages','extra'].forEach(id => {
+    ['publicPhone','publicEmail','city','headline','about','program','priceAmount','instagram','youtube','linkedin','website','calendar','roleCustom','durationCustom','spotsCustom','botTone','botHours','botGreeting','botIdeal','botIncluded','botSchedule','botPaymentInfo','botPrereq','botLanguages','extra'].forEach(id => {
       const el = $(id);
       if (el) el.addEventListener('input', () => { updateAllUI(); persistDraft(); });
       if (el && el.tagName === 'SELECT') el.addEventListener('change', () => { updateAllUI(); persistDraft(); });
@@ -1119,11 +1073,16 @@ if ($('dashForm')) {
       if (s === 2) {
         if (!d.headline) { $('headline').focus(); showStepErr(2, 'Please write a main headline for your page.'); return false; }
       }
+      if(s===3 && (!$('publicEmail').checkValidity() || (d.publicPhone && !ProfilePolicy.project(d).publicPhone))) {
+        showStepErr(3,'Check your public phone and email, or leave them empty.');
+        return false;
+      }
       return true;
     };
 
     // Step navigation
     const goStep = target => {
+      if (paid) return;
       const s = Math.min(5, Math.max(1, target));
       state.step = s;
       if (s > state.maxStep) state.maxStep = s;
@@ -1135,15 +1094,15 @@ if ($('dashForm')) {
       document.querySelectorAll('.wiz-step-tab').forEach(tab => {
         const n = Number(tab.dataset.goto);
         tab.classList.toggle('is-active', n === s);
-        tab.classList.toggle('is-done', n < s || (n <= state.maxStep && n !== s && n < 5 && me().paid));
-        tab.classList.toggle('is-locked', n > state.maxStep && !me().paid);
+        tab.classList.toggle('is-done', n < s || (n <= state.maxStep && n !== s && n < 5 && paid));
+        tab.classList.toggle('is-locked', n > state.maxStep && !paid);
       });
       $('wizBarFill').style.width = (s * 20) + '%';
       $('wizBackBtn').hidden = s === 1;
       $('wizNextBtn').hidden = s === 5;
       $('wizNextBtn').textContent = s === 4 ? 'Review plan →' : 'Save & continue →';
       $('checkoutBox').hidden = false;
-      $('alreadyPaidBox').hidden = true;
+
       persistDraft(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -1153,7 +1112,7 @@ if ($('dashForm')) {
         const target = Number(tab.dataset.goto);
         if (target > state.step) {
           if (!validateStep(state.step)) return;
-          if (!me().paid && target > state.maxStep + 1) {
+          if (!paid && target > state.maxStep + 1) {
             showStepErr(state.step, 'Please finish each step in order to continue.');
             return;
           }
@@ -1172,59 +1131,16 @@ if ($('dashForm')) {
       if (state.step < 5 && validateStep(state.step)) goStep(state.step + 1);
     });
 
-    // Share link, QR code, and Leads Workspace
-
-    const showWorkspace = mode => {
-      const isLive = mode === 'live';
-      $("hello").textContent = isLive ? "Creator workspace" : "Hello, " + (me().name || "Creator");
-      $('liveWorkspace').hidden = !isLive;
-      $('wizardWorkspace').hidden = isLive;
-      $('modeLiveBtn').classList.toggle('on', isLive);
-      $('modeSetupBtn').classList.toggle('on', !isLive);
-      $('dashKicker').textContent = isLive ? 'Creator workspace' : 'Creator onboarding';
-      $('dashSub').textContent = isLive
-        ? 'Edit a draft, review your public page and follow up on enquiries.'
-        : 'Changes save to this browser. Approve them separately in Overview.';
-      if (isLive) {
-        if (typeof window.__enpageRenderLiveWorkspace === 'function') {
-          window.__enpageRenderLiveWorkspace();
-
-
-        }
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    const saveReviewDraft = async () => {
-      clearTimeout(saveTimer);
-      const d = collectDetails();
-      const nextSlug = d.username || committedUsername || slug(d.name) || 'creator';
-      d.username = nextSlug;
-      if (pages()[nextSlug] && pages()[nextSlug].email !== email) {
-          $('saveState').textContent = 'This page address is taken. Choose another.';
-          return;
-        }
-        if (committedUsername && nextSlug && committedUsername !== nextSlug && window.EnpageStore?.migrateCreatorSlug) {
-        await window.EnpageStore.migrateCreatorSlug(committedUsername, nextSlug);
-        committedUsername = nextSlug;
-      }
-      const p = pages();
-      const prev = p[nextSlug] || {};
-      const draftExtra = window.__enpagePendingDraftExtra || {};
-      const merged = Object.assign({}, prev, d, draftExtra, {
-        email,
-        leads: prev.leads || [],
-        updatedAt: new Date().toISOString(),
-      });
-      if (window.EnpageStore) {
-        p[nextSlug] = window.EnpageStore.normalizeCreatorRecord(merged, nextSlug);
-      } else {
-        p[nextSlug] = merged;
-      }
-      store.set('enpage_pages', p);
-      saveUser({ name: d.name, details: d, selectedPlan, paid: false, maxStep: 5, lastStep: 5 });
-      $('workspaceSwitch').hidden = false;
-      showWorkspace('live');
+    const showWorkspace = () => {
+      $('hello').textContent = paid ? 'Portfolio & orders' : 'Edit steps';
+      $('liveWorkspace').hidden = !paid;
+      $('wizardWorkspace').hidden = paid;
+      $('dashKicker').textContent=paid?'Creator dashboard':'Creator onboarding';
+      $('dashSub').textContent=paid?'Edit, preview and publish from your dashboard.':'Complete the required fields and choose a plan in step 5.';
+      $('accessNotice').hidden=paid;
+      $('accessNotice').textContent=(window.enpageExpires ?
+        'Unpaid accounts and drafts are deleted on '+new Date(window.enpageExpires).toLocaleString()+'. Your username will be released. ' : '') +
+        (window.enpageCheckout?'Complete payment to unlock Portfolio & orders.':'Payments are currently unavailable. Portfolio & orders is locked.');
     };
 
     // Plan switcher in Step 5
@@ -1237,20 +1153,27 @@ if ($('dashForm')) {
       };
     });
 
-    $('payPublishBtn').onclick = () => {
-      showStepErr(5, '');
-      if (!validateStep(1)) return goStep(1);
-      if (!validateStep(2)) return goStep(2);
-      saveReviewDraft();
+    $('payPublishBtn').onclick = async () => {
+      if(paid) return;
+      for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
+      persistDraft(true);
+      const notice=$('paymentNotice');
+      if(!window.enpageCheckout) {
+        notice.textContent='Draft saved on this device. Payment is unavailable. Portfolio & orders remains locked.';
+        return;
+      }
+      $('payPublishBtn').disabled=true;
+      try {
+        const details=await window.EnpageStore.getCreator(committedUsername);
+        if(details?.email!==email) throw Error('Session mismatch');
+        const checkout=await epRequest('checkout','POST',{plan:selectedPlan,details:{...details,username:window.enpageReservedSlug||details.username}});
+        if(new URL(checkout.url).protocol!=='https:') throw Error('Invalid checkout address');
+        location.assign(checkout.url);
+      } catch(error) {
+        notice.textContent='Checkout could not start. Review the selected plan or sign in again.';
+        $('payPublishBtn').disabled=false;
+      }
     };
-    $('republishBtn').onclick = () => {
-      if (!validateStep(1)) return goStep(1);
-      if (!validateStep(2)) return goStep(2);
-      saveReviewDraft();
-    };
-
-    $('modeSetupBtn').onclick = () => { location.hash='setup'; location.reload(); };
-    $('modeLiveBtn').onclick = () => { persistDraft(true); showWorkspace('live'); };
     window.__enpageDashboardCtx = {
       getEmail: () => email,
       getUser: me,
@@ -1265,15 +1188,14 @@ if ($('dashForm')) {
       persistDraft,
     };
 
-    // Initial render: unlock Portfolio & Orders immediately for every signed-in account
-    syncCountryHints();
-    updateAllUI();
-    $('workspaceSwitch').hidden = false;
-    if (location.hash === '#setup' || location.hash === '#step5') {
-      showWorkspace('setup');
-      goStep(location.hash === '#step5' ? 5 : state.step);
-    } else {
-      showWorkspace('live');
+    showWorkspace();
+    if (!paid) {
+      syncCountryHints();
+      updateAllUI();
+      const ready=saved.role && saved.headline && saved.country && saved.name;
+      goStep(ready ? (location.hash==='#step5'?5:state.step) : saved.role && saved.name ? Math.min(state.step,2) : 1);
+    } else if (['#setup','#step5'].includes(location.hash)) {
+      history.replaceState(null,'',location.pathname);
     }
   }
 }

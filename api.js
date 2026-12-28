@@ -10,10 +10,17 @@ const derive = promisify(scrypt);
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res)).catch(next);
 const cookie = (req,key) => (req.headers.cookie || '').split(/; */).find(v=>v.startsWith(key+'='))?.slice(key.length+1);
 
-export function createApi(file) {
+export function createApi(file, {payments=null,clock=Date.now}={}) {
+  const week=7*24*60*60*1000;
+  const enabled=Boolean(payments?.createCheckout && payments?.onVerified);
   const db = new DatabaseSync(file);
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,digest BLOB);
+    CREATE TABLE IF NOT EXISTS access(
+      owner TEXT PRIMARY KEY,created INTEGER NOT NULL,expires INTEGER,paid INTEGER,
+      checkout TEXT UNIQUE,plan TEXT,setup TEXT
+    );
+    CREATE INDEX IF NOT EXISTS expiry ON access(expires);
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS pages(slug TEXT PRIMARY KEY,owner TEXT UNIQUE,profile TEXT);
     CREATE TABLE IF NOT EXISTS leads(id TEXT PRIMARY KEY,owner TEXT,body TEXT,status TEXT);
@@ -24,7 +31,38 @@ export function createApi(file) {
   const run = (sql,...args)=>db.prepare(sql).run(...args);
   const router = express.Router();
   const limits = new Map();
+  // No historic account is deleted based on a guessed registration date.
+  run('INSERT OR IGNORE INTO access(owner,created) SELECT id,? FROM accounts',clock());
+
+  function purge(){
+    const now=clock();
+    if(!get('SELECT 1 FROM access WHERE paid IS NULL AND expires<=?',now)) return;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const due='SELECT owner FROM access WHERE paid IS NULL AND expires<=?';
+      for(const table of ['sessions','leads','visits','pages'])
+        run('DELETE FROM '+table+' WHERE owner IN ('+due+')',now);
+      run('DELETE FROM accounts WHERE id IN ('+due+')',now);
+      run('DELETE FROM access WHERE paid IS NULL AND expires<=?',now);
+      db.exec('COMMIT');
+    } catch(error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  purge();
+  const timer=setInterval(purge,60000);
+  timer.unref();
+  router.close=()=>{ clearInterval(timer); db.close(); };
+  // The adapter verifies payment, order, amount and currency outside the browser.
+  // No client request can mark a payment as settled.
+  if(enabled) payments.onVerified(({owner,checkout,plan})=>{
+    const now=clock();
+    return run('UPDATE access SET paid=?, expires=NULL WHERE owner=? AND checkout=? AND plan=? AND setup IS NOT NULL AND paid IS NULL AND expires>?',
+      now,owner,checkout,plan,now).changes===1;
+  });
   router.use((req,res,next)=>{
+    purge();
     res.set('Cache-Control','no-store');
     if (req.method !== 'GET') {
       if (req.get('X-Enpage') !== '1' || !req.is('application/json')) return res.sendStatus(403);
@@ -40,7 +78,7 @@ export function createApi(file) {
   });
   router.use(express.json({limit:'6mb'}));
   const options = {httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'};
-  router.get('/status',(req,res)=>res.json({ok:true}));
+  router.get('/status',(req,res)=>res.json({ok:true,checkout:enabled}));
   router.post('/account',wrap(async(req,res)=>{
     const {email,password,register,username} = req.body;
     if (register && !ProfilePolicy.validUsername(username)) return res.sendStatus(400);
@@ -61,6 +99,8 @@ export function createApi(file) {
           db.exec('ROLLBACK');
           return res.sendStatus(409);
         }
+        const created=clock();
+        run('INSERT INTO access(owner,created,expires) VALUES(?,?,?)',id,created,created+week);
         db.exec('COMMIT');
       } catch(error) {
         db.exec('ROLLBACK');
@@ -105,6 +145,39 @@ export function createApi(file) {
     res.json({ok:true});
   });
   router.use('/owner',(req,res,next)=>req.owner?next():res.sendStatus(401));
+  router.get('/session',(req,res)=>{
+    if (!req.owner) return res.sendStatus(401);
+    const row=get('SELECT * FROM access WHERE owner=?',req.owner);
+    const page=get('SELECT * FROM pages WHERE owner=?',req.owner);
+    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled,expires:row.expires,
+      profile:page?.profile?JSON.parse(page.profile):row.setup?JSON.parse(row.setup):null});
+  });
+  router.post('/checkout',wrap(async(req,res)=>{
+    if (!req.owner) return res.sendStatus(401);
+    if (!enabled) return res.sendStatus(503);
+    const {plan,details}=req.body;
+    const page=get('SELECT slug FROM pages WHERE owner=?',req.owner);
+    if (!['starter','complete','growth'].includes(plan) || !page?.slug ||
+        details?.username!==page.slug || !['name','role','country','headline'].every(key=>
+          typeof details[key]==='string' && details[key].trim())) return res.sendStatus(400);
+    const setup=JSON.stringify(ProfilePolicy.project(details));
+    const current=get('SELECT * FROM access WHERE owner=?',req.owner);
+    if(enabled && current.expires===null && current.paid===null) {
+      current.expires=clock()+week;
+      run('UPDATE access SET expires=? WHERE owner=? AND paid IS NULL AND expires IS NULL',current.expires,req.owner);
+    }
+    if (current.paid!==null || (current.checkout && current.plan!==plan)) return res.sendStatus(409);
+    const checkout=current.checkout || randomUUID();
+    if (!run('UPDATE access SET checkout=?,plan=?,setup=? WHERE owner=? AND paid IS NULL AND expires>?',
+        checkout,plan,setup,req.owner,clock()).changes) return res.sendStatus(409);
+    const url=new URL(await payments.createCheckout({owner:req.owner,plan,checkout,expires:current.expires}));
+    if(url.protocol!=='https:') return res.sendStatus(502);
+    res.json({url:url.href});
+  }));
+  router.use('/owner',(req,res,next)=>{
+    if(!get('SELECT 1 FROM access WHERE owner=? AND paid IS NOT NULL',req.owner)) return res.sendStatus(403);
+    next();
+  });
   router.get('/owner',(req,res)=>{
     const row=get('SELECT * FROM pages WHERE owner=?',req.owner);
     const leads=db.prepare('SELECT * FROM leads WHERE owner=? ORDER BY rowid DESC').all(req.owner).map(l=>({...JSON.parse(l.body),id:l.id,status:l.status}));
@@ -115,7 +188,7 @@ export function createApi(file) {
       for(const [map,key] of [[analytics.sources,event.source],[analytics.devices,event.device],[analytics.dailyViews,event.at.slice(0,10)]]) map[key]=(map[key]||0)+1;
       if(analytics.recentEvents.length<30) analytics.recentEvents.push(event);
     }
-    res.json({id:req.owner,slug:row?.slug,profile:row?.profile?JSON.parse(row.profile):null,analytics,leads});
+    res.json({id:req.owner,paid:true,slug:row?.slug,profile:row?.profile?JSON.parse(row.profile):null,analytics,leads});
   });
   router.post('/owner/lead/:id',(req,res)=>{
     const {status}=req.body;
