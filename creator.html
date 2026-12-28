@@ -1,11 +1,18 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Creator page — Enpage</title>
+<title>Creator portfolio — Enpage</title>
+<meta name="description" content="Explore services, portfolio case studies, client results, FAQs, and book or buy directly.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=49"><meta property="og:title" content="Enpage — Your enquiry page, chatbot and booking in one link"><meta property="og:description" content="Premium coach page, 24/7 chatbot, booking form and private leads list."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"></head><body>
+<link rel="stylesheet" href="assets/styles.css?v=50">
+<meta property="og:title" content="Creator portfolio — Enpage">
+<meta property="og:description" content="Services, case studies, client results, instant booking, and 24/7 assistant.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
+<script>window.__ENPAGE_PORTFOLIO_READY=true;</script>
+</head><body class="pf-body">
 <nav class="nav"><div class="wrap nav-in">
 <a class="logo notranslate" href="./">En<span>page</span></a>
 <div class="nav-links">
@@ -16,17 +23,18 @@
 </div></div></nav>
 
 <main id="creatorRoot"></main>
+
 <button id="chatBtn" onclick="toggleChat()">Chat with us</button>
 <div id="chat">
   <div class="chat-head"><div><b id="chatHeadName">Assistant</b><small>Replies instantly · 24/7</small></div><button class="chat-close" aria-label="Close chat" onclick="toggleChat()">×</button></div>
   <div id="msgs"></div>
   <div class="quick">
-    <button onclick="ask('What is the price?')">Price?</button>
-    <button onclick="ask('How long is the program?')">Duration?</button>
-    <button onclick="ask('How do I join?')">How to join?</button>
+    <button onclick="ask('What services do you offer?')">Services?</button>
+    <button onclick="ask('What are your prices?')">Prices?</button>
+    <button onclick="ask('Which service is best for me?')">Recommend</button>
   </div>
   <div class="chat-in">
-    <input id="cin" placeholder="Type your question..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <input id="cin" placeholder="Ask about services, prices, or booking..." onkeydown="if(event.key==='Enter')sendMsg()">
     <button onclick="sendMsg()">Send</button>
   </div>
 </div>
@@ -42,5 +50,7 @@
 <div class="foot-bottom"><div>© 2026 Enpage — A BrandiQue Venture</div>
 <div>Every enquiry answered. Every client captured.</div></div>
 </div><div class="foot-legal"><a href="contact/">Contact</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div></footer>
-<script src="assets/platform.js?v=49"></script>
+<script src="assets/store.js?v=50"></script>
+<script src="assets/platform.js?v=50"></script>
+<script src="assets/portfolio.js?v=50"></script>
 </body></html>

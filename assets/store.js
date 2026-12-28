@@ -1,0 +1,677 @@
+/* ==========================================================================
+   EnpageStore — Pluggable Database-Ready Repository Layer (v50)
+   Runs seamlessly on browser storage today (static / GitHub Pages safe).
+   To connect Firebase Firestore, Supabase, or a custom REST API later,
+   call EnpageStore.useDriver(myAsyncDriver) implementing the same methods.
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  const SCHEMA_VERSION = 2;
+  const KEYS = {
+    pages: 'enpage_pages',
+    orders: 'enpage_orders_v2',
+    analytics: 'enpage_analytics_v2',
+    meta: 'enpage_schema_meta',
+  };
+
+  const uid = (prefix) =>
+    `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+  const todayKey = (dateObj) => {
+    const d = dateObj || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const safeParse = (raw, fallback) => {
+    try {
+      const parsed = JSON.parse(raw || 'null');
+      return parsed == null ? fallback : parsed;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const readLS = (key, fallback) => {
+    try {
+      return safeParse(localStorage.getItem(key), fallback);
+    } catch {
+      return fallback;
+    }
+  };
+
+  const writeLS = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const slugify = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 40);
+
+  const parseNumericAmount = (val) => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    const cleaned = String(val || '').replace(/[^0-9.]/g, '');
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const detectCurrencyCode = (page) => {
+    if (page && page.currency && /^[A-Z]{3}$/.test(String(page.currency))) return page.currency;
+    const p = String((page && page.price) || '');
+    if (p.includes('₹')) return 'INR';
+    if (p.includes('€')) return 'EUR';
+    if (p.includes('£')) return 'GBP';
+    if (p.includes('A$')) return 'AUD';
+    if (p.includes('C$')) return 'CAD';
+    if (p.includes('S$')) return 'SGD';
+    if (p.includes('¥')) return 'JPY';
+    return 'USD';
+  };
+
+  const detectSource = () => {
+    try {
+      const params = new URLSearchParams(location.search);
+      const srcParam = (params.get('src') || params.get('utm_source') || '').toLowerCase();
+      if (srcParam) {
+        if (/^(ig|insta|instagram)$/.test(srcParam)) return 'instagram';
+        if (/^(wa|whatsapp)$/.test(srcParam)) return 'whatsapp';
+        if (/^(yt|youtube)$/.test(srcParam)) return 'youtube';
+        if (/^(li|linkedin)$/.test(srcParam)) return 'linkedin';
+        if (/^(google|bing|search|seo)$/.test(srcParam)) return 'search';
+        if (/^(x|twitter|fb|facebook|email|newsletter)$/.test(srcParam)) return 'social';
+        return srcParam.slice(0, 20);
+      }
+      const ref = (document.referrer || '').toLowerCase();
+      if (!ref) return 'direct';
+      if (ref.includes(location.hostname)) return 'direct';
+      if (ref.includes('instagram.com') || ref.includes('l.instagram.com')) return 'instagram';
+      if (ref.includes('whatsapp.com') || ref.includes('wa.me')) return 'whatsapp';
+      if (ref.includes('youtube.com') || ref.includes('youtu.be')) return 'youtube';
+      if (ref.includes('linkedin.com')) return 'linkedin';
+      if (ref.includes('google.') || ref.includes('bing.com') || ref.includes('duckduckgo.')) return 'search';
+      return 'other';
+    } catch {
+      return 'direct';
+    }
+  };
+
+  const detectDevice = () => {
+    try {
+      return window.innerWidth <= 860 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')
+        ? 'mobile'
+        : 'desktop';
+    } catch {
+      return 'desktop';
+    }
+  };
+
+  const ensureDeliverables = (raw) => {
+    if (Array.isArray(raw)) {
+      return raw.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 10);
+    }
+    return String(raw || '')
+      .split(/\n|,|;/)
+      .map((x) => x.replace(/^[•\-*]\s*/, '').trim())
+      .filter(Boolean)
+      .slice(0, 10);
+  };
+
+  const normalizeService = (s, idx, fallbackCurrency) => {
+    const pType = ['fixed', 'free', 'custom'].includes(s && s.priceType)
+      ? s.priceType
+      : 'fixed';
+    const rawAmount = s && s.priceAmount != null ? s.priceAmount : s && s.price;
+    return {
+      id: (s && s.id) || uid('svc'),
+      title: String((s && s.title) || '').trim() || `Service ${idx + 1}`,
+      category: String((s && s.category) || 'Core').trim() || 'Core',
+      shortDesc: String((s && s.shortDesc) || '').trim(),
+      deliverables: ensureDeliverables(s && s.deliverables),
+      priceType: pType,
+      priceAmount: pType === 'fixed' ? parseNumericAmount(rawAmount) : 0,
+      currency: String((s && s.currency) || fallbackCurrency || 'USD').toUpperCase(),
+      duration: String((s && s.duration) || '').trim(),
+      spotsLabel: String((s && s.spotsLabel) || '').trim(),
+      buyLabel: String((s && s.buyLabel) || '').trim() || (pType === 'free' ? 'Book free call' : pType === 'custom' ? 'Request quote' : 'Buy now'),
+      featured: Boolean(s && s.featured),
+      active: s && typeof s.active === 'boolean' ? s.active : true,
+      sortOrder: typeof (s && s.sortOrder) === 'number' ? s.sortOrder : idx,
+      createdAt: (s && s.createdAt) || new Date().toISOString(),
+    };
+  };
+
+  const normalizePortfolioItem = (item, idx) => ({
+    id: (item && item.id) || uid('work'),
+    title: String((item && item.title) || '').trim() || `Project ${idx + 1}`,
+    category: String((item && item.category) || 'Case study').trim() || 'Case study',
+    client: String((item && item.client) || '').trim(),
+    year: String((item && item.year) || new Date().getFullYear()).trim(),
+    summary: String((item && item.summary) || '').trim(),
+    challenge: String((item && item.challenge) || '').trim(),
+    outcome: String((item && item.outcome) || '').trim(),
+    metrics: String((item && item.metrics) || '').trim(),
+    coverTone: ['sand', 'clay', 'ink', 'sage', 'amber'].includes(item && item.coverTone)
+      ? item.coverTone
+      : ['sand', 'clay', 'ink', 'sage', 'amber'][idx % 5],
+    externalUrl: String((item && item.externalUrl) || '').trim(),
+    featured: Boolean(item && item.featured),
+    createdAt: (item && item.createdAt) || new Date().toISOString(),
+  });
+
+  const normalizeCredential = (c) => {
+    if (typeof c === 'string') {
+      return { id: uid('cred'), label: c.trim(), detail: '' };
+    }
+    return {
+      id: (c && c.id) || uid('cred'),
+      label: String((c && c.label) || '').trim(),
+      detail: String((c && c.detail) || '').trim(),
+    };
+  };
+
+  const normalizeGuarantee = (g) => ({
+    id: (g && g.id) || uid('gua'),
+    title: String((g && g.title) || '').trim(),
+    detail: String((g && g.detail) || '').trim(),
+  });
+
+  const defaultGuarantees = () => [
+    {
+      id: 'gua_scope',
+      title: 'Clear deliverables',
+      detail: 'Every package lists what is included, timeline, and expectations upfront before you pay.',
+    },
+    {
+      id: 'gua_reply',
+      title: 'Fast direct response',
+      detail: 'Every booking or purchase receives a direct follow-up with onboarding steps and schedule.',
+    },
+    {
+      id: 'gua_flex',
+      title: 'Transparent scheduling',
+      detail: 'Need to shift a start date? Reschedule before kickoff with clear, written policy terms.',
+    },
+  ];
+
+  // Upgrade existing v1 single-program creator pages into v2 multi-service portfolio records seamlessly.
+  function normalizeCreatorRecord(rawPage, slugKey) {
+    if (!rawPage) return null;
+    const p = Object.assign({}, rawPage);
+    p.username = slugKey || slugify(p.username || p.name);
+    p.currency = detectCurrencyCode(p);
+
+    if (!Array.isArray(p.services) || p.services.length === 0) {
+      if (p.program || p.price || p.priceAmount) {
+        const legacyType = ['fixed', 'free', 'custom'].includes(p.priceType)
+          ? p.priceType
+          : /free/i.test(String(p.price || ''))
+            ? 'free'
+            : /custom|quote/i.test(String(p.price || ''))
+              ? 'custom'
+              : 'fixed';
+        p.services = [
+          normalizeService(
+            {
+              id: 'svc_primary',
+              title: p.program || 'Signature Program',
+              category: p.role || 'Coaching',
+              shortDesc: p.about || p.headline || '',
+              deliverables: ensureDeliverables(p.botIncluded),
+              priceType: legacyType,
+              priceAmount: p.priceAmount || parseNumericAmount(p.price),
+              currency: p.currency,
+              duration: p.duration || '',
+              spotsLabel: p.spots || '',
+              featured: true,
+              active: true,
+              sortOrder: 0,
+            },
+            0,
+            p.currency
+          ),
+        ];
+      } else {
+        p.services = [];
+      }
+    } else {
+      p.services = p.services.map((s, i) => normalizeService(s, i, p.currency));
+    }
+
+    p.portfolioItems = Array.isArray(p.portfolioItems)
+      ? p.portfolioItems.map((it, i) => normalizePortfolioItem(it, i))
+      : [];
+
+    p.credentials = Array.isArray(p.credentials)
+      ? p.credentials.map(normalizeCredential).filter((c) => c.label)
+      : [];
+
+    p.guarantees =
+      Array.isArray(p.guarantees) && p.guarantees.length
+        ? p.guarantees.map(normalizeGuarantee).filter((g) => g.title)
+        : defaultGuarantees();
+
+    p.availabilityStatus = String(p.availabilityStatus || 'Open for new clients').trim();
+    p.responseTime = String(p.responseTime || 'Replies within 2 hours').trim();
+    p.nextOpening = String(p.nextOpening || 'This week').trim();
+    p.clientsHelped = String(p.clientsHelped || '').trim();
+    p.yearsExp = String(p.yearsExp || '').trim();
+
+    // Normalize legacy leads with stable IDs and statuses.
+    p.leads = Array.isArray(p.leads)
+      ? p.leads.map((l) => ({
+          id: l.id || uid('lead'),
+          name: String(l.name || '').trim(),
+          email: String(l.email || '').trim(),
+          phone: String(l.phone || '').trim(),
+          serviceInterest: String(l.serviceInterest || l.goal || '').trim(),
+          message: String(l.message || '').trim(),
+          status: ['new', 'contacted', 'converted', 'archived'].includes(l.status) ? l.status : 'new',
+          source: String(l.source || 'direct'),
+          at: l.at || '',
+          createdAt: l.createdAt || new Date().toISOString(),
+        }))
+      : [];
+
+    p.schemaVersion = SCHEMA_VERSION;
+    return p;
+  }
+
+  function createEmptyAnalytics() {
+    return {
+      totalViews: 0,
+      uniqueSessionViews: 0,
+      dailyViews: {},
+      sources: {},
+      devices: { mobile: 0, desktop: 0 },
+      serviceViews: {},
+      recentEvents: [],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  function generateOrderRef() {
+    const yr = new Date().getFullYear();
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const tail = Date.now().toString(36).slice(-3).toUpperCase();
+    return `ENP-${yr}-${num}${tail}`;
+  }
+
+  /* ---------------- Default Browser Storage Driver ---------------- */
+  const BrowserStorageDriver = {
+    name: 'browser_local_storage',
+
+    async getAllCreators() {
+      const raw = readLS(KEYS.pages, {});
+      const out = {};
+      Object.keys(raw).forEach((k) => {
+        out[k] = normalizeCreatorRecord(raw[k], k);
+      });
+      return out;
+    },
+
+    async getCreator(username) {
+      const key = slugify(username);
+      if (!key) return null;
+      const raw = readLS(KEYS.pages, {});
+      if (!raw[key]) return null;
+      return normalizeCreatorRecord(raw[key], key);
+    },
+
+    async saveCreator(username, record) {
+      const key = slugify(username || (record && record.username));
+      if (!key) throw new Error('Valid username is required');
+      const all = readLS(KEYS.pages, {});
+      const normalized = normalizeCreatorRecord(
+        Object.assign({}, all[key] || {}, record, { username: key, updatedAt: new Date().toISOString() }),
+        key
+      );
+      all[key] = normalized;
+      writeLS(KEYS.pages, all);
+      writeLS(KEYS.meta, { schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() });
+      return normalized;
+    },
+
+    async listOrders(username) {
+      const key = slugify(username);
+      const map = readLS(KEYS.orders, {});
+      const list = Array.isArray(map[key]) ? map[key] : [];
+      return list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    },
+
+    async createOrder(username, orderInput) {
+      const key = slugify(username);
+      const map = readLS(KEYS.orders, {});
+      const list = Array.isArray(map[key]) ? map[key] : [];
+      const now = new Date().toISOString();
+      const order = {
+        id: uid('ord'),
+        orderRef: generateOrderRef(),
+        creatorSlug: key,
+        serviceId: String(orderInput.serviceId || ''),
+        serviceTitle: String(orderInput.serviceTitle || 'Service').trim(),
+        buyerName: String(orderInput.buyerName || '').trim(),
+        buyerEmail: String(orderInput.buyerEmail || '').trim(),
+        buyerPhone: String(orderInput.buyerPhone || '').trim(),
+        goalNote: String(orderInput.goalNote || '').trim(),
+        preferredStart: String(orderInput.preferredStart || '').trim(),
+        amount: parseNumericAmount(orderInput.amount),
+        currency: String(orderInput.currency || 'USD').toUpperCase(),
+        priceType: String(orderInput.priceType || 'fixed'),
+        paymentMethod: ['card', 'upi', 'bank', 'free', 'quote'].includes(orderInput.paymentMethod)
+          ? orderInput.paymentMethod
+          : 'card',
+        paymentState: orderInput.priceType === 'free'
+          ? 'free_booking'
+          : orderInput.priceType === 'custom'
+            ? 'quote_requested'
+            : 'preview_paid',
+        fulfillmentStatus: 'new',
+        source: orderInput.source || detectSource(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      list.unshift(order);
+      map[key] = list;
+      writeLS(KEYS.orders, map);
+
+      // Keep analytics revenue/conversion synced via storage event naturally.
+      return order;
+    },
+
+    async updateOrderStatus(username, orderId, status) {
+      const allowed = ['new', 'in_progress', 'completed', 'refunded'];
+      if (!allowed.includes(status)) return null;
+      const key = slugify(username);
+      const map = readLS(KEYS.orders, {});
+      const list = Array.isArray(map[key]) ? map[key] : [];
+      const idx = list.findIndex((o) => o.id === orderId);
+      if (idx === -1) return null;
+      list[idx] = Object.assign({}, list[idx], {
+        fulfillmentStatus: status,
+        paymentState: status === 'refunded' ? 'refunded' : list[idx].paymentState,
+        updatedAt: new Date().toISOString(),
+      });
+      map[key] = list;
+      writeLS(KEYS.orders, map);
+      return list[idx];
+    },
+
+    async deleteOrder(username, orderId) {
+      const key = slugify(username);
+      const map = readLS(KEYS.orders, {});
+      const list = Array.isArray(map[key]) ? map[key] : [];
+      map[key] = list.filter((o) => o.id !== orderId);
+      writeLS(KEYS.orders, map);
+      return true;
+    },
+
+    async listLeads(username) {
+      const creator = await this.getCreator(username);
+      if (!creator) return [];
+      return creator.leads
+        .slice()
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    },
+
+    async createLead(username, leadInput) {
+      const key = slugify(username);
+      const all = readLS(KEYS.pages, {});
+      if (!all[key]) throw new Error('Creator not found');
+      const lead = {
+        id: uid('lead'),
+        name: String(leadInput.name || '').trim(),
+        email: String(leadInput.email || '').trim(),
+        phone: String(leadInput.phone || '').trim(),
+        serviceInterest: String(leadInput.serviceInterest || '').trim(),
+        message: String(leadInput.message || '').trim(),
+        status: 'new',
+        source: leadInput.source || detectSource(),
+        at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        createdAt: new Date().toISOString(),
+      };
+      all[key].leads = Array.isArray(all[key].leads) ? all[key].leads : [];
+      all[key].leads.unshift(lead);
+      writeLS(KEYS.pages, all);
+      return lead;
+    },
+
+    async updateLeadStatus(username, leadId, status) {
+      const allowed = ['new', 'contacted', 'converted', 'archived'];
+      if (!allowed.includes(status)) return null;
+      const key = slugify(username);
+      const all = readLS(KEYS.pages, {});
+      if (!all[key] || !Array.isArray(all[key].leads)) return null;
+      const idx = all[key].leads.findIndex((l) => l.id === leadId);
+      if (idx === -1) return null;
+      all[key].leads[idx] = Object.assign({}, all[key].leads[idx], { status });
+      writeLS(KEYS.pages, all);
+      return all[key].leads[idx];
+    },
+
+    async getAnalytics(username) {
+      const key = slugify(username);
+      const map = readLS(KEYS.analytics, {});
+      return Object.assign(createEmptyAnalytics(), map[key] || {});
+    },
+
+    async recordPageView(username, meta) {
+      const key = slugify(username);
+      if (!key) return null;
+      const opts = meta || {};
+      const cooldownMs = 30 * 60 * 1000; // 30-min session dedupe
+      const sessionKey = `enpage_viewed_${key}`;
+      let isUnique = true;
+      try {
+        const last = Number(sessionStorage.getItem(sessionKey) || 0);
+        if (last && Date.now() - last < cooldownMs) {
+          isUnique = false;
+        } else {
+          sessionStorage.setItem(sessionKey, String(Date.now()));
+        }
+      } catch {
+        isUnique = true;
+      }
+
+      // Always record a lightweight view if not skipped by forceUnique, deduping quick reloads (15s).
+      const reloadKey = `enpage_last_hit_${key}`;
+      try {
+        const lastHit = Number(sessionStorage.getItem(reloadKey) || 0);
+        if (lastHit && Date.now() - lastHit < 15000 && !opts.force) {
+          return this.getAnalytics(key);
+        }
+        sessionStorage.setItem(reloadKey, String(Date.now()));
+      } catch {}
+
+      const map = readLS(KEYS.analytics, {});
+      const data = Object.assign(createEmptyAnalytics(), map[key] || {});
+      const day = todayKey();
+      const src = opts.source || detectSource();
+      const dev = opts.device || detectDevice();
+
+      data.totalViews = (data.totalViews || 0) + 1;
+      if (isUnique) data.uniqueSessionViews = (data.uniqueSessionViews || 0) + 1;
+      data.dailyViews = data.dailyViews || {};
+      data.dailyViews[day] = (data.dailyViews[day] || 0) + 1;
+      data.sources = data.sources || {};
+      data.sources[src] = (data.sources[src] || 0) + 1;
+      data.devices = data.devices || { mobile: 0, desktop: 0 };
+      data.devices[dev] = (data.devices[dev] || 0) + 1;
+
+      if (opts.serviceId) {
+        data.serviceViews = data.serviceViews || {};
+        data.serviceViews[opts.serviceId] = (data.serviceViews[opts.serviceId] || 0) + 1;
+      }
+
+      data.recentEvents = Array.isArray(data.recentEvents) ? data.recentEvents : [];
+      data.recentEvents.unshift({
+        id: uid('vw'),
+        at: new Date().toISOString(),
+        source: src,
+        device: dev,
+        serviceId: opts.serviceId || '',
+        unique: isUnique,
+      });
+      if (data.recentEvents.length > 60) data.recentEvents.length = 60;
+      data.updatedAt = new Date().toISOString();
+
+      map[key] = data;
+      writeLS(KEYS.analytics, map);
+      return data;
+    },
+
+    async recordServiceInterest(username, serviceId) {
+      const key = slugify(username);
+      if (!key || !serviceId) return null;
+      const map = readLS(KEYS.analytics, {});
+      const data = Object.assign(createEmptyAnalytics(), map[key] || {});
+      data.serviceViews = data.serviceViews || {};
+      data.serviceViews[serviceId] = (data.serviceViews[serviceId] || 0) + 1;
+      data.updatedAt = new Date().toISOString();
+      map[key] = data;
+      writeLS(KEYS.analytics, map);
+      return data;
+    },
+
+    async exportCreatorBundle(username) {
+      const key = slugify(username);
+      const creator = await this.getCreator(key);
+      const orders = await this.listOrders(key);
+      const analytics = await this.getAnalytics(key);
+      return {
+        exportedAt: new Date().toISOString(),
+        schemaVersion: SCHEMA_VERSION,
+        driver: this.name,
+        creator,
+        orders,
+        analytics,
+      };
+    },
+
+    async importCreatorBundle(bundle) {
+      if (!bundle || typeof bundle !== 'object' || !bundle.creator) {
+        throw new Error('Invalid backup JSON file');
+      }
+      const key = slugify(bundle.creator.username || bundle.creator.name);
+      if (!key) throw new Error('Backup is missing a creator username');
+      await this.saveCreator(key, bundle.creator);
+      if (Array.isArray(bundle.orders)) {
+        const orderMap = readLS(KEYS.orders, {});
+        orderMap[key] = bundle.orders;
+        writeLS(KEYS.orders, orderMap);
+      }
+      if (bundle.analytics && typeof bundle.analytics === 'object') {
+        const aMap = readLS(KEYS.analytics, {});
+        aMap[key] = Object.assign(createEmptyAnalytics(), bundle.analytics);
+        writeLS(KEYS.analytics, aMap);
+      }
+      return key;
+    },
+  };
+
+  /* ---------------- Active Driver Wrapper ---------------- */
+  let activeDriver = BrowserStorageDriver;
+
+  const EnpageStore = {
+    SCHEMA_VERSION,
+    KEYS,
+    uid,
+    todayKey,
+    slugify,
+    detectSource,
+    detectDevice,
+    parseNumericAmount,
+    detectCurrencyCode,
+    ensureDeliverables,
+    normalizeService,
+    normalizePortfolioItem,
+    normalizeCredential,
+    normalizeGuarantee,
+    normalizeCreatorRecord,
+    defaultGuarantees,
+
+    // Swap in Firebase / Supabase / REST driver later with zero UI changes.
+    useDriver(customDriver) {
+      if (!customDriver || typeof customDriver.getCreator !== 'function') {
+        throw new Error('Custom driver must implement EnpageStore repository methods.');
+      }
+      activeDriver = customDriver;
+      return activeDriver;
+    },
+    getDriverName() {
+      return activeDriver.name || 'custom_driver';
+    },
+
+    getAllCreators: () => activeDriver.getAllCreators(),
+    getCreator: (u) => activeDriver.getCreator(u),
+    saveCreator: (u, r) => activeDriver.saveCreator(u, r),
+    listOrders: (u) => activeDriver.listOrders(u),
+    createOrder: (u, o) => activeDriver.createOrder(u, o),
+    updateOrderStatus: (u, id, st) => activeDriver.updateOrderStatus(u, id, st),
+    deleteOrder: (u, id) => activeDriver.deleteOrder(u, id),
+    listLeads: (u) => activeDriver.listLeads(u),
+    createLead: (u, l) => activeDriver.createLead(u, l),
+    updateLeadStatus: (u, id, st) => activeDriver.updateLeadStatus(u, id, st),
+    getAnalytics: (u) => activeDriver.getAnalytics(u),
+    recordPageView: (u, meta) => activeDriver.recordPageView(u, meta),
+    recordServiceInterest: (u, sid) => activeDriver.recordServiceInterest(u, sid),
+    exportCreatorBundle: (u) => activeDriver.exportCreatorBundle(u),
+    importCreatorBundle: (b) => activeDriver.importCreatorBundle(b),
+
+    // Shared formatting helpers
+    formatMoney(amount, currencyCode) {
+      const code = String(currencyCode || 'USD').toUpperCase();
+      const num = parseNumericAmount(amount);
+      const SYM = {
+        USD: '$', EUR: '€', GBP: '£', INR: '₹', AUD: 'A$', CAD: 'C$',
+        AED: 'د.إ ', SGD: 'S$', JPY: '¥', BRL: 'R$', ZAR: 'R ', NZD: 'NZ$',
+        CHF: 'CHF ', KRW: '₩', MXN: 'MX$', PHP: '₱', MYR: 'RM ', IDR: 'Rp ',
+        THB: '฿', SAR: 'SAR ', QAR: 'QAR ', NGN: '₦', KES: 'KSh ', PKR: 'Rs ',
+        BDT: '৳', LKR: 'Rs ', NPR: 'Rs ', TRY: '₺', SEK: 'kr ', NOK: 'kr ',
+        DKK: 'kr ', PLN: 'zł ', CZK: 'Kč ', HUF: 'Ft ', ILS: '₪', EGP: 'E£',
+        VND: '₫', HKD: 'HK$', TWD: 'NT$', CLP: 'CL$', COP: 'CO$', ARS: 'AR$',
+      };
+      const sym = SYM[code] || `${code} `;
+      const decimals = ['JPY', 'KRW', 'VND', 'IDR'].includes(code) ? 0 : (num % 1 === 0 ? 0 : 2);
+      return sym + num.toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    },
+
+    formatServicePrice(svc) {
+      if (!svc) return '';
+      if (svc.priceType === 'free') return 'Free';
+      if (svc.priceType === 'custom') return 'Custom quote';
+      return this.formatMoney(svc.priceAmount, svc.currency);
+    },
+
+    exportCsv(filename, headers, rows) {
+      const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const lines = [headers.map(csvEsc).join(',')].concat(
+        rows.map((r) => r.map(csvEsc).join(','))
+      );
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
+
+  global.EnpageStore = EnpageStore;
+})(window);

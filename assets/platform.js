@@ -1096,11 +1096,15 @@ if ($('dashForm')) {
       $('modeLiveBtn').classList.toggle('on', isLive);
       $('modeSetupBtn').classList.toggle('on', !isLive);
       if (isLive) {
-        const url = shareUrl();
-        $('shareLink').value = url;
-        $('viewMine').href = url;
-        renderLeads();
-        $('qrBox').innerHTML = `<img alt="QR code for your Enpage link" width="144" height="144" style="border-radius:16px;border:1px solid #E7DED2" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(url)}"><p style="color:var(--muted);font-size:13px;margin:8px 0 0">Scan to open your page — print it, share in stories, or send on WhatsApp.</p>`;
+        if (typeof window.__enpageRenderLiveWorkspace === 'function') {
+          window.__enpageRenderLiveWorkspace();
+        } else {
+          const url = shareUrl();
+          if ($('shareLink')) $('shareLink').value = url;
+          if ($('viewMine')) $('viewMine').href = url;
+          renderLeads();
+          if ($('qrBox')) $('qrBox').innerHTML = `<img alt="QR code for your Enpage link" width="144" height="144" style="border-radius:16px;border:1px solid #E7DED2" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(url)}"><p style="color:var(--muted);font-size:13px;margin:8px 0 0">Scan to open your page — print it, share in stories, or send on WhatsApp.</p>`;
+        }
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -1108,12 +1112,24 @@ if ($('dashForm')) {
     const publishNow = () => {
       const d = collectDetails();
       const p = pages();
-      p[d.username] = { ...d, email, leads: (p[d.username] || {}).leads || [] };
+      const prev = p[d.username] || {};
+      const draftExtra = window.__enpagePendingDraftExtra || {};
+      // Preserve multi-service portfolio, case studies, credentials, and leads across step edits.
+      const merged = Object.assign({}, prev, d, draftExtra, {
+        email,
+        leads: prev.leads || [],
+        updatedAt: new Date().toISOString(),
+      });
+      if (window.EnpageStore) {
+        p[d.username] = window.EnpageStore.normalizeCreatorRecord(merged, d.username);
+      } else {
+        p[d.username] = merged;
+      }
       store.set('enpage_pages', p);
       saveUser({ name: d.name, details: d, paid: true, maxStep: 5, lastStep: 5 });
       $('workspaceSwitch').hidden = false;
       $('dashKicker').textContent = 'Creator workspace';
-      $('dashSub').textContent = 'Your page is live. Share your link, track leads, or update any step anytime.';
+      $('dashSub').textContent = 'Manage your portfolio, multiple services, buyer orders, leads, and live page views.';
       showWorkspace('live');
     };
 
@@ -1155,13 +1171,26 @@ if ($('dashForm')) {
       setTimeout(() => $('copyBtn').textContent = 'Copy link', 1800);
     };
 
+    window.__enpageDashboardCtx = {
+      getEmail: () => email,
+      getUser: me,
+      saveUser,
+      getUsername: () => slug($('username').value || (me().details && me().details.username) || ''),
+      getCurrency: () => ($('currency') && $('currency').value) || (me().details && me().details.currency) || 'USD',
+      getPhoneCode: () => ($('phoneCode') && $('phoneCode').value) || '+1',
+      shareUrl,
+      showWorkspace,
+      goStep,
+      collectDetails,
+    };
+
     // Initial render
     syncCountryHints();
     updateAllUI();
     if (me().paid && me().details) {
       $('workspaceSwitch').hidden = false;
       $('dashKicker').textContent = 'Creator workspace';
-      $('dashSub').textContent = 'Your page is live. Share your link, track leads, or update any step anytime.';
+      $('dashSub').textContent = 'Manage your portfolio, multiple services, buyer orders, leads, and live page views.';
       showWorkspace('live');
     } else {
       goStep(state.step);
@@ -1170,7 +1199,7 @@ if ($('dashForm')) {
 }
 
 /* ---------- public creator page ---------- */
-if ($('creatorRoot')) {
+if ($('creatorRoot') && !window.__ENPAGE_PORTFOLIO_READY) {
   const u = slug(new URLSearchParams(location.search).get('u') || '');
   const page = pages()[u];
   if (!page) {
@@ -1291,6 +1320,9 @@ function addMsg(t, who) {
   return d;
 }
 function creatorReply(q) {
+  if (typeof window.__enpagePortfolioReply === 'function') {
+    return window.__enpagePortfolioReply(q, window.__creator || {});
+  }
   return smartCreatorReply(q, window.__creator || {});
 }
 function ask(q) {
