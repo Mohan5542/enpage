@@ -6,9 +6,9 @@
   "description": "Enpage — Enquiry page, chatbot and booking in one link for coaches.",
   "scripts": {
     "dev": "node server.js",
-    "build": "node --check server.js && node --check api.js && node --check assets/app.js && node --check assets/platform.js && node --check assets/store.js && node --check assets/profile.js && node --check assets/portfolio.js",
+    "build": "node --check server.js && node --check api.js && node --check assets/app.js && node --check assets/platform.js && node --check assets/store.js && node --check assets/dashboard.js && node --check assets/profile.js && node --check assets/portfolio.js",
     "start": "node server.js",
-    "lint": "node --check server.js && node --check api.js && node --check assets/app.js && node --check assets/platform.js && node --check assets/store.js && node --check assets/profile.js && node --check assets/portfolio.js",
+    "lint": "node --check server.js && node --check api.js && node --check assets/app.js && node --check assets/platform.js && node --check assets/store.js && node --check assets/dashboard.js && node --check assets/profile.js && node --check assets/portfolio.js",
     "test": "node --test tests/api.test.js"
   },
   "dependencies": {

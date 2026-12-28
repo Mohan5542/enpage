@@ -19,6 +19,7 @@ let greeted = false;
 
 function toggleChat() {
   const c = document.getElementById('chat');
+  if(!c) return;
   c.classList.toggle('open');
   document.getElementById('chatBtn')?.setAttribute('aria-expanded',String(c.classList.contains('open')));
   if(c.classList.contains('open')) document.getElementById('cin')?.focus();
@@ -69,27 +70,6 @@ function sendMsg() {
   i.value = '';
 }
 
-const form = document.getElementById('leadForm');
-if (form) {
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    const lead = {
-      name: document.getElementById('lname').value,
-      phone: document.getElementById('lphone').value,
-      email: document.getElementById('lemail').value,
-      goal: document.getElementById('lgoal').value
-    };
-    const all = JSON.parse(localStorage.getItem('enpage_leads') || '[]');
-    all.push(lead);
-    localStorage.setItem('enpage_leads', JSON.stringify(all));
-    const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    document.getElementById('leads').innerHTML =
-      "<b style='color:var(--clay)'>Done, " + escHtml(lead.name) + ".</b> Your details are saved. Your coach will message you soon.<br><br>" +
-      "<b>Coach leads list (demo):</b><br>" +
-      all.map((l, i) => (i + 1) + ". " + escHtml(l.name) + " · " + escHtml(l.phone) + " · " + escHtml(l.email) + " · " + escHtml(l.goal)).join("<br>");
-    this.reset();
-  });
-}
 
 // Scroll reveal + animated counters (landing page)
 document.querySelectorAll('section .card, section h2, .dash, .compare, .price-card, .big-quote').forEach(el => el.classList.add('reveal'));

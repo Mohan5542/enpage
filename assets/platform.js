@@ -553,11 +553,12 @@ if ($('dashForm')) {
       EP_SPOTS.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('') +
       `<option value="__other__">Custom / Other...</option>`;
 
-    // Ensure starter / Live Demo parity is populated synchronously for newly signed-up or legacy accounts
+
 
 
     // Load saved details into state
-    const saved = me().details || {};
+    const mine = window.EnpageStore.normalizeCreatorRecord(pages()[me().details?.username],me().details?.username);
+    const saved = {...me().details,...(mine?.email === email ? mine : {})};
     let committedUsername = slug(saved.username || me().name) || 'creator';
     const pickedPlan = new URLSearchParams(location.search).get('plan');
     let selectedPlan = Object.hasOwn(EP_PLANS,pickedPlan) ? pickedPlan : EP_PLANS[me().selectedPlan] ? me().selectedPlan : 'complete';
@@ -580,6 +581,7 @@ if ($('dashForm')) {
     const initC = epCountryByCode(defaultCountry);
 
     $('name').value = saved.name || me().name || '';
+    $('username').readOnly = Boolean(window.enpageReservedSlug);
     $('username').value = saved.username || slug($('name').value);
     $('city').value = saved.city || '';
     countrySel.value = initC[0];
@@ -997,8 +999,8 @@ if ($('dashForm')) {
       const worksCount = (curRec.portfolioItems || []).length;
       if ($('pvRichBadges')) {
         $('pvRichBadges').innerHTML = `
-          <span>${svcsCount} service${svcsCount === 1 ? '' : 's'} · Buy Now</span>
-          <span>${vidsCount} video${vidsCount === 1 ? '' : 's'}</span>
+          <span>${svcsCount} service${svcsCount === 1 ? '' : 's'}</span>
+          <span>${vidsCount ? vidsCount + ' videos' : 'No videos'}</span>
           <span>${worksCount} case stud${worksCount === 1 ? 'y' : 'ies'}</span>`;
       }
 
@@ -1152,7 +1154,7 @@ if ($('dashForm')) {
     });
 
     // Share link, QR code, and Leads Workspace
-    const shareUrl = () => creatorUrl($('username').value || (me().details && me().details.username) || 'creator');
+
     const showWorkspace = mode => {
       const isLive = mode === 'live';
       $('liveWorkspace').hidden = !isLive;
@@ -1173,7 +1175,8 @@ if ($('dashForm')) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    const publishNow = async () => {
+    const saveReviewDraft = async () => {
+      clearTimeout(saveTimer);
       const d = collectDetails();
       const nextSlug = d.username || committedUsername || slug(d.name) || 'creator';
       d.username = nextSlug;
@@ -1218,16 +1221,16 @@ if ($('dashForm')) {
       showStepErr(5, '');
       if (!validateStep(1)) return goStep(1);
       if (!validateStep(2)) return goStep(2);
-      publishNow();
+      saveReviewDraft();
     };
     $('republishBtn').onclick = () => {
       if (!validateStep(1)) return goStep(1);
       if (!validateStep(2)) return goStep(2);
-      publishNow();
+      saveReviewDraft();
     };
 
-    $('modeSetupBtn').onclick = () => showWorkspace('setup');
-    $('modeLiveBtn').onclick = () => showWorkspace('live');
+    $('modeSetupBtn').onclick = () => { location.hash='setup'; location.reload(); };
+    $('modeLiveBtn').onclick = () => { persistDraft(true); showWorkspace('live'); };
     window.__enpageDashboardCtx = {
       getEmail: () => email,
       getUser: me,
@@ -1236,10 +1239,10 @@ if ($('dashForm')) {
       getCurrency: () => ($('currency') && $('currency').value) || (me().details && me().details.currency) || 'USD',
       getPhoneCode: () => ($('phoneCode') && $('phoneCode').value) || '+1',
       getSelectedPlan: () => selectedPlan,
-      shareUrl,
       showWorkspace,
       goStep,
       collectDetails,
+      persistDraft,
     };
 
     // Initial render: unlock Portfolio & Orders immediately for every signed-in account

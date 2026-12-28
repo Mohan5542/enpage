@@ -17,7 +17,7 @@ globalThis.ProfilePolicy = (function profilePolicy(){
     for (const field of fields.split(' ')){
       const value = clean(record[field]);
       if (!value || /^(Verified Specialist|Verified client)$/i.test(value)) continue;
-      if (/Url$/.test(field) && !/^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(value)) continue;
+      if (['avatarUrl','imageUrl'].includes(field) && !/^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(value)) continue;
       out[field] = value;
     }
     return out;
@@ -36,7 +36,7 @@ globalThis.ProfilePolicy = (function profilePolicy(){
       })).filter(s=>['free','custom'].includes(s.priceType) || (s.priceType==='fixed' && s.priceAmount>0 && /^[A-Z]{3}$/.test(s.currency)));
     out.videos = rows('videos','id title youtubeUrl description category duration linkedServiceId','youtubeUrl')
       .map(v=>({...v,videoId:youtube(v.youtubeUrl),featured:p.videos.some(x=>x?.id===v.id&&x.featured)})).filter(v=>v.videoId);
-    out.portfolioItems = rows('portfolioItems','id title category imageUrl client year summary challenge outcome metrics','title');
+    out.portfolioItems = rows('portfolioItems','id title category imageUrl client year summary challenge outcome metrics externalUrl','title');
     out.credentials = rows('credentials','label detail','label');
     out.processSteps = rows('processSteps','step title detail','title');
     out.guarantees = rows('guarantees','title detail','title');

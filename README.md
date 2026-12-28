@@ -1,27 +1,18 @@
 # Enpage
 
-**Enpage — A BrandiQue Venture**
+Coaching service pages, enquiries and an owner dashboard. This branch is for review. No deployment step is included.
 
-Enquiry page + chatbot + booking + client leads list for foreign coaches.
+## Run and verify
 
-One link for the coach: program details, price, client results, a Book button,
-and a chatbot that answers common questions 24/7 and captures customer
-name, phone and email into a private leads list.
+Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm start`. Open http://localhost:3000. For a disposable test database use `ENPAGE_DB=:memory: npm start`. With that server running, install Playwright and Chromium and run `node tests/browser.mjs` against the disposable server only. The browser test creates a test account and a test profile.
 
-## Pages
+## Publication
 
-- `index.html` — Enpage landing page (problem, how it works, features, pricing, FAQ)
-- `demo.html` — sample coach page (Sarah Mitchell, a fictional coach)
-  with a working chatbot and lead form
-- `assets/styles.css` — shared premium design system
-- `assets/app.js` — demo chatbot + lead capture
+- On a static host such as GitHub Pages, the editor is a browser-local preview. It cannot publish, deliver enquiries or resolve cross-browser profiles. Existing local accounts and slugs have no trusted server identity. Do not assume ownership of a legacy slug from a localStorage entry.
+- On Express, register a server account, edit a draft and check the visitor preview. Overview requires approval to publish a snapshot. A published address stays reserved to the account when unpublished. Other devices load the approved version on sign-in. Unsaved and unpublished edits are browser-local. Do not use a shared browser for private drafts.
+- The owner API checks the HTTP-only session on every publication, withdrawal and enquiry status change. Anonymous users can read published snapshots and send enquiries. Visit reporting uses a browser-session cookie, excludes authenticated owners and counts sessions, not people. Daily buckets use UTC. A browser without cookies can be counted repeatedly.
+- Production requires HTTPS, NODE_ENV=production and one persistent writable SQLite location outside the public assets directory. Set ENPAGE_DB to the file path. The development default is .enpage.sqlite. Backups and deletion procedures must be arranged by the operator. Do not put a database in Git or serve it with a static file host.
 
-Open `index.html` in any browser. No build step.
+## Before release
 
-## Plan
-
-- One platform for all clients; each coach gets their own page and leads list.
-- Client page format: `enpage.brandique.in/coach-name`
-- Setup: $499 one-time. Care plan: $49/month.
-- Built at zero cost on free tiers; clients pay for their own domain/upgrades.
-- Sold online only, by message/form — no calls, no visits.
+Choose hosting, account verification and recovery, migration of existing accounts, domain and reserved slugs, abuse monitoring, retention and deletion rules. Review the three plan fees and services, conversion rates, billing, renewal, cancellation, refunds, permissions for claims and media, and privacy notices. No charge is made, no subscription is activated and a call request does not reserve a slot. Orders shown in the dashboard are local history only. The plan selector is a preview and does not enforce paid entitlements.

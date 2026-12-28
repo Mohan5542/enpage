@@ -146,8 +146,7 @@
         if (m) return m[1];
       }
     } catch {}
-    const fallback = raw.match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([a-zA-Z0-9_-]{11})/);
-    return fallback ? fallback[1] : '';
+    return '';
   };
 
   const youTubeThumb = (videoId) =>
@@ -194,7 +193,7 @@
     category: String((item && item.category) || 'Case study').trim() || 'Case study',
     imageUrl: String((item && item.imageUrl) || '').trim(),
     client: String((item && item.client) || '').trim(),
-    year: String((item && item.year) || new Date().getFullYear()).trim(),
+    year: String((item && item.year) || '').trim(),
     summary: String((item && item.summary) || '').trim(),
     challenge: String((item && item.challenge) || '').trim(),
     outcome: String((item && item.outcome) || '').trim(),
@@ -214,7 +213,7 @@
     const thumbUrl = String((v && v.thumbUrl) || '').trim();
     return {
       id: (v && v.id) || uid('vid'),
-      youtubeUrl: url || (vid && !String(vid).startsWith('blueprint_') && !String(vid).startsWith('starter_') ? youTubeWatchUrl(vid) : ''),
+      youtubeUrl: url,
       videoId: vid || (v && v.videoId ? String(v.videoId).trim() : ''),
       thumbUrl,
       title: String((v && v.title) || '').trim() || `Featured Video ${idx + 1}`,
@@ -392,6 +391,42 @@
         }))
       : [];
 
+    // Legacy demo entries did not consistently carry isSample. Match their
+    // original copy, retaining edited content and never publishing a starter slot.
+    const generated = (item,defaults) => defaults.some(row=>row.title===item.title && row.detail===item.detail);
+    p.processSteps = p.processSteps.filter(item=>!generated(item,defaultProcessSteps()));
+    p.guarantees = p.guarantees.filter(item=>!generated(item,defaultGuarantees()));
+    if(p.isStarterSeed || p.samplesCleared || p.services.some(x=>x.isSample)) {
+      for(const key of ['services','videos','portfolioItems','credentials']) {
+        p[key] = p[key].filter(row=>!row.isSample);
+      }
+      const oldFields = {
+        headline:'Helping clients get measurable results with a clear, structured process.',
+        about:'Explore my core service packages, watch quick walkthroughs, review real outcomes, and book directly on this page in under 60 seconds.',
+        availabilityStatus:'Open for 5 new clients',responseTime:'Replies within 2 hours',
+        nextOpening:'This week',clientsHelped:'50+ clients',yearsExp:'5+ yrs',
+        role:'Online Coach & Specialist',botLanguages:'English',botHours:'Mon-Sat, 9 AM - 7 PM',
+        botIdeal:'Clients ready for structured 1:1 support, practical templates, and consistent progress.',
+        botIncluded:'Weekly 1:1 strategy calls, custom roadmap, direct messaging support, progress templates',
+        botSchedule:'Flexible weekly calls with full notes and action items.',
+        botPaymentInfo:'Direct online checkout with instant confirmation and flexible start dates.',
+        botPrereq:'No prior experience required — tailored to your starting point.'
+      };
+      for(const key in oldFields) if(p[key]===oldFields[key]) p[key]='';
+      if(p.program==='Signature 1:1 Program'){
+        for(const key of ['program','duration','spots','priceAmount','price']) p[key]='';
+      }
+      if(p.botGreeting?.includes('Ask me about packages, timelines, YouTube videos')) p.botGreeting='';
+      const sampleResults = ["Clear structure from week one — achieved target goals twice as fast without guesswork.","Step-by-step check-ins and honest feedback kept execution consistent every single week.","Fast, straightforward onboarding and clear deliverables made every milestone easy to hit."];
+      p.resultsList = (p.resultsList || []).filter(row=>!sampleResults.includes(row.outcome));
+      if (sampleResults.some(q=>p.results?.includes(q))) p.results = '';
+      const sampleAnswers = ["Pick any service card and click Buy now, or request a free discovery call to clarify fit first.","Yes, start dates and call times can be adjusted with advance notice before kickoff.","Click Buy now on any service card to enter your details, goal note, and preferred start date right on this page.","Yes — watch the featured video above or open any video in Watch & learn to preview how we work together.","Choose the Free Discovery Call package or send an enquiry note at the bottom of the page."];
+      for(const key of ['faqs','customQa']) {
+        p[key]=(p[key]||[]).filter(item=>!sampleAnswers.some(a=>item.a?.startsWith(a)) && !item.a?.includes('receives your order and contact info right away inside'));
+      }
+      p.isStarterSeed = false;
+      p.samplesCleared = false;
+    }
     p.schemaVersion = SCHEMA_VERSION;
     return p;
   }
@@ -741,276 +776,8 @@
     normalizeCredential,
     normalizeGuarantee,
     normalizeCreatorRecord,
-    defaultGuarantees,
-    defaultProcessSteps,
 
-    buildStarterCreatorRecord(opts) {
-      const o = opts || {};
-      const name = String(o.name || 'Your Studio').trim() || 'Your Studio';
-      const username = slugify(o.username || name) || 'creator';
-      const cur = String(o.currency || 'USD').toUpperCase();
-      const scaleMap = {
-        USD: 1, EUR: 0.92, GBP: 0.79, INR: 50, AED: 3.67, AUD: 1.5, CAD: 1.35, SGD: 1.35,
-      };
-      const mult = scaleMap[cur] || 1;
-      const roundPrice = (usd) => {
-        const val = usd * mult;
-        if (val >= 5000) return Math.round(val / 500) * 500 - 1;
-        if (val >= 500) return Math.round(val / 50) * 50;
-        return Math.round(val);
-      };
-      const makeSvg = (bg1, bg2, fg, acc, title, sub) => {
-        const t = String(title || '').replace(/[<>&"]/g, '').slice(0, 30);
-        const s = String(sub || '').replace(/[<>&"]/g, '').slice(0, 40);
-        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
-          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></linearGradient></defs><rect width="800" height="500" fill="url(#g)"/><circle cx="640" cy="110" r="170" fill="${acc}" fill-opacity="0.14"/><rect x="48" y="48" width="704" height="404" rx="22" fill="none" stroke="${fg}" stroke-opacity="0.14" stroke-width="1.5"/><circle cx="96" cy="76" r="9" fill="${acc}"/><text x="84" y="136" font-family="Georgia,serif" font-size="38" font-weight="600" fill="${fg}">${t}</text><text x="84" y="178" font-family="sans-serif" font-size="18" font-weight="600" fill="${fg}" fill-opacity="0.68">${s}</text></svg>`
-        );
-      };
-      const svc1Amt = roundPrice(499);
-      const svc2Amt = roundPrice(149);
-      const svc3Amt = roundPrice(79);
 
-      return normalizeCreatorRecord({
-        username,
-        email: String(o.email || '').trim(),
-        name,
-        role: o.role || 'Online Coach & Specialist',
-        country: o.country || 'IN',
-        countryName: o.countryName || 'India',
-        city: o.city || '',
-        location: o.location || o.countryName || 'India',
-        currency: cur,
-        phoneCode: o.phoneCode || '+91',
-        phoneNumber: o.phoneNumber || '',
-        waCode: o.phoneCode || '+91',
-        waNumber: o.phoneNumber || '',
-        whatsapp: o.phoneNumber ? `${o.phoneCode || '+91'} ${o.phoneNumber}` : '',
-        headline: 'Helping clients get measurable results with a clear, structured process.',
-        about: 'Explore my core service packages, watch quick walkthroughs, review real outcomes, and book directly on this page in under 60 seconds.',
-        program: 'Signature 1:1 Program',
-        priceType: 'fixed',
-        priceAmount: String(svc1Amt),
-        price: this.formatMoney(svc1Amt, cur),
-        duration: '8 weeks',
-        spots: '5 spots left',
-        availabilityStatus: 'Open for 5 new clients',
-        nextOpening: 'This week',
-        responseTime: 'Replies within 2 hours',
-        clientsHelped: '50+ clients',
-        yearsExp: '5+ yrs',
-        isStarterSeed: true,
-        samplesCleared: false,
-        botTone: 'warm',
-        botHours: 'Mon-Sat, 9 AM - 7 PM',
-        botGreeting: `Hi! I'm ${name.split(/\s+/)[0]}'s assistant. Ask me about packages, timelines, YouTube videos, or how to book.`,
-        botIdeal: 'Clients ready for structured 1:1 support, practical templates, and consistent progress.',
-        botIncluded: 'Weekly 1:1 strategy calls, custom roadmap, direct messaging support, progress templates',
-        botSchedule: 'Flexible weekly calls with full notes and action items.',
-        botPaymentInfo: 'Direct online checkout with instant confirmation and flexible start dates.',
-        botPrereq: 'No prior experience required — tailored to your starting point.',
-        botLanguages: 'English',
-        extra: 'Click Buy now on any service or book a free discovery call below.',
-        resultsList: [
-          { outcome: 'Clear structure from week one — achieved target goals twice as fast without guesswork.', client: 'Coaching Client · Program 01', timeframe: '8 weeks' },
-          { outcome: 'Step-by-step check-ins and honest feedback kept execution consistent every single week.', client: 'Advisory Client · Sprint', timeframe: '6 weeks' },
-          { outcome: 'Fast, straightforward onboarding and clear deliverables made every milestone easy to hit.', client: 'Strategy Audit Client', timeframe: '30 days' },
-        ],
-        faqs: [
-          { q: 'How does booking work?', a: 'Pick any service card and click Buy now, or request a free discovery call to clarify fit first.' },
-          { q: 'Can I reschedule after booking?', a: 'Yes, start dates and call times can be adjusted with advance notice before kickoff.' },
-        ],
-        customQa: [
-          { q: 'How do I buy a service or book a session?', a: 'Click Buy now on any service card to enter your details, goal note, and preferred start date right on this page.' },
-          { q: 'What happens after checkout?', a: `${name.split(/\s+/)[0]} receives your order and contact info right away inside their dashboard and reaches out with onboarding steps.` },
-          { q: 'Can I watch video walkthroughs before choosing?', a: 'Yes — watch the featured video above or open any video in Watch & learn to preview how we work together.' },
-          { q: 'What if I am unsure which package fits best?', a: 'Choose the Free Discovery Call package or send an enquiry note at the bottom of the page.' },
-        ],
-        credentials: [
-          { id: 'st_cred_1', label: 'Verified Specialist', detail: '1:1 Client Programs', isSample: true },
-          { id: 'st_cred_2', label: 'Fast Response', detail: 'Replies under 2 hrs', isSample: true },
-          { id: 'st_cred_3', label: 'Direct Checkout', detail: 'Instant booking & receipt', isSample: true },
-          { id: 'st_cred_4', label: 'Structured Delivery', detail: '4-Step Clear Roadmap', isSample: true },
-        ],
-        processSteps: defaultProcessSteps(),
-        guarantees: defaultGuarantees(),
-        services: [
-          {
-            id: 'svc_primary',
-            title: 'Signature 1:1 Program',
-            category: 'Core Offer',
-            imageUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Signature 1:1 Program', 'Flagship package · Edit photo & price'),
-            idealFor: 'Clients who want guided weekly support and a tailored roadmap',
-            shortDesc: 'End-to-end 1:1 coaching with weekly strategy calls, custom milestones, and direct chat access.',
-            deliverables: ['Weekly 1:1 strategy calls', 'Custom action roadmap', 'Direct WhatsApp/chat support', 'Progress templates'],
-            priceType: 'fixed',
-            priceAmount: svc1Amt,
-            currency: cur,
-            duration: '8 weeks',
-            timeline: 'Starts within 48 hours',
-            spotsLabel: '5 spots left',
-            note: 'Reschedule before kickoff at no extra cost.',
-            buyLabel: 'Buy now',
-            featured: true,
-            active: true,
-            sortOrder: 0,
-            isSample: true,
-          },
-          {
-            id: 'svc_audit',
-            title: 'Strategy Audit & Action Plan',
-            category: 'Consulting',
-            imageUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Strategy Audit', 'Focused 90-min deep-dive session'),
-            idealFor: 'Visitors who want fast clarity and an actionable 30-day checklist',
-            shortDesc: 'A focused 90-minute deep-dive reviewing your current setup with concrete next steps.',
-            deliverables: ['90-min live review call', 'Recorded session video', 'Written 30-day checklist'],
-            priceType: 'fixed',
-            priceAmount: svc2Amt,
-            currency: cur,
-            duration: '90 min session',
-            timeline: 'This week · Recording included',
-            spotsLabel: 'Open this week',
-            note: 'Includes 7-day follow-up Q&A after the call.',
-            buyLabel: 'Buy now',
-            featured: false,
-            active: true,
-            sortOrder: 1,
-            isSample: true,
-          },
-          {
-            id: 'svc_sprint',
-            title: 'Focused Group Workshop',
-            category: 'Workshop',
-            imageUrl: makeSvg('#EFE4D2', '#DFCEB4', '#1C1917', '#B45309', 'Live Workshop', 'Interactive session + templates'),
-            idealFor: 'Learners and teams wanting live training, templates, and replay access',
-            shortDesc: 'Hands-on implementation workshop with worksheets and instant digital access.',
-            deliverables: ['2-hour live workshop', 'Full session replay', 'Downloadable templates'],
-            priceType: 'fixed',
-            priceAmount: svc3Amt,
-            currency: cur,
-            duration: '2 hours live',
-            timeline: 'Next session this weekend',
-            spotsLabel: '10 seats left',
-            note: 'Replay and worksheets unlocked immediately after checkout.',
-            buyLabel: 'Grab a seat',
-            featured: false,
-            active: true,
-            sortOrder: 2,
-            isSample: true,
-          },
-          {
-            id: 'svc_discovery',
-            title: 'Free Discovery Call',
-            category: 'Intro call',
-            imageUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Discovery Call', '20-min clarity conversation'),
-            idealFor: 'Anyone exploring the right package before placing an order',
-            shortDesc: 'A quick 20-minute intro call to discuss your goals and recommend the best fit.',
-            deliverables: ['20-min video call', 'Goal alignment check', 'Clear next steps'],
-            priceType: 'free',
-            priceAmount: 0,
-            currency: cur,
-            duration: '20 min call',
-            timeline: 'Same-week scheduling',
-            spotsLabel: 'Open',
-            note: 'No obligation — come with your top questions.',
-            buyLabel: 'Book free call',
-            featured: false,
-            active: true,
-            sortOrder: 3,
-            isSample: true,
-          },
-        ],
-        videos: [
-          {
-            id: 'vid_hero_intro',
-            videoId: 'starter_v1',
-            thumbUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Featured Video 01', 'Click Edit to paste your YouTube link'),
-            title: 'How We Work Together (Intro Walkthrough)',
-            description: 'Click Edit to paste your YouTube watch, Shorts, or share link and pin it right inside your hero.',
-            category: 'Introduction',
-            duration: '3:20',
-            linkedServiceId: 'svc_primary',
-            featured: true,
-            active: true,
-            sortOrder: 0,
-            isSample: true,
-          },
-          {
-            id: 'vid_gallery_2',
-            videoId: 'starter_v2',
-            thumbUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Video Showcase 02', 'Case Walkthrough & Deliverables'),
-            title: 'What Happens Inside Your First 30 Days',
-            description: 'Replace this starter slot with your own YouTube case study, client FAQ, or studio walkthrough.',
-            category: 'Walkthrough',
-            duration: '4:45',
-            linkedServiceId: 'svc_audit',
-            featured: false,
-            active: true,
-            sortOrder: 1,
-            isSample: true,
-          },
-          {
-            id: 'vid_gallery_3',
-            videoId: 'starter_v3',
-            thumbUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Video Showcase 03', 'Client Questions & Next Steps'),
-            title: 'Inside Our Onboarding & Weekly Support',
-            description: 'Show visitors your communication style, templates, and what happens right after booking.',
-            category: 'Overview',
-            duration: '3:50',
-            linkedServiceId: 'svc_discovery',
-            featured: false,
-            active: true,
-            sortOrder: 2,
-            isSample: true,
-          },
-        ],
-        portfolioItems: [
-          {
-            id: 'work_sample_1',
-            title: 'Client Case Study 01 · Measurable Growth',
-            category: 'Transformation',
-            client: 'Featured Client',
-            year: String(new Date().getFullYear()),
-            imageUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Case Study 01', 'Upload project cover or edit details'),
-            metrics: '+180% Outcome Metric',
-            coverTone: 'ink',
-            summary: 'Replace this sample project with your own client story, transformation photo, or project deliverable.',
-            challenge: 'Unclear roadmap and inconsistent weekly execution holding back steady progress.',
-            outcome: 'Built a focused system with weekly milestones and achieved measurable results in 8 weeks.',
-            isSample: true,
-          },
-          {
-            id: 'work_sample_2',
-            title: 'Client Case Study 02 · End-to-End Sprint',
-            category: 'Consulting',
-            client: 'Growth Team',
-            year: String(new Date().getFullYear()),
-            imageUrl: makeSvg('#F8E3C6', '#ECC490', '#2A1C07', '#9A3412', 'Case Study 02', 'Click Edit to customize project'),
-            metrics: '6 Weeks · Completed',
-            coverTone: 'sand',
-            summary: 'Every project card opens a structured breakdown modal where visitors can book a similar service.',
-            challenge: 'Tight timeline needing structured prioritization and direct 1:1 execution.',
-            outcome: 'Delivered complete scope on schedule with lasting workflow improvements.',
-            isSample: true,
-          },
-          {
-            id: 'work_sample_3',
-            title: 'Client Case Study 03 · Portfolio Showcase',
-            category: 'Execution',
-            client: 'Independent Brand',
-            year: String(new Date().getFullYear()),
-            imageUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Case Study 03', 'Filterable by category'),
-            metrics: '4.2× Client ROI',
-            coverTone: 'amber',
-            summary: 'Highlight high-impact outcomes, upload photography, or link external project demos cleanly.',
-            challenge: 'Fragmented customer journey losing interested visitors before checkout.',
-            outcome: 'Unified services, proof, and direct booking into a single high-converting page.',
-            isSample: true,
-          },
-        ],
-      }, username);
-    },
-
-    // Non-destructively upgrade any existing or legacy account to full Live Demo parity while keeping user edits.
     useDriver(customDriver) {
       if (!customDriver || typeof customDriver.getCreator !== 'function') {
         throw new Error('Custom driver must implement EnpageStore repository methods.');

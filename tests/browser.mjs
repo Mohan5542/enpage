@@ -15,7 +15,10 @@ try{
     assert.equal(await page.locator('main').count(),1,path);
   }
   for(const [code,price,dial] of [['USD','$499','+1'],['INR','₹41,920','+91']]){
-    await page.locator('.head-selects select').nth(1).selectOption(code,{force:true});
+    await page.locator('.head-selects select').nth(1).evaluate((el,code)=>{
+      el.value=code;
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    },code);
     assert.ok((await page.locator('.pf-svc-price').first().innerText()).includes(price));
     await page.locator('.pf-ask-btn').first().click();
     assert.ok((await page.locator('.pf-modal').last().innerText()).includes(price));
@@ -27,7 +30,7 @@ try{
     await page.locator('.pf-modal').first().waitFor({state:'detached'});
   }
   await page.locator('#chatBtn').click();
-  await page.getByText('Services?',{exact:true}).click();
+  await page.locator('#chat .quick button').first().click();
   await page.getByText(/Current offers/).waitFor();
   assert.ok((await page.locator('.chat-head').boundingBox()).y>=0);
   await page.keyboard.press('Escape');
@@ -37,7 +40,7 @@ try{
   await page.fill('#pass','test-account-123');
   await page.locator('#authForm button[type=submit]').click();
   await page.waitForURL('**/dashboard/');
-  await page.locator('[data-db-tab=overview]').click();
+  await page.locator('[data-db-tab=overview]').waitFor();
   await page.check('#approveContent');
   await page.click('#approvePage');
   await page.locator('#dbShareInput').waitFor();

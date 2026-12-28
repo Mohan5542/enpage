@@ -35,78 +35,7 @@
     '+62', '+66', '+966', '+974', '+234', '+254', '+92', '+880', '+94', '+977',
   ];
 
-  const SERVICE_PRESETS = {
-    coaching: {
-      title: '1:1 Coaching Program',
-      category: 'Coaching',
-      duration: '12 weeks',
-      timeline: 'Starts within 5 days · Weekly calls',
-      idealFor: 'Clients ready for structured 1:1 guidance and steady accountability',
-      priceType: 'fixed',
-      priceAmount: 499,
-      spotsLabel: '5 spots left',
-      shortDesc: 'Personalized weekly coaching, clear action plan, and direct chat support tailored to your goals.',
-      deliverables: ['Weekly 1:1 strategy calls', 'Custom roadmap & check-ins', 'Direct WhatsApp/chat support', 'Progress tracking templates'],
-      note: 'Reschedule before kickoff at no extra cost.',
-      buyLabel: 'Buy now',
-    },
-    audit: {
-      title: 'Strategy Audit & Roadmap',
-      category: 'Consulting',
-      duration: '90 min session',
-      timeline: '48-hour prep + live walkthrough',
-      idealFor: 'People who want fast, honest clarity before committing long-term',
-      priceType: 'fixed',
-      priceAmount: 149,
-      spotsLabel: 'Open this week',
-      shortDesc: 'A focused deep-dive review with actionable fixes you can execute immediately.',
-      deliverables: ['90-minute live review call', 'Recorded session summary', 'Written 30-day action plan', '7-day follow-up Q&A'],
-      note: 'Recording and action checklist delivered right after our call.',
-      buyLabel: 'Book & pay',
-    },
-    retainer: {
-      title: 'Monthly Growth Retainer',
-      category: 'Done-for-you',
-      duration: 'Monthly',
-      timeline: 'Ongoing weekly execution',
-      idealFor: 'Teams or founders who want hands-on execution without hiring full-time',
-      priceType: 'fixed',
-      priceAmount: 1200,
-      spotsLabel: '2 client slots left',
-      shortDesc: 'Ongoing hands-on execution, weekly reporting, and priority turnaround every month.',
-      deliverables: ['Dedicated weekly sprints', 'Async Slack/WhatsApp access', 'Monthly performance report', 'Flexible renewal'],
-      note: 'No multi-month lock-in — renew monthly.',
-      buyLabel: 'Reserve slot',
-    },
-    workshop: {
-      title: 'Live Group Workshop',
-      category: 'Workshop',
-      duration: '1-day live',
-      timeline: 'Instant replay + templates included',
-      idealFor: 'Learners who enjoy practical walkthroughs, templates, and live Q&A',
-      priceType: 'fixed',
-      priceAmount: 49,
-      spotsLabel: '12 seats left',
-      shortDesc: 'Interactive live training with templates, real examples, and live Q&A.',
-      deliverables: ['Live 2-hour session', 'Full replay access', 'Downloadable workbook', 'Live Q&A segment'],
-      note: 'Lifetime access to the session recording and workbook.',
-      buyLabel: 'Grab a seat',
-    },
-    discovery: {
-      title: 'Free Discovery Call',
-      category: 'Intro call',
-      duration: '20 min call',
-      timeline: 'Same-week scheduling',
-      idealFor: 'Anyone exploring the right package before placing an order',
-      priceType: 'free',
-      priceAmount: 0,
-      spotsLabel: 'Limited weekly slots',
-      shortDesc: 'Quick clarity call to discuss your goals and match you to the right service.',
-      deliverables: ['20-minute intro video call', 'Honest recommendation', 'No pressure next steps'],
-      note: 'No obligation — come with 1 or 2 questions.',
-      buyLabel: 'Book free call',
-    },
-  };
+
 
   /* ---------------- Editorial SVG Artwork Generator (No External Broken URLs) ---------------- */
   function makeArtDataUri(paletteIdx, label, subtitle) {
@@ -710,7 +639,7 @@
       const sessEmail = typeof sessRaw === 'string' ? sessRaw : (sessRaw && sessRaw.email) || '';
       const usersMap = JSON.parse(localStorage.getItem('enpage_users') || '{}');
       const targetEmail = (saved && saved.email) || sessEmail;
-      if (targetEmail && usersMap[targetEmail]) {
+      if (targetEmail === sessEmail && usersMap[targetEmail]) {
         usersMap[targetEmail].name = saved.name || usersMap[targetEmail].name;
         usersMap[targetEmail].details = Object.assign({}, usersMap[targetEmail].details || {}, saved, { username });
         localStorage.setItem('enpage_users', JSON.stringify(usersMap));
@@ -1123,7 +1052,7 @@
 
   function openWorkEditorModal(username, creator, existing, onSaved) {
     const it = existing || {
-      title: '', category: 'Case study', client: '', year: String(new Date().getFullYear()),
+      title: '', category: 'Case study', client: '', year: '',
       imageUrl: '', summary: '', challenge: '', outcome: '', metrics: '', coverTone: 'sand', externalUrl: '',
     };
     openModal({
@@ -1974,7 +1903,7 @@
             const svc = (page.services || []).find((x) => x.id === btn.dataset.ownerSvcDel);
             openConfirmModal({
               title: `Delete "${svc ? svc.title : 'service'}"?`,
-              message: 'Removes this service from your live profile immediately. Existing orders stay safe in Orders & buyers.',
+              message: 'Removes this service from your draft. Existing orders stay safe in Orders & buyers.',
               confirmLabel: 'Delete service',
               async onConfirm() {
                 const fresh = (await S.getCreator(page.username)) || page;
@@ -2299,17 +2228,7 @@
             </aside>
           </div>`,
         onMount(wrap, close) {
-          let pm = isFixed ? 'card' : (svc.priceType === 'free' ? 'free' : 'quote');
-          const tabs = wrap.querySelectorAll('#coPayTabs button');
-          const panels = wrap.querySelectorAll('[data-pm-panel]');
-          tabs.forEach((btn) => {
-            btn.onclick = () => {
-              pm = btn.dataset.pm;
-              tabs.forEach((b) => b.classList.toggle('on', b === btn));
-              panels.forEach((pn) => { pn.hidden = pn.dataset.pmPanel !== pm; });
-            };
-          });
-
+          const pm = 'preview';
           const form = wrap.querySelector('#pfCheckoutForm');
           const errEl = wrap.querySelector('#coErr');
           form.onsubmit = async (e) => {
@@ -2333,8 +2252,7 @@
             btn.disabled = true;
             btn.textContent = 'Confirming order...';
 
-            const order = isBp
-              ? {
+            const order = {
                   orderRef: `ENP-PREVIEW-${Math.floor(1000 + Math.random() * 9000)}`,
                   serviceTitle: svc.title,
                   buyerName,
@@ -2344,34 +2262,15 @@
                   currency: svc.currency || 'USD',
                   paymentMethod: pm,
                   createdAt: new Date().toISOString(),
-                }
-              : await S.createOrder(page.username, {
-                  serviceId: svc.id,
-                  serviceTitle: svc.title,
-                  buyerName,
-                  buyerEmail,
-                  buyerPhone,
-                  goalNote,
-                  preferredStart,
-                  amount: svc.priceType === 'fixed' ? svc.priceAmount : 0,
-                  currency: svc.currency || page.currency || 'USD',
-                  priceType: svc.priceType,
-                  paymentMethod: pm,
-                });
-
-            const waConfirm = !isBp && page.whatsapp
-              ? waUrl(page.whatsapp, `Hi ${firstName}, I just placed order ${order.orderRef} for "${svc.title}" (${priceLabel}). Name: ${buyerName}, Email: ${buyerEmail}.`)
-              : '';
-
+                };
+            const waConfirm = '';
             const body = wrap.querySelector('.pf-modal-body');
             wrap.querySelector('.pf-modal-kicker').textContent = isBp ? 'Preview receipt' : 'Order confirmed';
             wrap.querySelector('.pf-modal-head h3').textContent = isBp ? 'Sample buyer receipt' : 'You’re all set!';
             body.innerHTML = `
               <div class="pf-receipt">
                 <div class="pf-receipt-mark" aria-hidden="true">✓</div>
-                <p class="pf-receipt-lead">${isBp
-                  ? `In a live creator page, <b>${esc(buyerName)}</b>’s order appears immediately inside the Creator Workspace Orders table.`
-                  : `Thank you, <b>${esc(buyerName)}</b>. Your order has been sent to <b>${esc(page.name)}</b> and is now visible in their dashboard.`}</p>
+                <p class="pf-receipt-lead">This receipt is an example. No order or payment was submitted.</p>
                 <dl class="pf-receipt-grid">
                   <div><dt>Order reference</dt><dd class="tabular">${esc(order.orderRef)}</dd></div>
                   <div><dt>Service</dt><dd>${esc(order.serviceTitle)}</dd></div>
@@ -2534,6 +2433,7 @@
 
       bindImagePicker(avBlock, 'wizAvatarInput', 512, (val) => {
         window.__enpagePendingDraftExtra.avatarUrl = val;
+        ctx?.persistDraft();
       });
     }
 
@@ -2552,12 +2452,7 @@
             <span class="wiz-hint">Your main program above becomes Service #1. Add extra packages, audits, calls, or workshops — and add images to any service later in your dashboard.</span>
           </div>
         </div>
-        <div class="wiz-chip-row">
-          <button type="button" class="wiz-chip" data-wsvc-preset="audit">+ Strategy audit</button>
-          <button type="button" class="wiz-chip" data-wsvc-preset="discovery">+ Free discovery call</button>
-          <button type="button" class="wiz-chip" data-wsvc-preset="workshop">+ Group workshop</button>
-          <button type="button" class="wiz-chip" data-wsvc-preset="retainer">+ Monthly retainer</button>
-        </div>
+
         <div id="wizExtraSvcList" class="wiz-repeat-list"></div>
         <button type="button" class="wiz-add-btn" id="wizAddSvcBtn">+ Add another service</button>`;
       if (errEl) step2.insertBefore(block, errEl);
@@ -2585,6 +2480,7 @@
           S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
         );
         window.__enpagePendingDraftExtra.services = $('program')?.value.trim() ? [primary, ...cleanExtras] : cleanExtras;
+        ctx?.persistDraft();
       };
 
       const renderExtraList = () => {
@@ -2626,15 +2522,7 @@
         syncDraft();
         renderExtraList();
       };
-      block.querySelectorAll('[data-wsvc-preset]').forEach((chip) => {
-        chip.onclick = () => {
-          const pr = SERVICE_PRESETS[chip.dataset.wsvcPreset];
-          if (!pr) return;
-          extraServices.push(S.normalizeService(Object.assign({}, pr, { id: S.uid('svc'), currency: getCur() }), extraServices.length + 1, getCur()));
-          syncDraft();
-          renderExtraList();
-        };
-      });
+
 
       ['program', 'about', 'headline', 'priceAmount', 'durationSelect', 'durationCustom', 'spotsSelect', 'spotsCustom', 'botIncluded'].forEach((id) => {
         $(id)?.addEventListener('input', syncDraft);
@@ -2660,12 +2548,9 @@
             }
           }
           if (Array.isArray(rec.services) && rec.services.length) {
-            window.__enpagePrimarySvcCarry = rec.services[0];
-            if (rec.services.length > 1) {
-              extraServices = rec.services.slice(1);
-              renderExtraList();
-            }
-            syncDraft();
+            window.__enpagePrimarySvcCarry = rec.services.find(s=>s.id==='svc_primary');
+            extraServices = rec.services.filter(s=>s.id!=='svc_primary');
+            renderExtraList();
           }
           if (Array.isArray(rec.videos)) {
             window.__enpagePendingDraftExtra.videos = rec.videos;
@@ -2727,7 +2612,12 @@
         } else {
           prev.hidden = true;
           prev.innerHTML = '';
+          if(!url) {
+            const extra = window.__enpagePendingDraftExtra;
+            extra.videos = (extra.videos || []).filter(v=>!v.featured);
+          }
         }
+        ctx?.persistDraft();
       };
 
       $('wizFeatVidUrl').addEventListener('input', syncFeatVid);
@@ -2736,13 +2626,13 @@
       if (uSlug) {
         S.getCreator(uSlug).then((rec) => {
           if (rec && Array.isArray(rec.videos) && rec.videos.length) {
-            const fv = rec.videos.find((v) => v.featured) || rec.videos[0];
+            const fv = rec.videos.find((v) => v.featured && ProfilePolicy.youtube(v.youtubeUrl));
             if (fv) {
               const isStarter = fv.videoId && String(fv.videoId).startsWith('starter_');
               if (!isStarter) {
                 $('wizFeatVidUrl').value = fv.youtubeUrl || S.youTubeWatchUrl(fv.videoId);
                 $('wizFeatVidTitle').value = fv.title || '';
-                syncFeatVid();
+
               }
             }
           }
@@ -2755,7 +2645,7 @@
      PART 3: UPGRADED CREATOR DASHBOARD LIVE WORKSPACE
      ========================================================================== */
   let dashState = {
-    tab: 'preview',
+    tab: 'overview',
     previewMode: 'desktop',
     visitorPreview: true,
     orderSearch: '',
@@ -2795,7 +2685,7 @@
     const leads = remote?.leads || await S.listLeads(username);
     const analytics = remote?.analytics || {};
     const shareUrl = remote?.profile ? siteUrl('creator/?u='+encodeURIComponent(remote.slug)) : '';
-    const todayStr = S.todayKey();
+    const todayStr = new Date().toISOString().slice(0,10);
     const viewsTotal = analytics.totalViews || 0;
     const viewsToday = Number((analytics.dailyViews && analytics.dailyViews[todayStr]) || 0);
     const uniqueViews = analytics.uniqueSessionViews || 0;
@@ -2806,6 +2696,10 @@
     const activeSvcsCount = snapshot.services.length;
     const activeVidsCount = snapshot.videos.length;
     const activePlan = Boolean(shareUrl);
+    if(remote?.slug) {
+      $('username').readOnly = true;
+      $('username').title='This address stays fixed after publication.';
+    }
     const showWorkspaceSummary = dashState.tab !== 'preview';
 
     const statusLabels = {
@@ -2860,9 +2754,9 @@
     });
 
     ws.innerHTML = `
-      <!-- Segmented Workspace Tabs (My Live Profile loads first after login) -->
+      <!-- Segmented Workspace Tabs (Draft preview loads first after login) -->
       <nav class="db-tabs" role="tablist" aria-label="Workspace views">
-        <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">My Live Profile</button>
+        <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">Draft preview</button>
         <button type="button" role="tab" data-db-tab="overview" class="${dashState.tab === 'overview' ? 'on' : ''}">Overview &amp; links</button>
         <button type="button" role="tab" data-db-tab="orders" class="${dashState.tab === 'orders' ? 'on' : ''}">Orders &amp; buyers <span class="tabular">${orders.length}</span></button>
         <button type="button" role="tab" data-db-tab="leads" class="${dashState.tab === 'leads' ? 'on' : ''}">Leads <span class="tabular">${leads.length}</span></button>
@@ -2900,7 +2794,7 @@
         <div class="db-kpi">
           <span>Live page views</span>
           <b class="serif tabular">${viewsTotal.toLocaleString('en-US')}</b>
-          <small>${viewsToday} today · ${uniqueViews} unique</small>
+          <small>${viewsToday} today (UTC) · ${uniqueViews} unique sessions</small>
         </div>
         <div class="db-kpi">
           <span>Total orders</span>
@@ -3144,14 +3038,7 @@
             </div>
           </div>
 
-          <div class="db-preset-bar">
-            <span>Quick add:</span>
-            <button type="button" class="db-mini-btn" data-add-preset="coaching">Coaching</button>
-            <button type="button" class="db-mini-btn" data-add-preset="audit">Audit</button>
-            <button type="button" class="db-mini-btn" data-add-preset="retainer">Retainer</button>
-            <button type="button" class="db-mini-btn" data-add-preset="workshop">Workshop</button>
-            <button type="button" class="db-mini-btn" data-add-preset="discovery">Free call</button>
-          </div>
+
 
           <div class="db-mgr-list">
             ${(creator.services || []).length ? creator.services.map((s, idx) => `
@@ -3308,8 +3195,8 @@
         <div class="panel db-card db-pv-panel">
           <div class="db-toolbar">
             <div>
-              <h3>My Live Profile</h3>
-              <p class="db-muted">${dashState.visitorPreview ? 'Visitor preview active — edit buttons hidden so you see your exact public storefront.' : 'Edit your profile photo, services, YouTube videos, case studies, process, and results right on the page below.'}</p>
+              <h3>Draft preview</h3>
+              <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : 'Edit your draft here. Approve changes separately in Overview.'}</p>
             </div>
             <div class="db-toolbar-actions">
               <button type="button" class="db-row-act" id="dbPvEditProfile">Edit profile &amp; photo</button>
@@ -3354,7 +3241,7 @@
                   const pct = Math.round((cnt / srcTotal) * 100);
                   return `<div class="db-bar-item"><div><span>${esc(srcLabel(src))}</span><b class="tabular">${cnt} (${pct}%)</b></div><i><em style="width:${pct}%"></em></i></div>`;
                 }).join('')}
-              </div>` : `<p class="db-muted">No traffic data recorded yet. Open your portfolio link to test live view tracking.</p>`}
+              </div>` : `<p class="db-muted">No traffic data recorded yet. Visits from other browsers appear here after publication.</p>`}
             <div class="db-device-row">
               <div><span>Mobile</span><b class="tabular">${analytics.devices?.mobile || 0}</b></div>
               <div><span>Desktop</span><b class="tabular">${analytics.devices?.desktop || 0}</b></div>
@@ -3414,17 +3301,14 @@
           <div class="db-toolbar">
             <div>
               <h3>Database &amp; backup</h3>
-              <p class="db-muted">Active adapter: <b>${esc(S.getDriverName() === 'browser_local_storage' ? 'Browser local storage (ready for database swap)' : S.getDriverName())}</b></p>
+              <p class="db-muted">Exports cover this browser’s draft and local history. Export server enquiries separately from Leads.</p>
             </div>
             <div class="db-toolbar-actions">
               <button type="button" class="btn btn-ghost db-btn-sm" id="dbExportJsonBtn">Export JSON backup</button>
               <label class="btn btn-ghost db-btn-sm db-file-btn">Import JSON<input type="file" id="dbImportJsonInput" accept="application/json" hidden></label>
             </div>
           </div>
-          <details class="db-dev-details">
-            <summary>How to connect Firebase, Supabase, or your own backend later</summary>
-            <p>Draft changes stay on this device until you approve a public version. Do not enter real payment information.</p>
-          </details>
+
         </div>
       </div>
     `;
@@ -3432,23 +3316,27 @@
     // Bind Header & Tabs (note dbEditStepsBtn / dbQuickAddSvc only mount when showWorkspaceSummary is true)
     $('dbEditStepsBtn')?.addEventListener('click', () => {
       if (ctx) {
-        ctx.showWorkspace('setup');
-        ctx.goStep(1);
+        ctx.saveUser({ lastStep:1 });
+        location.hash='setup';
+        location.reload();
       }
     });
     $('dbGoCheckoutBtn')?.addEventListener('click', () => {
       if (ctx) {
-        ctx.showWorkspace('setup');
-        ctx.goStep(5);
+        location.hash='step5';
+        location.reload();
       }
     });
     $('dbQuickAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
     $('dbQuickAddVid')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
 
+    ws.querySelectorAll('[data-db-tab]').forEach(tab=>{
+      tab.setAttribute('aria-selected',String(tab.dataset.dbTab===dashState.tab));
+    });
     const setTab = (t) => {
       dashState.tab = t;
       try { history.replaceState(null, '', '#' + t); } catch {}
-      renderLiveWorkspace();
+      renderLiveWorkspace().then(()=>ws.querySelector('[aria-selected="true"]')?.focus({preventScroll:true}));
     };
     ws.querySelectorAll('[data-db-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.dbTab)));
     ws.querySelectorAll('[data-jump-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.jumpTab)));
@@ -3584,18 +3472,7 @@
 
     // Services Manager actions
     $('dbAddServiceBtn')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
-    ws.querySelectorAll('[data-add-preset]').forEach((b) => {
-      b.onclick = async () => {
-        const pr = SERVICE_PRESETS[b.dataset.addPreset];
-        if (!pr) return;
-        const fresh = await S.getCreator(username);
-        const list = (fresh.services || []).slice();
-        list.push(S.normalizeService(Object.assign({}, pr, { id: S.uid('svc'), currency: curCode, sortOrder: list.length }), list.length, curCode));
-        await S.saveCreator(username, { services: list });
-        showToast(`Added "${pr.title}"`);
-        renderLiveWorkspace();
-      };
-    });
+
     ws.querySelectorAll('[data-svc-edit]').forEach((b) => {
       b.onclick = () => {
         const svc = (creator.services || []).find((x) => x.id === b.dataset.svcEdit);
@@ -3634,7 +3511,7 @@
         const svc = (creator.services || []).find((s) => s.id === b.dataset.svcDel);
         openConfirmModal({
           title: `Delete "${svc ? svc.title : 'service'}"?`,
-          message: 'This removes the service from your live portfolio immediately. Any past buyer orders stay safely preserved in your Orders & buyers tab.',
+          message: 'This removes the service from your draft. Any past buyer orders stay safely preserved in your Orders & buyers tab.',
           confirmLabel: 'Delete service',
           async onConfirm() {
             const list = (creator.services || []).filter((s) => s.id !== b.dataset.svcDel).map((s, i) => Object.assign({}, s, { sortOrder: i }));
@@ -3815,7 +3692,10 @@
       if (!file) return;
       try {
         const text = await file.text();
-        await S.importCreatorBundle(JSON.parse(text));
+        const bundle = JSON.parse(text);
+        if(bundle.creator?.username!==username || bundle.creator.email!==ctx.getEmail()) throw new Error('Wrong account');
+        bundle.creator.serverId = account.serverId;
+        await S.importCreatorBundle(bundle);
         showToast('Backup restored');
         renderLiveWorkspace();
       } catch {

@@ -78,7 +78,7 @@ export function createApi(file) {
         res.cookie('ep_visit',id,options);
       }
       const first=get('SELECT 1 FROM visits WHERE owner=? AND visitor=?',owner,id)?0:1;
-      const source=['ig','wa','yt','instagram','whatsapp','youtube','linkedin','facebook','other'].includes(req.body.source)?req.body.source:'direct';
+      const source=['ig','wa','yt','instagram','whatsapp','youtube','linkedin','facebook','search','social','other'].includes(req.body.source)?req.body.source:'direct';
       run('INSERT INTO visits VALUES(?,?,?,?,?,?)',owner,id,source,req.body.device==='mobile'?'mobile':'desktop',at,first);
     }else if(req.params.action==='lead'){
       const lead={createdAt:at,at};
