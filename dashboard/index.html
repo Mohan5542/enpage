@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=60">
+<link rel="stylesheet" href="../assets/styles.css?v=61">
 <meta property="og:title" content="Your Enpage dashboard">
 <meta property="og:description" content="Guided 5-step onboarding to build and launch your Enpage.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=60">
-<script src="../assets/release.js?v=60"></script>
+<link rel="stylesheet" href="../assets/review.css?v=61">
+<script src="../assets/release.js?v=61"></script>
 </head>
 <body class="wiz-body">
 
@@ -71,7 +71,7 @@
       </button>
       <button type="button" class="wiz-step-tab" data-goto="5">
         <span class="wiz-num">5</span>
-        <span class="wiz-lbl"><b>Review</b><small>Plan &amp; draft</small></span>
+        <span class="wiz-lbl"><b>Checkout</b><small>Plan &amp; payment</small></span>
       </button>
     </nav>
     <div class="wiz-bar"><i id="wizBarFill"></i></div>
@@ -400,7 +400,7 @@
           <section class="wiz-step" data-step="5" id="step5" hidden>
             <div class="wiz-step-head">
               <span class="wiz-step-kicker">Step 5 of 5 · Final step</span>
-              <h2 id="step5Title">Review your draft</h2>
+              <h2 id="step5Title">Review &amp; pay</h2>
               <p id="step5Sub">Check your details and select your plan. Portfolio &amp; orders unlocks after confirmed payment.</p>
             </div>
 
@@ -413,7 +413,7 @@
                   <h3>Checkout</h3>
                   <span id="checkoutCurNote">Displayed in your selected currency</span>
                 </div>
-                <span class="wiz-demo-note">Preview checkout</span>
+                <span class="wiz-demo-note" id="paymentBadge">Preview checkout</span>
               </div>
 
               <div class="wiz-plan-picker" role="group" aria-label="Choose Enpage plan">
@@ -438,9 +438,14 @@
                 <div class="wiz-usd-ref" id="payUsdRef" hidden></div>
               </div>
 
+              <fieldset class="wiz-pay-methods" id="paymentMethods">
+                <legend>Payment method</legend>
+                <div id="methodOptions"></div>
+                <small id="methodHint"></small>
+              </fieldset>
               <div class="wiz-err" id="errStep5" role="alert"></div>
-              <button type="button" id="payPublishBtn" class="wiz-pay-btn">Save draft and review →</button>
-              <p id="paymentNotice" role="status" class="wiz-checkout-disclaimer">Demo checkout — no real money is charged in this preview build.</p>
+              <button type="button" id="payPublishBtn" class="wiz-pay-btn" disabled aria-describedby="paymentNotice">Pay</button>
+              <p id="paymentNotice" role="status" class="wiz-checkout-disclaimer">Payments are currently unavailable.</p>
             </div>
 
           </section>
@@ -448,7 +453,8 @@
           <!-- Shared Wizard Footer Nav -->
           <div class="wiz-actions">
             <button type="button" id="wizBackBtn" class="btn btn-ghost wiz-nav-btn" hidden>← Back</button>
-            <div class="wiz-save-state" id="saveState">Progress auto-saves</div>
+            <button type="button" id="saveDraftBtn" class="btn btn-ghost">Save draft</button>
+            <div class="wiz-save-state" id="saveState" role="status">Progress auto-saves</div>
             <button type="button" id="wizNextBtn" class="btn btn-clay wiz-nav-btn">Save &amp; continue →</button>
           </div>
         </form>
@@ -518,11 +524,11 @@
   </div>
   <div class="foot-legal"><a href="../contact/">Contact</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div>
 </footer>
-<script src="../assets/profile.js?v=60"></script>
-<script src="../assets/creator-tools.js?v=60"></script>
-<script src="../assets/qr.js?v=60"></script>
-<script src="../assets/share.js?v=60"></script>
-<script src="../assets/store.js?v=60"></script>
-<script src="../assets/dashboard.js?v=60"></script>
+<script src="../assets/profile.js?v=61"></script>
+<script src="../assets/creator-tools.js?v=61"></script>
+<script src="../assets/qr.js?v=61"></script>
+<script src="../assets/share.js?v=61"></script>
+<script src="../assets/store.js?v=61"></script>
+<script src="../assets/dashboard.js?v=61"></script>
 </body>
 </html>

@@ -692,9 +692,10 @@ if ($('dashForm')) {
         }
         const st = $('saveState');
         if (st) st.textContent = 'All changes saved';
+        return true;
       };
       clearTimeout(saveTimer);
-      if (immediate) doSave();
+      if (immediate) return doSave();
       else {
         const st = $('saveState');
         if (st) st.textContent = 'Saving...';
@@ -803,7 +804,19 @@ if ($('dashForm')) {
     });
     syncPriceType();
 
-    // Payment method segmented control
+    const pending=window.enpagePendingPlan;
+    if(pending) selectedPlan=pending;
+    const checkoutEnabled=!!window.enpageCheckout;
+    const labels={upi:'UPI',card:'Credit or debit card',netbanking:'Net banking',hosted:'Choose on the payment page'};
+    const methods=checkoutEnabled ? (window.enpageMethods.length ? window.enpageMethods : ['hosted']) : ['upi','card','netbanking'];
+    $('methodOptions').innerHTML=methods.map((m,i)=>
+      `<label><input type="radio" name="paymentMethod" value="${m}" ${!checkoutEnabled?'disabled':i===0?'checked':''}> ${labels[m]}</label>`).join('');
+    $('methodHint').textContent=checkoutEnabled?'Confirm the final amount and pay on the provider’s secure page.':'Examples only. No payment methods are connected yet.';
+    $('paymentBadge').textContent=!checkoutEnabled?'Unavailable':pending?'Awaiting confirmation':'Payment';
+    $('paymentNotice').textContent=!checkoutEnabled?'Payments are currently unavailable. No charge will be made.':pending?
+      'Checking payment status. If you have paid, wait for confirmation before trying again.':'After payment is confirmed, Portfolio & orders opens automatically.';
+    $('payPublishBtn').disabled=!checkoutEnabled;
+    let startingCheckout=false;
     // Client results repeater
     const renderResultsBuilder = () => {
       if (!state.resultsList.length && !$('noResultsToggle').checked) {
@@ -1026,9 +1039,14 @@ if ($('dashForm')) {
       $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode} · estimate`;
       $('payUsdRef').hidden = curCode === 'USD';
       $('payUsdRef').textContent = `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
-      $('payPublishBtn').textContent = window.enpageCheckout?'Continue to payment →':'Save draft';
-      $('paymentNotice').textContent=window.enpageCheckout?'Checkout opens with the payment provider.':'Payments are not connected. You can save your draft here. No charge will be made.';
-      document.querySelectorAll('[data-plan-pick]').forEach(btn => btn.classList.toggle('on', btn.dataset.planPick === plan.id));
+      $('payPublishBtn').textContent = (pending?'Resume payment · ':'Pay ')+totalDisp+' →';
+      document.querySelectorAll('[data-plan-pick]').forEach(btn => {
+        const option=EP_PLANS[btn.dataset.planPick];
+        btn.querySelector('span').textContent=epFmtUsdConverted(option.setupUsd,curCode)+' setup · '+epFmtUsdConverted(option.monthlyUsd,curCode)+'/mo';
+        btn.classList.toggle('on',option===plan);
+        btn.setAttribute('aria-pressed',String(option===plan));
+        btn.disabled=!!pending && option!==plan;
+      });
 
       // Launch summary (Step 5)
       $('launchSummary').innerHTML = [
@@ -1099,8 +1117,9 @@ if ($('dashForm')) {
       });
       $('wizBarFill').style.width = (s * 20) + '%';
       $('wizBackBtn').hidden = s === 1;
+      $('saveDraftBtn').hidden = $('saveState').hidden = s === 5;
       $('wizNextBtn').hidden = s === 5;
-      $('wizNextBtn').textContent = s === 4 ? 'Review plan →' : 'Save & continue →';
+      $('wizNextBtn').textContent = s === 4 ? 'Checkout →' : 'Continue →';
       $('checkoutBox').hidden = false;
 
       persistDraft(true);
@@ -1121,6 +1140,11 @@ if ($('dashForm')) {
       };
     });
 
+    $('saveDraftBtn').onclick=async()=>{
+      try {
+        if(await persistDraft(true)) $('saveState').textContent='Draft saved on this device';
+      } catch { $('saveState').textContent='Could not save. Check browser storage.'; }
+    };
     $('wizBackBtn').onclick = () => goStep(state.step - 1);
     $('wizNextBtn').onclick = () => {
       if (!validateStep(state.step)) return;
@@ -1154,23 +1178,25 @@ if ($('dashForm')) {
     });
 
     $('payPublishBtn').onclick = async () => {
-      if(paid) return;
+      if(paid || startingCheckout || !checkoutEnabled) return;
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
-      persistDraft(true);
       const notice=$('paymentNotice');
-      if(!window.enpageCheckout) {
-        notice.textContent='Draft saved on this device. Payment is unavailable. Portfolio & orders remains locked.';
-        return;
-      }
+      const method=$('methodOptions').querySelector(':checked').value;
+      startingCheckout=true;
       $('payPublishBtn').disabled=true;
+      $('step5').inert=true;
+      notice.textContent='Opening payment page…';
       try {
+        if(!await persistDraft(true)) throw Error('Save failed');
         const details=await window.EnpageStore.getCreator(committedUsername);
         if(details?.email!==email) throw Error('Session mismatch');
-        const checkout=await epRequest('checkout','POST',{plan:selectedPlan,details:{...details,username:window.enpageReservedSlug||details.username}});
+        const checkout=await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
         if(new URL(checkout.url).protocol!=='https:') throw Error('Invalid checkout address');
         location.assign(checkout.url);
       } catch(error) {
         notice.textContent='Checkout could not start. Review the selected plan or sign in again.';
+        startingCheckout=false;
+        $('step5').inert=false;
         $('payPublishBtn').disabled=false;
       }
     };
@@ -1193,7 +1219,7 @@ if ($('dashForm')) {
       syncCountryHints();
       updateAllUI();
       const ready=saved.role && saved.headline && saved.country && saved.name;
-      goStep(ready ? (location.hash==='#step5'?5:state.step) : saved.role && saved.name ? Math.min(state.step,2) : 1);
+      goStep(ready ? (pending || location.hash==='#step5'?5:state.step) : saved.role && saved.name ? Math.min(state.step,2) : 1);
     } else if (['#setup','#step5'].includes(location.hash)) {
       history.replaceState(null,'',location.pathname);
     }

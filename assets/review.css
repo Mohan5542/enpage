@@ -223,3 +223,15 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 #dashboardHelp{min-height:42px}
 @media(max-width:900px){.ep-profile .ep-actions{max-width:none;justify-content:start}}
 .ep-invite input{display:block;width:100%;padding:10px 14px;margin:6px 0 12px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit}
+.wiz-actions{flex-wrap:wrap}
+.wiz-actions [hidden]{display:none!important}
+#paymentMethods{min-width:0;border:0;padding:0}
+#paymentMethods legend{font-weight:700;margin-bottom:10px}
+#methodOptions{display:grid;gap:8px}
+#methodOptions label{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:0;color:var(--ink);cursor:pointer}
+#methodOptions label:has(:checked){border-color:var(--clay)}
+#methodOptions input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--clay);flex-shrink:0}
+#methodHint{display:block;margin-top:10px;line-height:1.5}
+#methodOptions label:has(:disabled),#payPublishBtn:disabled{cursor:not-allowed}
+#payPublishBtn:disabled{background:var(--muted)!important;transform:none}
+#checkoutBox .pay-row{gap:10px}#checkoutBox .pay-row b{white-space:nowrap}#checkoutBox{scroll-margin-top:90px}

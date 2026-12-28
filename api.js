@@ -13,6 +13,8 @@ const cookie = (req,key) => (req.headers.cookie || '').split(/; */).find(v=>v.st
 export function createApi(file, {payments=null,clock=Date.now}={}) {
   const week=7*24*60*60*1000;
   const enabled=Boolean(payments?.createCheckout && payments?.onVerified);
+  const methods=enabled && Array.isArray(payments.methods)
+    ? ['upi','card','netbanking'].filter(m=>payments.methods.includes(m)) : [];
   const db = new DatabaseSync(file);
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,digest BLOB);
@@ -149,13 +151,14 @@ export function createApi(file, {payments=null,clock=Date.now}={}) {
     if (!req.owner) return res.sendStatus(401);
     const row=get('SELECT * FROM access WHERE owner=?',req.owner);
     const page=get('SELECT * FROM pages WHERE owner=?',req.owner);
-    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled,expires:row.expires,
+    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled,methods,pendingPlan:row.paid===null && row.checkout ? row.plan : null,expires:row.expires,
       profile:page?.profile?JSON.parse(page.profile):row.setup?JSON.parse(row.setup):null});
   });
   router.post('/checkout',wrap(async(req,res)=>{
     if (!req.owner) return res.sendStatus(401);
     if (!enabled) return res.sendStatus(503);
-    const {plan,details}=req.body;
+    const {plan,details,method}=req.body;
+    if(methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
     const page=get('SELECT slug FROM pages WHERE owner=?',req.owner);
     if (!['starter','complete','growth'].includes(plan) || !page?.slug ||
         details?.username!==page.slug || !['name','role','country','headline'].every(key=>
@@ -170,7 +173,12 @@ export function createApi(file, {payments=null,clock=Date.now}={}) {
     const checkout=current.checkout || randomUUID();
     if (!run('UPDATE access SET checkout=?,plan=?,setup=? WHERE owner=? AND paid IS NULL AND expires>?',
         checkout,plan,setup,req.owner,clock()).changes) return res.sendStatus(409);
-    const url=new URL(await payments.createCheckout({owner:req.owner,plan,checkout,expires:current.expires}));
+    let url;
+    try {
+      url=new URL(await payments.createCheckout({owner:req.owner,plan,method,checkout,expires:current.expires}));
+    } catch {
+      return res.sendStatus(502);
+    }
     if(url.protocol!=='https:') return res.sendStatus(502);
     res.json({url:url.href});
   }));

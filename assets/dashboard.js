@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=60';
+    script.src = '../assets/'+file+'.js?v=61';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);
@@ -23,6 +23,32 @@
       window.enpageReservedSlug = owner.slug;
       window.enpagePaid = owner.paid===true;
       window.enpageCheckout = owner.checkout;
+      window.enpageMethods = owner.methods || [];
+      window.enpagePendingPlan = owner.pendingPlan;
+      // A gateway return can arrive before its server notification.
+      if (!owner.paid && owner.pendingPlan) {
+        let attempts=0;
+        async function checkSettlement(){
+          if(document.hidden) return;
+          try {
+            const fresh=await epRequest('session');
+            if(fresh.id!==user.serverId) return signIn();
+            if(fresh.paid===true) return location.replace(location.pathname);
+          } catch(error) {
+            if(error.status===401) return signIn();
+          }
+          if(++attempts<40) timer=setTimeout(checkSettlement,3000);
+          else {
+            const notice=document.getElementById('paymentNotice');
+            if(notice) notice.textContent='Payment not confirmed yet. If you paid, refresh to check again before making another payment.';
+          }
+        }
+        let timer=setTimeout(checkSettlement,2000);
+        document.addEventListener('visibilitychange',()=>{
+          clearTimeout(timer);
+          if(!document.hidden) checkSettlement();
+        });
+      }
       window.enpageExpires = owner.expires;
       if (!owner.paid && owner.expires) {
         const verifyExpiry=async()=>{

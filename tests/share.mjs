@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
-const baseURL='http://127.0.0.1:3160';
+const baseURL=process.env.STATIC_ROOT || 'http://127.0.0.1:3160';
 const context=await browser.newContext({baseURL,viewport:{width:1024,height:576}});
 const page=await context.newPage();
 page.setDefaultTimeout(45000);
@@ -28,6 +28,8 @@ try{
   await page.waitForSelector('#step2');
   assert.match(await page.inputValue('#headline'),/movement/);
   await page.fill('#headline','My custom headline');
+  await page.click('#saveDraftBtn');
+  await page.getByText(/Draft saved on this device/).waitFor();
   await page.click('#wizNextBtn');
   await page.waitForSelector('#step3');
   assert.equal(await page.inputValue('#waNumberStep3'),'');
@@ -36,8 +38,14 @@ try{
   await page.waitForSelector('#step4');
   await page.click('#wizNextBtn');
   await page.waitForSelector('#step5');
-  await page.click('#payPublishBtn');
-  await page.getByText(/Draft saved on this device/).waitFor();
+  assert.equal(await page.isVisible('#saveDraftBtn'),false);
+  assert.equal(await page.isDisabled('#payPublishBtn'),true);
+  assert.equal(await page.locator('#methodOptions input:disabled').count(),3);
+  await page.setViewportSize({width:375,height:760});
+  await page.click('[data-plan-pick=starter]');
+  await page.locator('#checkoutBox').screenshot({path:'/tmp/checkout61.png'});
+  assert.ok((await page.innerText('#payPublishBtn')).includes(await page.innerText('#payTotal')));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.evaluate(()=>{
     const users=JSON.parse(localStorage.enpage_users);
     users['test@example.test'].paid=true;

@@ -6,6 +6,7 @@ import {createApi} from '../api.js';
 import {fileURLToPath} from 'node:url';
 let verify,order;
 const api=createApi(':memory:',{payments:{
+  methods:["upi","card"],
   onVerified:fn=>{verify=fn;},
   createCheckout:o=>{order=o;return 'https://checkout.example.test/';}
 }});
@@ -62,13 +63,18 @@ try{
     await page.waitForSelector('#step'+i);
   }
   assert.equal(await page.locator('#epShare').count(),0);
-  await page.evaluate(async()=>{
-    const key=window.__enpageDashboardCtx.getUsername();
-    const details=await EnpageStore.getCreator(key);
-    await epRequest('checkout','POST',{plan:'starter',details});
-  });
+  await page.route('https://checkout.example.test/**',r=>r.fulfill({contentType:'text/html',body:'Hosted checkout'}));
+  await page.click('[data-plan-pick=starter]');
+  await page.check('#methodOptions input[value=card]');
+  await page.click('#payPublishBtn');
+  await page.waitForURL('https://checkout.example.test/');
+  assert.equal(order.method,'card');
+  assert.equal(order.plan,'starter');
+  await page.goto('/dashboard/?success=true');
+  await page.waitForSelector('#step5');
+  assert.equal(await page.locator('#epShare').count(),0);
+  assert.equal(await page.innerText('#paymentBadge'),'Awaiting confirmation');
   assert.ok(verify(order));
-  await page.reload();
   await page.waitForSelector('#epShare');
   assert.equal(await page.isVisible('#wizardWorkspace'),false);
   assert.equal(await page.locator('#modeSetupBtn,#dbEditStepsBtn').count(),0);
