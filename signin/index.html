@@ -31,15 +31,14 @@
 </nav>
 
 <main class="ep-auth-page">
-  <div class="ep-auth-shell">
-    <div class="ep-auth-card">
-      <div id="alreadySignedIn" class="ep-session-banner" hidden>
+  <div class="ep-auth-card">
+    <div id="alreadySignedIn" class="ep-session-banner" hidden>
       <div>
         <b id="sessionName">You’re already signed in</b>
         <span id="sessionEmail">Continue where you left off.</span>
       </div>
       <div class="ep-session-actions">
-        <a class="btn btn-clay" href="../dashboard/">Open dashboard</a>
+        <a class="btn btn-clay" href="../dashboard/">Open profile</a>
         <button type="button" class="ep-link-btn" id="switchAccountBtn">Switch account</button>
       </div>
     </div>
@@ -102,120 +101,9 @@
       <button id="authBtn" class="ep-auth-submit" type="submit">Sign in</button>
     </form>
 
-      <p class="ep-auth-legal">
-        By continuing you agree to our <a href="../terms/">Terms</a> and <a href="../privacy/">Privacy Policy</a>.
-      </p>
-    </div>
-
-    <aside class="ep-auth-showcase" aria-label="What you unlock after sign in">
-      <div class="ep-sc-top">
-        <div class="hs-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="ep-sc-url">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <span data-auth-sc-url>creator/?u=your-name</span>
-        </div>
-        <span class="ep-sc-pill">Auto-filled starter layout</span>
-      </div>
-
-      <div class="ep-sc-head">
-        <div class="ep-sc-kicker">Included on every account</div>
-        <h2 class="serif">Sign in to the <em>complete Live Demo</em> portfolio &amp; dashboard.</h2>
-        <p>Every new account starts pre-loaded with editable services, YouTube video slots, case studies, process roadmap, Buy Now checkout, and live visitor analytics.</p>
-      </div>
-
-      <div class="ep-sc-tabs" role="tablist" aria-label="Preview workspace features">
-        <button type="button" role="tab" class="on" aria-selected="true" data-sc-tab="services">Services &amp; Buy Now</button>
-        <button type="button" role="tab" aria-selected="false" data-sc-tab="videos">YouTube &amp; Work</button>
-        <button type="button" role="tab" aria-selected="false" data-sc-tab="orders">Orders &amp; Views</button>
-      </div>
-
-      <div class="ep-sc-stage">
-        <div class="ep-sc-panel" data-sc-panel="services">
-          <div class="ep-sc-card-row">
-            <div class="ep-sc-offer is-feat">
-              <div class="ep-sc-offer-meta">Flagship · 8–12 weeks</div>
-              <b>1:1 Signature Coaching</b>
-              <span>Weekly strategy calls, custom roadmap &amp; chat support.</span>
-              <div class="ep-sc-offer-foot">
-                <strong class="serif tabular">$499</strong>
-                <span class="ep-sc-btn">Buy now →</span>
-              </div>
-            </div>
-            <div class="ep-sc-offer">
-              <div class="ep-sc-offer-meta">Audit · 60 min live</div>
-              <b>Deep-Dive Strategy Audit</b>
-              <span>Recorded session + written 30-day action checklist.</span>
-              <div class="ep-sc-offer-foot">
-                <strong class="serif tabular">$149</strong>
-                <span class="ep-sc-btn is-outline">View details</span>
-              </div>
-            </div>
-          </div>
-          <div class="ep-sc-strip">
-            <span>✓ Add unlimited services</span>
-            <span>✓ Upload or paste photos</span>
-            <span>✓ On-page checkout modal</span>
-          </div>
-        </div>
-
-        <div class="ep-sc-panel" data-sc-panel="videos" hidden>
-          <div class="ep-sc-vid-mock">
-            <div class="ep-sc-vid-thumb">
-              <span class="ep-sc-play" aria-hidden="true">▶</span>
-              <div>
-                <small>Featured YouTube Slot</small>
-                <b>How Our Coaching &amp; Process Works</b>
-              </div>
-            </div>
-            <div class="ep-sc-vid-side">
-              <div class="ep-sc-mini-box">
-                <small>Case study metric</small>
-                <b class="serif tabular">+3.2× client ROI</b>
-                <span>Inspect challenge &amp; outcome in modal</span>
-              </div>
-              <div class="ep-sc-mini-box">
-                <small>Process roadmap</small>
-                <b>01 Brief → 04 Launch</b>
-                <span>4 editable timeline steps</span>
-              </div>
-            </div>
-          </div>
-          <div class="ep-sc-strip">
-            <span>✓ Watch, Shorts &amp; Share links</span>
-            <span>✓ Case studies bento grid</span>
-            <span>✓ Editable or clear anytime</span>
-          </div>
-        </div>
-
-        <div class="ep-sc-panel" data-sc-panel="orders" hidden>
-          <div class="ep-sc-kpis">
-            <div><span>Live views</span><b class="serif tabular">142</b></div>
-            <div><span>Buyer orders</span><b class="serif tabular">14</b></div>
-            <div><span>Conversion</span><b class="serif tabular">9.8%</b></div>
-          </div>
-          <div class="ep-sc-order-list">
-            <div class="ep-sc-order-row">
-              <div><b>Buyer Full Name</b><span>1:1 Signature Coaching · buyer@email.com</span></div>
-              <strong class="serif tabular">$499</strong>
-            </div>
-            <div class="ep-sc-order-row">
-              <div><b>Enquiry Lead</b><span>Free Discovery Call · WhatsApp connected</span></div>
-              <span class="ep-sc-tag">New lead</span>
-            </div>
-          </div>
-          <div class="ep-sc-strip">
-            <span>✓ Name, email &amp; phone captured</span>
-            <span>✓ 14-day live view chart</span>
-            <span>✓ Export CSV &amp; JSON anytime</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="ep-sc-foot">
-        <a class="pf-text-link" href="../demo/">Explore interactive Live Demo →</a>
-        <span>Zero % commission on your sales</span>
-      </div>
-    </aside>
+    <p class="ep-auth-legal">
+      By continuing you agree to our <a href="../terms/">Terms</a> and <a href="../privacy/">Privacy Policy</a>.
+    </p>
   </div>
 </main>
 

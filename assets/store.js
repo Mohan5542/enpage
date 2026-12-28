@@ -373,6 +373,8 @@
     p.nextOpening = String(p.nextOpening || 'This week').trim();
     p.clientsHelped = String(p.clientsHelped || '').trim();
     p.yearsExp = String(p.yearsExp || '').trim();
+    p.samplesCleared = Boolean(p.samplesCleared);
+    p.isStarterSeed = Boolean(p.isStarterSeed);
 
     // Normalize legacy leads with stable IDs and statuses.
     p.leads = Array.isArray(p.leads)
@@ -765,6 +767,7 @@
       };
       const svc1Amt = roundPrice(499);
       const svc2Amt = roundPrice(149);
+      const svc3Amt = roundPrice(79);
 
       return normalizeCreatorRecord({
         username,
@@ -795,6 +798,7 @@
         clientsHelped: '50+ clients',
         yearsExp: '5+ yrs',
         isStarterSeed: true,
+        samplesCleared: false,
         botTone: 'warm',
         botHours: 'Mon-Sat, 9 AM - 7 PM',
         botGreeting: `Hi! I'm ${name.split(/\s+/)[0]}'s assistant. Ask me about packages, timelines, YouTube videos, or how to book.`,
@@ -806,21 +810,25 @@
         botLanguages: 'English',
         extra: 'Click Buy now on any service or book a free discovery call below.',
         resultsList: [
-          { outcome: 'Clear structure from week one — achieved target goals twice as fast without guesswork.', client: 'Coaching Client', timeframe: '8 weeks' },
-          { outcome: 'Step-by-step check-ins and honest feedback kept execution consistent every week.', client: 'Advisory Client', timeframe: '6 weeks' },
+          { outcome: 'Clear structure from week one — achieved target goals twice as fast without guesswork.', client: 'Coaching Client · Program 01', timeframe: '8 weeks' },
+          { outcome: 'Step-by-step check-ins and honest feedback kept execution consistent every single week.', client: 'Advisory Client · Sprint', timeframe: '6 weeks' },
+          { outcome: 'Fast, straightforward onboarding and clear deliverables made every milestone easy to hit.', client: 'Strategy Audit Client', timeframe: '30 days' },
         ],
         faqs: [
           { q: 'How does booking work?', a: 'Pick any service card and click Buy now, or request a free discovery call to clarify fit first.' },
           { q: 'Can I reschedule after booking?', a: 'Yes, start dates and call times can be adjusted with advance notice before kickoff.' },
         ],
         customQa: [
-          { q: 'How do I book or buy a service?', a: 'Select any service on this page, inspect full deliverables, and complete checkout in under a minute.' },
-          { q: 'What happens after checkout?', a: `${name.split(/\s+/)[0]} receives your order and goals right away inside their dashboard and reaches out with onboarding steps.` },
+          { q: 'How do I buy a service or book a session?', a: 'Click Buy now on any service card to enter your details, goal note, and preferred start date right on this page.' },
+          { q: 'What happens after checkout?', a: `${name.split(/\s+/)[0]} receives your order and contact info right away inside their dashboard and reaches out with onboarding steps.` },
+          { q: 'Can I watch video walkthroughs before choosing?', a: 'Yes — watch the featured video above or open any video in Watch & learn to preview how we work together.' },
+          { q: 'What if I am unsure which package fits best?', a: 'Choose the Free Discovery Call package or send an enquiry note at the bottom of the page.' },
         ],
         credentials: [
-          { id: 'st_cred_1', label: 'Verified Specialist', detail: '1:1 Client Programs' },
-          { id: 'st_cred_2', label: 'Fast Response', detail: 'Replies under 2 hrs' },
-          { id: 'st_cred_3', label: 'Direct Checkout', detail: 'Instant booking & receipt' },
+          { id: 'st_cred_1', label: 'Verified Specialist', detail: '1:1 Client Programs', isSample: true },
+          { id: 'st_cred_2', label: 'Fast Response', detail: 'Replies under 2 hrs', isSample: true },
+          { id: 'st_cred_3', label: 'Direct Checkout', detail: 'Instant booking & receipt', isSample: true },
+          { id: 'st_cred_4', label: 'Structured Delivery', detail: '4-Step Clear Roadmap', isSample: true },
         ],
         processSteps: defaultProcessSteps(),
         guarantees: defaultGuarantees(),
@@ -861,10 +869,31 @@
             timeline: 'This week · Recording included',
             spotsLabel: 'Open this week',
             note: 'Includes 7-day follow-up Q&A after the call.',
-            buyLabel: 'Book & pay',
+            buyLabel: 'Buy now',
             featured: false,
             active: true,
             sortOrder: 1,
+            isSample: true,
+          },
+          {
+            id: 'svc_sprint',
+            title: 'Focused Group Workshop',
+            category: 'Workshop',
+            imageUrl: makeSvg('#EFE4D2', '#DFCEB4', '#1C1917', '#B45309', 'Live Workshop', 'Interactive session + templates'),
+            idealFor: 'Learners and teams wanting live training, templates, and replay access',
+            shortDesc: 'Hands-on implementation workshop with worksheets and instant digital access.',
+            deliverables: ['2-hour live workshop', 'Full session replay', 'Downloadable templates'],
+            priceType: 'fixed',
+            priceAmount: svc3Amt,
+            currency: cur,
+            duration: '2 hours live',
+            timeline: 'Next session this weekend',
+            spotsLabel: '10 seats left',
+            note: 'Replay and worksheets unlocked immediately after checkout.',
+            buyLabel: 'Grab a seat',
+            featured: false,
+            active: true,
+            sortOrder: 2,
             isSample: true,
           },
           {
@@ -885,7 +914,7 @@
             buyLabel: 'Book free call',
             featured: false,
             active: true,
-            sortOrder: 2,
+            sortOrder: 3,
             isSample: true,
           },
         ],
@@ -893,11 +922,11 @@
           {
             id: 'vid_hero_intro',
             videoId: 'starter_v1',
-            thumbUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Your Intro Video', 'Paste your YouTube link in Dashboard'),
+            thumbUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Featured Video 01', 'Click Edit to paste your YouTube link'),
             title: 'How We Work Together (Intro Walkthrough)',
-            description: 'Paste any YouTube watch, Shorts, or share link in your dashboard to embed your real video right in the hero.',
+            description: 'Click Edit to paste your YouTube watch, Shorts, or share link and pin it right inside your hero.',
             category: 'Introduction',
-            duration: '2:45',
+            duration: '3:20',
             linkedServiceId: 'svc_primary',
             featured: true,
             active: true,
@@ -907,15 +936,29 @@
           {
             id: 'vid_gallery_2',
             videoId: 'starter_v2',
-            thumbUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Walkthrough Video', 'Replace with your YouTube URL'),
+            thumbUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Video Showcase 02', 'Case Walkthrough & Deliverables'),
             title: 'What Happens Inside Your First 30 Days',
-            description: 'Replace this starter slot with your own YouTube case study, client FAQ, or studio tour video.',
+            description: 'Replace this starter slot with your own YouTube case study, client FAQ, or studio walkthrough.',
             category: 'Walkthrough',
-            duration: '4:10',
+            duration: '4:45',
             linkedServiceId: 'svc_audit',
             featured: false,
             active: true,
             sortOrder: 1,
+            isSample: true,
+          },
+          {
+            id: 'vid_gallery_3',
+            videoId: 'starter_v3',
+            thumbUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Video Showcase 03', 'Client Questions & Next Steps'),
+            title: 'Inside Our Onboarding & Weekly Support',
+            description: 'Show visitors your communication style, templates, and what happens right after booking.',
+            category: 'Overview',
+            duration: '3:50',
+            linkedServiceId: 'svc_discovery',
+            featured: false,
+            active: true,
+            sortOrder: 2,
             isSample: true,
           },
         ],
@@ -923,11 +966,11 @@
           {
             id: 'work_sample_1',
             title: 'Client Case Study 01 · Measurable Growth',
-            category: 'Case study',
+            category: 'Transformation',
             client: 'Featured Client',
             year: String(new Date().getFullYear()),
             imageUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Case Study 01', 'Upload project cover or edit details'),
-            metrics: '+165% Result Metric',
+            metrics: '+180% Outcome Metric',
             coverTone: 'ink',
             summary: 'Replace this sample project with your own client story, transformation photo, or project deliverable.',
             challenge: 'Unclear roadmap and inconsistent weekly execution holding back steady progress.',
@@ -938,18 +981,107 @@
             id: 'work_sample_2',
             title: 'Client Case Study 02 · End-to-End Sprint',
             category: 'Consulting',
-            client: 'Project Client',
+            client: 'Growth Team',
             year: String(new Date().getFullYear()),
-            imageUrl: makeSvg('#F8E3C6', '#ECC490', '#2A1C07', '#9A3412', 'Case Study 02', 'Click to preview modal breakdown'),
+            imageUrl: makeSvg('#F8E3C6', '#ECC490', '#2A1C07', '#9A3412', 'Case Study 02', 'Click Edit to customize project'),
             metrics: '6 Weeks · Completed',
             coverTone: 'sand',
-            summary: 'Every project card opens a clean breakdown modal where visitors can also book a similar engagement.',
+            summary: 'Every project card opens a structured breakdown modal where visitors can book a similar service.',
             challenge: 'Tight timeline needing structured prioritization and direct 1:1 execution.',
-            outcome: 'Delivered complete scope on schedule with lasting client workflow improvements.',
+            outcome: 'Delivered complete scope on schedule with lasting workflow improvements.',
+            isSample: true,
+          },
+          {
+            id: 'work_sample_3',
+            title: 'Client Case Study 03 · Portfolio Showcase',
+            category: 'Execution',
+            client: 'Independent Brand',
+            year: String(new Date().getFullYear()),
+            imageUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Case Study 03', 'Filterable by category'),
+            metrics: '4.2× Client ROI',
+            coverTone: 'amber',
+            summary: 'Highlight high-impact outcomes, upload photography, or link external project demos cleanly.',
+            challenge: 'Fragmented customer journey losing interested visitors before checkout.',
+            outcome: 'Unified services, proof, and direct booking into a single high-converting page.',
             isSample: true,
           },
         ],
       }, username);
+    },
+
+    // Non-destructively upgrade any existing or legacy account to full Live Demo parity while keeping user edits.
+    async upgradeToLiveDemoParity(username, fallbackOpts) {
+      const key = slugify(username);
+      if (!key) return null;
+      const existing = await this.getCreator(key);
+      if (existing && existing.samplesCleared) return existing;
+
+      const opts = Object.assign({}, fallbackOpts || {}, {
+        username: key,
+        name: (existing && existing.name) || (fallbackOpts && fallbackOpts.name) || 'Your Studio',
+        email: (existing && existing.email) || (fallbackOpts && fallbackOpts.email) || '',
+        currency: (existing && existing.currency) || (fallbackOpts && fallbackOpts.currency) || 'USD',
+        country: (existing && existing.country) || (fallbackOpts && fallbackOpts.country) || '',
+        countryName: (existing && existing.countryName) || (fallbackOpts && fallbackOpts.countryName) || '',
+        phoneCode: (existing && existing.phoneCode) || (fallbackOpts && fallbackOpts.phoneCode) || '',
+        phoneNumber: (existing && existing.phoneNumber) || (fallbackOpts && fallbackOpts.phoneNumber) || '',
+        role: (existing && existing.role) || (fallbackOpts && fallbackOpts.role) || '',
+      });
+      const starter = this.buildStarterCreatorRecord(opts);
+      if (!existing) {
+        await this.saveCreator(key, starter);
+        return starter;
+      }
+
+      let changed = false;
+      const patch = {};
+
+      // Merge services if fewer than 2 services exist (preserve user's custom offer first)
+      const curSvcs = Array.isArray(existing.services) ? existing.services.slice() : [];
+      if (curSvcs.length < 2) {
+        const curTitles = new Set(curSvcs.map((s) => String(s.title || '').toLowerCase()));
+        const additions = (starter.services || []).filter(
+          (s, i) => !(curSvcs.length === 1 && i === 0) && !curTitles.has(String(s.title || '').toLowerCase())
+        );
+        if (additions.length) {
+          patch.services = curSvcs
+            .concat(additions)
+            .map((s, idx) => Object.assign({}, s, { sortOrder: idx }));
+          patch.isStarterSeed = true;
+          changed = true;
+        }
+      }
+
+      if (!Array.isArray(existing.videos) || existing.videos.length === 0) {
+        patch.videos = starter.videos;
+        patch.isStarterSeed = true;
+        changed = true;
+      }
+      if (!Array.isArray(existing.portfolioItems) || existing.portfolioItems.length === 0) {
+        patch.portfolioItems = starter.portfolioItems;
+        patch.isStarterSeed = true;
+        changed = true;
+      }
+      if (!Array.isArray(existing.credentials) || existing.credentials.length === 0) {
+        patch.credentials = starter.credentials;
+        changed = true;
+      }
+      if (!existing.noResults && (!Array.isArray(existing.resultsList) || existing.resultsList.length === 0) && !existing.results) {
+        patch.resultsList = starter.resultsList;
+        changed = true;
+      }
+      if (!Array.isArray(existing.customQa) || existing.customQa.length === 0) {
+        patch.customQa = starter.customQa;
+        changed = true;
+      }
+      if (!existing.headline) { patch.headline = starter.headline; changed = true; }
+      if (!existing.about) { patch.about = starter.about; changed = true; }
+      if (!existing.availabilityStatus) { patch.availabilityStatus = starter.availabilityStatus; changed = true; }
+      if (!existing.responseTime) { patch.responseTime = starter.responseTime; changed = true; }
+      if (!existing.nextOpening) { patch.nextOpening = starter.nextOpening; changed = true; }
+
+      if (!changed) return existing;
+      return await this.saveCreator(key, patch);
     },
 
     // Swap in Firebase / Supabase / REST driver later with zero UI changes.
