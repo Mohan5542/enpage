@@ -186,8 +186,32 @@
   function safeHttpUrl(url) {
     const s = String(url || '').trim();
     if (!s) return '';
+    if (/^(javascript|vbscript|data:text\/html):/i.test(s)) return '';
     if (/^(https?:\/\/|data:image\/)/i.test(s)) return s;
     return 'https://' + s;
+  }
+
+  function safeSocialUrl(url, kind) {
+    const s = String(url || '').trim();
+    if (!s) return '';
+    if (/^(javascript|vbscript|data:):/i.test(s)) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (s.startsWith('@') || (!s.includes('.') && !s.includes('/'))) {
+      const h = s.replace(/^@/, '');
+      if (kind === 'ig') return `https://instagram.com/${h}`;
+      if (kind === 'yt') return `https://youtube.com/@${h}`;
+      if (kind === 'li') return `https://linkedin.com/in/${h}`;
+    }
+    return 'https://' + s;
+  }
+
+  function videoThumbSrc(v) {
+    if (v && v.thumbUrl) return safeHttpUrl(v.thumbUrl);
+    const vid = v && v.videoId ? String(v.videoId) : '';
+    if (vid && !vid.startsWith('blueprint_') && !vid.startsWith('starter_')) {
+      return S.youTubeThumb(vid);
+    }
+    return makeArtDataUri(1, (v && v.title) || 'YouTube Video', (v && v.category) || 'Video Showcase');
   }
 
   /* ---------------- Browser Image Compression & Unified Image Picker ---------------- */
@@ -787,8 +811,10 @@
     if (!root || !rawPage) return;
     const opts = options || {};
     const isBp = Boolean(opts.isBlueprint);
+    const isEmbedded = Boolean(opts.embeddedPreview);
     const deepServiceId = opts.deepServiceId || '';
     const page = rawPage;
+    const r$ = (sel) => root.querySelector(sel);
 
     const activeServices = (page.services || [])
       .filter((s) => s.active !== false)
@@ -807,10 +833,10 @@
     const loc = page.location || page.city || page.countryName || '';
 
     const socialLinks = [
-      page.instagram && `<a href="${esc(safeHttpUrl(page.instagram))}" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>`,
-      page.youtube && `<a href="${esc(safeHttpUrl(page.youtube))}" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></a>`,
-      page.linkedin && `<a href="${esc(safeHttpUrl(page.linkedin))}" target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 11v5M8 8v.01M12 16v-5m0 2c0-1.5 4-2 4 1v2"/></svg></a>`,
-      page.website && `<a href="${esc(safeHttpUrl(page.website))}" target="_blank" rel="noopener" aria-label="Website"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>`,
+      page.instagram && `<a href="${esc(safeSocialUrl(page.instagram, 'ig'))}" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>`,
+      page.youtube && `<a href="${esc(safeSocialUrl(page.youtube, 'yt'))}" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></a>`,
+      page.linkedin && `<a href="${esc(safeSocialUrl(page.linkedin, 'li'))}" target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 11v5M8 8v.01M12 16v-5m0 2c0-1.5 4-2 4 1v2"/></svg></a>`,
+      page.website && `<a href="${esc(safeSocialUrl(page.website, 'web'))}" target="_blank" rel="noopener" aria-label="Website"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>`,
       page.whatsapp && `<a href="${esc(waUrl(page.whatsapp, `Hi ${firstName}, I saw your portfolio on Enpage and would love to connect.`))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.5 9.2c.2-.5.6-.6 1-.3l.8.8c.2.2.2.6 0 .8l-.5.5c.6 1 1.4 1.8 2.4 2.4l.5-.5c.2-.2.6-.2.8 0l.8.8c.3.3.2.8-.2 1-.6.4-1.5.5-2.4.1-1.6-.7-3.4-2.5-4.1-4.1-.4-.9-.3-1.8.1-2.4z"/></svg></a>`,
     ].filter(Boolean).join('');
 
@@ -852,12 +878,6 @@
       ['#faq', 'FAQ'],
       ['#book', 'Book call'],
     ].filter(Boolean);
-
-    const videoThumbSrc = (v) => {
-      if (v.thumbUrl) return v.thumbUrl;
-      if (v.videoId && !v.videoId.startsWith('blueprint_')) return S.youTubeThumb(v.videoId);
-      return makeArtDataUri(1, v.title || 'YouTube Video', v.category || 'Video Showcase');
-    };
 
     const avatarHtml = page.avatarUrl
       ? `<div class="pf-avatar pf-avatar-img"><img src="${esc(safeHttpUrl(page.avatarUrl))}" alt="${esc(page.name)}" referrerpolicy="no-referrer"></div>`
@@ -1146,23 +1166,24 @@
       </section>
 
       <!-- 11. Sticky Mobile Action Bar (Single sleek bar <= 56px) -->
+      ${!isEmbedded ? `
       <div class="pf-mob-cta-bar" id="pfMobBar" aria-label="Quick actions">
         <a href="#services" class="btn btn-clay pf-mob-btn-main">Explore services</a>
         <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Book call</a>
         <button type="button" class="pf-mob-chat-btn" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
-      </div>
+      </div>` : ''}
     `;
 
     // Wire Sticky Mobile Chat button & hide near booking/footer
-    const mobChatBtn = $('pfMobChatBtn');
+    const mobChatBtn = r$('#pfMobChatBtn');
     if (mobChatBtn) {
       mobChatBtn.onclick = () => {
         if (typeof window.toggleChat === 'function') window.toggleChat();
       };
     }
-    const mobBar = $('pfMobBar');
-    const bookEl = $('book');
-    if (mobBar && bookEl && 'IntersectionObserver' in window) {
+    const mobBar = r$('#pfMobBar');
+    const bookEl = r$('#book');
+    if (!isEmbedded && mobBar && bookEl && 'IntersectionObserver' in window) {
       new IntersectionObserver((entries) => {
         const hide = entries.some((e) => e.isIntersecting);
         mobBar.classList.toggle('is-hidden', hide);
@@ -1171,7 +1192,7 @@
 
     // Quick Section Jump Bar active highlight via IntersectionObserver
     const jumpAnchors = [...root.querySelectorAll('.pf-jump-bar a')];
-    if (jumpAnchors.length && 'IntersectionObserver' in window) {
+    if (!isEmbedded && jumpAnchors.length && 'IntersectionObserver' in window) {
       const secIds = jumpAnchors.map((a) => a.getAttribute('href').slice(1));
       const secObserver = new IntersectionObserver((entries) => {
         entries.forEach((en) => {
@@ -1181,7 +1202,7 @@
         });
       }, { rootMargin: '-30% 0px -55% 0px', threshold: 0.05 });
       secIds.forEach((id) => {
-        const el = $(id);
+        const el = r$('#' + id);
         if (el) secObserver.observe(el);
       });
     }
@@ -1268,7 +1289,10 @@
 
     // Open YouTube Video Lightbox Modal
     const openVideoLightboxModal = (vid) => {
-      const isRealYt = vid.videoId && !String(vid.videoId).startsWith('blueprint_');
+      const vidStr = vid.videoId ? String(vid.videoId) : '';
+      const isStarterSlot = vidStr.startsWith('starter_');
+      const isBlueprintSlot = vidStr.startsWith('blueprint_');
+      const isRealYt = vidStr && !isStarterSlot && !isBlueprintSlot;
       const linkedSvc = vid.linkedServiceId ? activeServices.find((s) => s.id === vid.linkedServiceId) : null;
 
       openModal({
@@ -1282,9 +1306,11 @@
               : `<div class="pf-vid-bp-stage">
                   <img src="${esc(videoThumbSrc(vid))}" alt="${esc(vid.title)}">
                   <div class="pf-vid-bp-overlay">
-                    <span class="pf-vid-bp-tag">YouTube Player Slot</span>
+                    <span class="pf-vid-bp-tag">${isStarterSlot ? 'Starter Video Slot' : 'YouTube Player Slot'}</span>
                     <h4>${esc(vid.title)}</h4>
-                    <p>When a creator pastes any YouTube watch, Shorts, or share link in their dashboard, the live YouTube video plays right inside this 16:9 lightbox.</p>
+                    <p>${isStarterSlot
+                      ? 'Open "Services, videos & portfolio" in your dashboard and paste your real YouTube watch, Shorts, or share link to replace this starter video slot.'
+                      : 'When a creator pastes any YouTube watch, Shorts, or share link in their dashboard, the live YouTube video plays right inside this 16:9 lightbox.'}</p>
                   </div>
                 </div>`}
           </div>
@@ -1304,7 +1330,7 @@
 
     // Render Services Grid
     const renderServices = (filterCat) => {
-      const grid = $('pfServicesGrid');
+      const grid = r$('#pfServicesGrid');
       if (!grid) return;
       const list = filterCat && filterCat !== 'All'
         ? activeServices.filter((s) => (s.category || 'Core') === filterCat)
@@ -1376,7 +1402,7 @@
 
     // Render YouTube Video Gallery
     const renderVideos = (filterCat) => {
-      const grid = $('pfVideoGrid');
+      const grid = r$('#pfVideoGrid');
       if (!grid) return;
       const list = filterCat && filterCat !== 'All'
         ? activeVideos.filter((v) => (v.category || 'Walkthrough') === filterCat)
@@ -1435,7 +1461,7 @@
 
     // Render Case Studies Grid (Image + Tone Fallback)
     const renderWork = (filterCat) => {
-      const grid = $('pfWorkGrid');
+      const grid = r$('#pfWorkGrid');
       if (!grid) return;
       const list = filterCat && filterCat !== 'All'
         ? portfolioItems.filter((it) => (it.category || 'Case study') === filterCat)
@@ -1710,36 +1736,36 @@
     };
 
     // Bind filter tabs
-    $('svcFilterBar')?.querySelectorAll('[data-svc-cat]').forEach((btn) => {
+    r$('#svcFilterBar')?.querySelectorAll('[data-svc-cat]').forEach((btn) => {
       btn.onclick = () => {
-        $('svcFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+        r$('#svcFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
         renderServices(btn.dataset.svcCat);
       };
     });
-    $('vidFilterBar')?.querySelectorAll('[data-vid-cat]').forEach((btn) => {
+    r$('#vidFilterBar')?.querySelectorAll('[data-vid-cat]').forEach((btn) => {
       btn.onclick = () => {
-        $('vidFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+        r$('#vidFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
         renderVideos(btn.dataset.vidCat);
       };
     });
-    $('workFilterBar')?.querySelectorAll('[data-work-cat]').forEach((btn) => {
+    r$('#workFilterBar')?.querySelectorAll('[data-work-cat]').forEach((btn) => {
       btn.onclick = () => {
-        $('workFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+        r$('#workFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
         renderWork(btn.dataset.workCat);
       };
     });
 
     // Discovery call lead form
-    $('pfLeadForm')?.addEventListener('submit', async (e) => {
+    r$('#pfLeadForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const lname = $('pfLname').value.trim();
-      const lphone = $('pfLphone').value.trim();
-      const lemail = $('pfLemail').value.trim();
-      const lsvc = $('pfLservice').value;
-      const lmsg = $('pfLmsg').value.trim();
+      const lname = r$('#pfLname').value.trim();
+      const lphone = r$('#pfLphone').value.trim();
+      const lemail = r$('#pfLemail').value.trim();
+      const lsvc = r$('#pfLservice').value;
+      const lmsg = r$('#pfLmsg').value.trim();
 
       if (isBp) {
-        $('pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Preview captured for ${esc(lname)}.</b> On a live creator page, this enquiry goes straight into the Dashboard Leads tab.`;
+        r$('#pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Preview captured for ${esc(lname)}.</b> On a live creator page, this enquiry goes straight into the Dashboard Leads tab.`;
         e.target.reset();
         showToast('Preview enquiry shown');
         return;
@@ -1752,7 +1778,7 @@
         serviceInterest: lsvc,
         message: lmsg,
       });
-      $('pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Received, ${esc(lead.name)}.</b> ${esc(firstName)} will reach out shortly with next steps.`;
+      r$('#pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Received, ${esc(lead.name)}.</b> ${esc(firstName)} will reach out shortly with next steps.`;
       e.target.reset();
       showToast('Enquiry sent');
     });
@@ -1774,9 +1800,29 @@
     if (!root) return;
 
     const params = new URLSearchParams(location.search);
-    const u = S.slugify(params.get('u') || '');
+    let u = S.slugify(params.get('u') || '');
+    if (!u && location.hash && location.hash.length > 1) {
+      u = S.slugify(location.hash.replace(/^#/, ''));
+    }
+    if (!u) {
+      try {
+        const sess = JSON.parse(localStorage.getItem('enpage_session') || 'null');
+        const sessEmail = typeof sess === 'string' ? sess : (sess && sess.email) || '';
+        if (sessEmail) {
+          const users = JSON.parse(localStorage.getItem('enpage_users') || '{}');
+          const curUser = users[sessEmail];
+          const rawSlug = curUser?.details?.username || curUser?.username || '';
+          if (rawSlug) u = S.slugify(rawSlug);
+          if (!u) {
+            const pgMap = JSON.parse(localStorage.getItem('enpage_pages') || '{}');
+            const hit = Object.keys(pgMap).find((k) => (pgMap[k]?.email || '').toLowerCase() === sessEmail.toLowerCase());
+            if (hit) u = S.slugify(hit);
+          }
+        }
+      } catch {}
+    }
     const deepServiceId = params.get('service') || '';
-    const page = await S.getCreator(u);
+    const page = u ? await S.getCreator(u) : null;
 
     if (!page) {
       document.querySelector('footer')?.remove();
@@ -2053,9 +2099,12 @@
           if (rec && Array.isArray(rec.videos) && rec.videos.length) {
             const fv = rec.videos.find((v) => v.featured) || rec.videos[0];
             if (fv) {
-              $('wizFeatVidUrl').value = fv.youtubeUrl || S.youTubeWatchUrl(fv.videoId);
-              $('wizFeatVidTitle').value = fv.title || '';
-              syncFeatVid();
+              const isStarter = fv.videoId && String(fv.videoId).startsWith('starter_');
+              if (!isStarter) {
+                $('wizFeatVidUrl').value = fv.youtubeUrl || S.youTubeWatchUrl(fv.videoId);
+                $('wizFeatVidTitle').value = fv.title || '';
+                syncFeatVid();
+              }
             }
           }
         });
@@ -2068,6 +2117,7 @@
      ========================================================================== */
   let dashState = {
     tab: 'overview',
+    previewMode: 'desktop',
     orderSearch: '',
     orderFilter: 'all',
     leadSearch: '',
@@ -2075,7 +2125,7 @@
   };
 
   const hashTab = String(location.hash || '').replace(/^#/, '');
-  if (['overview', 'orders', 'leads', 'services', 'analytics'].includes(hashTab)) {
+  if (['overview', 'orders', 'leads', 'services', 'preview', 'analytics'].includes(hashTab)) {
     dashState.tab = hashTab;
   }
 
@@ -2103,6 +2153,13 @@
     const curCode = creator.currency || 'USD';
     const activeSvcsCount = (creator.services || []).filter((s) => s.active !== false).length;
     const activeVidsCount = (creator.videos || []).filter((v) => v.active !== false).length;
+    const activePlan = Boolean(ctx && ctx.getUser && ctx.getUser().paid);
+    const hasSampleItems = Boolean(
+      creator.isStarterSeed ||
+      (creator.services || []).some((s) => s.isSample) ||
+      (creator.videos || []).some((v) => v.isSample) ||
+      (creator.portfolioItems || []).some((p) => p.isSample)
+    );
 
     const statusLabels = {
       new: 'New order',
@@ -2160,7 +2217,7 @@
       <div class="db-hero">
         <div class="db-hero-copy">
           <div class="db-live-meta">
-            <span>Live portfolio</span>
+            <span>${activePlan ? 'Live portfolio' : 'Portfolio builder · Preview ready'}</span>
             <span aria-hidden="true">·</span>
             <span>${esc(creator.name)}</span>
             <span aria-hidden="true">·</span>
@@ -2169,12 +2226,13 @@
             <span>${esc(activeVidsCount)} YouTube video${activeVidsCount === 1 ? '' : 's'}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>Share your portfolio link, manage every service, photo, and YouTube video, view live traffic, and track every buyer order in one place.</p>
+          <p>Share your portfolio link, manage every service, photo, and YouTube video, inspect the live preview, and track every buyer order in one place.</p>
         </div>
         <div class="db-hero-actions">
           <a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>
           <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service</button>
           <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video</button>
+          ${!activePlan ? `<button type="button" class="btn btn-ghost" id="dbGoCheckoutBtn">Activate plan →</button>` : ''}
           <button type="button" class="btn btn-ghost" id="dbEditStepsBtn">Edit setup steps</button>
         </div>
       </div>
@@ -2214,6 +2272,7 @@
         <button type="button" role="tab" data-db-tab="orders" class="${dashState.tab === 'orders' ? 'on' : ''}">Orders &amp; buyers <span class="tabular">${orders.length}</span></button>
         <button type="button" role="tab" data-db-tab="leads" class="${dashState.tab === 'leads' ? 'on' : ''}">Leads <span class="tabular">${leads.length}</span></button>
         <button type="button" role="tab" data-db-tab="services" class="${dashState.tab === 'services' ? 'on' : ''}">Services, videos &amp; portfolio</button>
+        <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">Live page preview</button>
         <button type="button" role="tab" data-db-tab="analytics" class="${dashState.tab === 'analytics' ? 'on' : ''}">Analytics &amp; data</button>
       </nav>
 
@@ -2422,6 +2481,26 @@
 
       <!-- TAB 4: SERVICES, VIDEOS & PORTFOLIO MANAGER -->
       <div class="db-panel-view" ${dashState.tab !== 'services' ? 'hidden' : ''}>
+        ${hasSampleItems ? `
+        <div class="db-starter-banner">
+          <div>
+            <b>Starter Live Demo layout loaded</b>
+            <span>Your account starts with sample services, video slots, and case studies so your portfolio looks complete right away. Edit any item, clear samples to start blank, or reset anytime.</span>
+          </div>
+          <div class="db-starter-actions">
+            <button type="button" class="db-row-act" id="dbClearSampleBtn">Clear sample items</button>
+            <button type="button" class="db-row-act" id="dbResetStarterBtn">Reset starter layout</button>
+          </div>
+        </div>` : `
+        <div class="db-starter-banner is-subtle">
+          <div>
+            <b>Want the starter showcase back?</b>
+            <span>Restore the editable Live Demo starter services, video slots, process roadmap, and case studies anytime.</span>
+          </div>
+          <div class="db-starter-actions">
+            <button type="button" class="db-row-act" id="dbResetStarterBtn">Restore starter layout</button>
+          </div>
+        </div>`}
         <!-- 4A. Services Manager with Images, Edit & Safe Delete -->
         <div class="panel db-card">
           <div class="db-toolbar">
@@ -2494,7 +2573,7 @@
               return `
               <div class="db-mgr-row ${v.active === false ? 'is-hidden' : ''}">
                 <div class="db-mgr-thumb is-wide">
-                  <img src="${esc(S.youTubeThumb(v.videoId))}" alt="${esc(v.title)}" referrerpolicy="no-referrer">
+                  <img src="${esc(videoThumbSrc(v))}" alt="${esc(v.title)}" referrerpolicy="no-referrer">
                 </div>
                 <div class="db-mgr-main">
                   <div class="db-mgr-title">
@@ -2593,7 +2672,36 @@
         </div>
       </div>
 
-      <!-- TAB 5: ANALYTICS & DATABASE-READY DATA -->
+      <!-- TAB 5: EMBEDDED LIVE PAGE PREVIEW -->
+      <div class="db-panel-view" ${dashState.tab !== 'preview' ? 'hidden' : ''}>
+        <div class="panel db-card db-pv-panel">
+          <div class="db-toolbar">
+            <div>
+              <h3>Live portfolio preview</h3>
+              <p class="db-muted">Inspect your exact visitor experience — test Buy Now modals, video playback, service details, and case studies live.</p>
+            </div>
+            <div class="db-toolbar-actions">
+              <div class="db-pv-mode" role="group" aria-label="Preview viewport width">
+                <button type="button" class="${dashState.previewMode !== 'mobile' ? 'on' : ''}" data-pv-mode="desktop">Desktop</button>
+                <button type="button" class="${dashState.previewMode === 'mobile' ? 'on' : ''}" data-pv-mode="mobile">Mobile</button>
+              </div>
+              <a class="btn btn-clay db-btn-sm" href="${esc(shareUrl)}" target="_blank" rel="noopener">Open in full tab ↗</a>
+            </div>
+          </div>
+          <div class="db-pv-browser">
+            <div class="db-pv-bar">
+              <span class="db-pv-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="db-pv-addr">${esc(shareUrl)}</span>
+              <button type="button" class="db-row-act" id="dbPvCopyBtn">Copy link</button>
+            </div>
+            <div class="db-pv-stage ${dashState.previewMode === 'mobile' ? 'is-mobile' : ''}">
+              <div id="dbLivePreviewMount" class="db-pv-mount"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: ANALYTICS & DATABASE-READY DATA -->
       <div class="db-panel-view" ${dashState.tab !== 'analytics' ? 'hidden' : ''}>
         <div class="db-ov-grid">
           <div class="panel db-card">
@@ -2692,6 +2800,12 @@
         ctx.goStep(1);
       }
     };
+    $('dbGoCheckoutBtn')?.addEventListener('click', () => {
+      if (ctx) {
+        ctx.showWorkspace('setup');
+        ctx.goStep(5);
+      }
+    });
     $('dbQuickAddSvc').onclick = () => openServiceEditorModal(null);
     $('dbQuickAddVid').onclick = () => openVideoEditorModal(null);
 
@@ -2702,6 +2816,87 @@
     };
     ws.querySelectorAll('[data-db-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.dbTab)));
     ws.querySelectorAll('[data-jump-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.jumpTab)));
+
+    // Starter Template Banner handlers
+    $('dbClearSampleBtn')?.addEventListener('click', () => {
+      openConfirmModal({
+        title: 'Clear sample starter items?',
+        message: 'Removes pre-filled sample services, starter video slots, and sample case studies so you can build completely from scratch. Your custom items and real orders stay untouched.',
+        confirmLabel: 'Clear sample items',
+        async onConfirm() {
+          const fresh = await S.getCreator(username);
+          const services = (fresh.services || []).filter((s) => !s.isSample);
+          const videos = (fresh.videos || []).filter((v) => !v.isSample);
+          const portfolioItems = (fresh.portfolioItems || []).filter((p) => !p.isSample);
+          const credentials = (fresh.credentials || []).filter((c) => !c.isSample);
+          await S.saveCreator(username, {
+            isStarterSeed: false,
+            services,
+            videos,
+            portfolioItems,
+            credentials,
+          });
+          showToast('Sample items cleared');
+          renderLiveWorkspace();
+        },
+      });
+    });
+
+    $('dbResetStarterBtn')?.addEventListener('click', () => {
+      openConfirmModal({
+        title: 'Load Starter Live Demo layout?',
+        message: 'Loads the editable starter showcase (3 services, video slots, 2 case studies, credentials & 4-step process) matched to your currency.',
+        confirmLabel: 'Load starter layout',
+        async onConfirm() {
+          const starter = S.buildStarterCreatorRecord({
+            username,
+            name: creator.name,
+            email: creator.email,
+            currency: curCode,
+            country: creator.country,
+            countryName: creator.countryName,
+            phoneCode: creator.phoneCode,
+            phoneNumber: creator.phoneNumber,
+          });
+          await S.saveCreator(username, {
+            isStarterSeed: true,
+            headline: starter.headline,
+            about: starter.about,
+            program: starter.program,
+            services: starter.services,
+            videos: starter.videos,
+            portfolioItems: starter.portfolioItems,
+            credentials: starter.credentials,
+            processSteps: starter.processSteps,
+            guarantees: starter.guarantees,
+            resultsList: starter.resultsList,
+            availabilityStatus: starter.availabilityStatus,
+            nextOpening: starter.nextOpening,
+            responseTime: starter.responseTime,
+            clientsHelped: starter.clientsHelped,
+          });
+          showToast('Starter layout restored');
+          renderLiveWorkspace();
+        },
+      });
+    });
+
+    // Embedded Live Page Preview mount
+    ws.querySelectorAll('[data-pv-mode]').forEach((b) => {
+      b.onclick = () => {
+        dashState.previewMode = b.dataset.pvMode;
+        const stage = ws.querySelector('.db-pv-stage');
+        if (stage) stage.classList.toggle('is-mobile', dashState.previewMode === 'mobile');
+        ws.querySelectorAll('[data-pv-mode]').forEach((btn) => btn.classList.toggle('on', btn === b));
+      };
+    });
+    $('dbPvCopyBtn')?.addEventListener('click', () => copyText(shareUrl, 'Portfolio link copied'));
+    if (dashState.tab === 'preview') {
+      const mountEl = $('dbLivePreviewMount');
+      if (mountEl) {
+        renderPortfolioInto(mountEl, creator, { isBlueprint: false, embeddedPreview: true });
+      }
+    }
 
     // Overview share buttons
     $('dbCopyShareBtn')?.addEventListener('click', () => copyText(shareUrl, 'Portfolio link copied'));
@@ -3229,6 +3424,8 @@
         featured: (creator.videos || []).length === 0,
         active: true,
       };
+      const isStarter = v.videoId && (String(v.videoId).startsWith('starter_') || String(v.videoId).startsWith('blueprint_'));
+      const urlVal = isStarter ? '' : (v.youtubeUrl || S.youTubeWatchUrl(v.videoId));
       openModal({
         kicker: existing ? 'Edit YouTube video' : 'Add YouTube video',
         title: existing ? v.title : 'Showcase a YouTube video',
@@ -3236,10 +3433,10 @@
           <form id="vidEditForm" class="pf-co-form">
             <div class="pf-field">
               <label for="veUrl">YouTube link * (watch, youtu.be, Shorts, or embed URL)</label>
-              <input id="veUrl" type="url" required value="${esc(v.youtubeUrl || S.youTubeWatchUrl(v.videoId))}" placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/...">
+              <input id="veUrl" type="url" required value="${esc(urlVal)}" placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/...">
             </div>
-            <div id="vePrev" class="wiz-vid-prev" ${v.videoId ? '' : 'hidden'}>
-              ${v.videoId ? `<img src="${esc(S.youTubeThumb(v.videoId))}" alt="Thumbnail" referrerpolicy="no-referrer"><span>YouTube ID: <b>${esc(v.videoId)}</b></span>` : ''}
+            <div id="vePrev" class="wiz-vid-prev" ${!isStarter && v.videoId ? '' : 'hidden'}>
+              ${!isStarter && v.videoId ? `<img src="${esc(S.youTubeThumb(v.videoId))}" alt="Thumbnail" referrerpolicy="no-referrer"><span>YouTube ID: <b>${esc(v.videoId)}</b></span>` : ''}
             </div>
             <div class="pf-form-grid2">
               <div class="pf-field">

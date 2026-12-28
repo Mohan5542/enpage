@@ -19,7 +19,33 @@ const users = () => store.get('enpage_users', {});
 const pages = () => store.get('enpage_pages', {});
 const session = () => store.get('enpage_session', null);
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function slug(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function slug(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); }
+const creatorUrl = (u, extra) => {
+  const s = slug(u || 'your-name') || 'your-name';
+  return siteUrl(`creator/?u=${encodeURIComponent(s)}${extra ? '&' + extra : ''}`);
+};
+const displayUrl = u => String(u || '').replace(/^https?:\/\//i, '');
+window.EnpageUrls = { siteRoot: SITE_ROOT, siteUrl, creatorUrl, displayUrl };
+
+const EP_PLANS = {
+  starter: { id: 'starter', name: 'Starter', setupUsd: 199, monthlyUsd: 29, desc: 'Single-offer page & lead capture' },
+  complete: { id: 'complete', name: 'Complete Portfolio', setupUsd: 499, monthlyUsd: 49, desc: 'Multi-service storefront, YouTube gallery & analytics' },
+  growth: { id: 'growth', name: 'Growth Care', setupUsd: 899, monthlyUsd: 99, desc: 'Done-for-you scaling, monthly refreshes & priority care' }
+};
+function epDetectDefaultCountry() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return 'IN';
+    if (tz === 'Europe/London') return 'GB';
+    if (tz === 'Asia/Dubai') return 'AE';
+    if (tz.startsWith('Australia/')) return 'AU';
+    if (tz === 'Asia/Singapore') return 'SG';
+    if (tz === 'America/Toronto') return 'CA';
+    if (tz.startsWith('America/')) return 'US';
+    if (tz.startsWith('Europe/')) return 'DE';
+  } catch {}
+  return 'IN';
+}
 
 /* ---------- v47 shared catalogs: currencies, countries, roles, durations, spots ---------- */
 const EP_CURRENCIES = {
@@ -171,9 +197,20 @@ function epFmtUsdConverted(usd, curCode) {
 function epSafeUrl(raw, kind) {
   const v = String(raw || '').trim();
   if (!v) return '';
+  if (/^(javascript|vbscript|data):/i.test(v)) return '';
   if (/^https?:\/\//i.test(v)) return v;
-  if (kind === 'ig') return 'https://instagram.com/' + v.replace(/^@/, '');
-  return 'https://' + v;
+  if (kind === 'ig') return 'https://instagram.com/' + v.replace(/^@+/, '').replace(/^instagram\.com\//i, '');
+  if (kind === 'yt') {
+    if (v.startsWith('@')) return 'https://youtube.com/' + v;
+    if (/^(youtube\.com|youtu\.be)\//i.test(v)) return 'https://' + v;
+    return 'https://youtube.com/@' + v.replace(/^@+/, '');
+  }
+  if (kind === 'li') {
+    if (/^linkedin\.com\//i.test(v)) return 'https://' + v;
+    if (/^in\//i.test(v)) return 'https://linkedin.com/' + v;
+    return 'https://linkedin.com/in/' + v.replace(/^@+/, '');
+  }
+  return 'https://' + v.replace(/^\/+/, '');
 }
 function epCountryByCode(code) {
   return EP_COUNTRIES.find(c => c[0] === code) || EP_COUNTRIES[0];
@@ -284,6 +321,9 @@ function smartCreatorReply(q, p) {
 /* ---------- sign in / create account page ---------- */
 if ($('authForm')) {
   let mode = 'in';
+  const urlParams = new URLSearchParams(location.search);
+  const reqPlan = EP_PLANS[urlParams.get('plan')] ? urlParams.get('plan') : 'complete';
+
   const existingEmail = session();
   const existingUser = existingEmail && users()[existingEmail];
   if (existingUser && $('alreadySignedIn')) {
@@ -295,6 +335,31 @@ if ($('authForm')) {
       $('alreadySignedIn').hidden = true;
     };
   }
+
+  // Split showcase interactive preview tabs & auto-detected creator URL
+  const syncAuthShowcaseUrl = (rawName) => {
+    const u = slug(rawName) || 'your-name';
+    const full = displayUrl(creatorUrl(u));
+    document.querySelectorAll('[data-auth-sc-url]').forEach(el => {
+      el.textContent = full;
+    });
+  };
+  syncAuthShowcaseUrl(existingUser?.details?.username || existingUser?.name || 'your-name');
+  $('cname')?.addEventListener('input', () => syncAuthShowcaseUrl($('cname').value));
+
+  document.querySelectorAll('[data-sc-tab]').forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.dataset.scTab;
+      document.querySelectorAll('[data-sc-tab]').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('on', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('[data-sc-panel]').forEach(p => {
+        p.hidden = p.dataset.scPanel !== target;
+      });
+    };
+  });
 
   const showErr = msg => {
     const e = $('authErr');
@@ -322,17 +387,17 @@ if ($('authForm')) {
     $('resetBox').hidden = true;
     $('pass').autocomplete = m === 'up' ? 'new-password' : 'current-password';
     $('pass').placeholder = m === 'up' ? 'Create a password (6+ characters)' : 'Enter your password';
-    $('authTitle').textContent = m === 'up' ? 'Create account' : 'Welcome back';
+    $('authTitle').textContent = m === 'up' ? 'Create your creator account' : 'Welcome back';
     $('authSub').textContent = m === 'up'
-      ? 'Start your Enpage in a few quick steps.'
-      : 'Sign in to manage your page and leads.';
-    $('authBtn').textContent = m === 'up' ? 'Create account' : 'Sign in';
+      ? 'Get your starter portfolio storefront, YouTube showcase & buyer dashboard immediately.'
+      : 'Sign in to manage your portfolio, services, orders, and live views.';
+    $('authBtn').textContent = m === 'up' ? 'Create account & open workspace' : 'Sign in to workspace';
     showErr('');
     showOk('');
   };
   $('tabIn').onclick = () => setMode('in');
   $('tabUp').onclick = () => setMode('up');
-  if (location.hash === '#up') setMode('up');
+  if (location.hash === '#up' || urlParams.get('plan')) setMode('up');
 
   // Password strength meter (Create account mode)
   $('pass').addEventListener('input', () => {
@@ -379,7 +444,35 @@ if ($('authForm')) {
     showOk('Password updated. Click Sign in to continue.');
   };
 
-  $('authForm').addEventListener('submit', e => {
+  const ensureStarterForAccount = async (userEmail, userObj) => {
+    const countryCode = epDetectDefaultCountry();
+    const cInfo = epCountryByCode(countryCode);
+    const cur = localStorage.getItem('enpage_currency') || cInfo[4];
+    const baseSlug = slug((userObj.details && userObj.details.username) || userObj.name) || 'creator';
+    const existingPages = pages();
+    let finalSlug = baseSlug;
+    if (existingPages[finalSlug] && existingPages[finalSlug].email && existingPages[finalSlug].email !== userEmail) {
+      let n = 2;
+      while (existingPages[`${baseSlug}-${n}`] && existingPages[`${baseSlug}-${n}`].email !== userEmail) n++;
+      finalSlug = `${baseSlug}-${n}`;
+    }
+    if (window.EnpageStore && typeof window.EnpageStore.buildStarterCreatorRecord === 'function') {
+      const starter = window.EnpageStore.buildStarterCreatorRecord({
+        name: userObj.name,
+        username: finalSlug,
+        email: userEmail,
+        country: cInfo[0],
+        countryName: cInfo[1],
+        currency: EP_CURRENCIES[cur] ? cur : cInfo[4],
+        phoneCode: cInfo[3],
+      });
+      await window.EnpageStore.saveCreator(finalSlug, starter);
+      return starter;
+    }
+    return { name: userObj.name, username: finalSlug, currency: cur };
+  };
+
+  $('authForm').addEventListener('submit', async e => {
     e.preventDefault();
     const name = $('cname').value.trim();
     const email = $('email').value.trim().toLowerCase();
@@ -406,13 +499,20 @@ if ($('authForm')) {
 
     if (mode === 'up') {
       if (all[email]) return showErr('An account with this email already exists. Switch to Sign in.');
-      all[email] = { name, pass, details: null, paid: false, lastStep: 1, maxStep: 1 };
+      const userObj = { name, pass, details: null, paid: false, selectedPlan: reqPlan, lastStep: 1, maxStep: 5 };
+      userObj.details = await ensureStarterForAccount(email, userObj);
+      all[email] = userObj;
       store.set('enpage_users', all);
       store.set('enpage_session', email);
       location.href = siteUrl('dashboard/');
     } else {
       if (!all[email] || all[email].pass !== pass) {
         return showErr('Wrong email or password. New here? Switch to Create account.');
+      }
+      if (!all[email].details) {
+        all[email].details = await ensureStarterForAccount(email, all[email]);
+        all[email].maxStep = Math.max(Number(all[email].maxStep) || 1, 5);
+        store.set('enpage_users', all);
       }
       store.set('enpage_session', email);
       location.href = siteUrl('dashboard/');
@@ -470,11 +570,41 @@ if ($('dashForm')) {
       EP_SPOTS.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('') +
       `<option value="__other__">Custom / Other...</option>`;
 
+    // Ensure starter portfolio is populated immediately for newly signed-up or empty accounts
+    const ensureDashboardSeeded = () => {
+      const u = me();
+      const rawName = (u.details && u.details.name) || u.name || 'Creator';
+      const defaultSlug = slug((u.details && u.details.username) || rawName) || 'creator';
+      const existingPage = pages()[defaultSlug];
+      if ((!u.details || !existingPage) && window.EnpageStore && typeof window.EnpageStore.buildStarterCreatorRecord === 'function') {
+        const cCode = (u.details && u.details.country) || epDetectDefaultCountry();
+        const cInfo = epCountryByCode(cCode);
+        const cur = (u.details && u.details.currency) || localStorage.getItem('enpage_currency') || cInfo[4];
+        const starter = window.EnpageStore.buildStarterCreatorRecord({
+          name: rawName,
+          username: defaultSlug,
+          email,
+          country: cInfo[0],
+          countryName: cInfo[1],
+          currency: EP_CURRENCIES[cur] ? cur : cInfo[4],
+          phoneCode: cInfo[3],
+        });
+        const mergedDetails = Object.assign({}, starter, u.details || {}, { username: defaultSlug });
+        const allP = pages();
+        allP[defaultSlug] = window.EnpageStore.normalizeCreatorRecord(Object.assign({}, existingPage || {}, mergedDetails), defaultSlug);
+        store.set('enpage_pages', allP);
+        if (!u.details) saveUser({ details: mergedDetails, maxStep: 5 });
+      }
+    };
+    ensureDashboardSeeded();
+
     // Load saved details into state
     const saved = me().details || {};
+    let committedUsername = slug(saved.username || me().name) || 'creator';
+    let selectedPlan = EP_PLANS[me().selectedPlan] ? me().selectedPlan : 'complete';
     let state = {
       step: Math.min(5, Math.max(1, Number(me().lastStep) || 1)),
-      maxStep: Math.min(5, Math.max(1, Number(me().maxStep) || (me().paid ? 5 : 1))),
+      maxStep: Math.min(5, Math.max(1, Number(me().maxStep) || 5)),
       priceType: saved.priceType || 'fixed',
       payMethod: saved.payMethod || 'card',
       phoneManual: Boolean(saved.phoneManual),
@@ -488,16 +618,7 @@ if ($('dashForm')) {
     };
 
     // Hydrate fields
-    const defaultCountry = saved.country || (() => {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      if (tz === 'Asia/Kolkata') return 'IN';
-      if (tz === 'Europe/London') return 'GB';
-      if (tz === 'Asia/Dubai') return 'AE';
-      if (tz.startsWith('Australia/')) return 'AU';
-      if (tz === 'Asia/Singapore') return 'SG';
-      if (tz === 'America/Toronto') return 'CA';
-      return 'IN';
-    })();
+    const defaultCountry = saved.country || epDetectDefaultCountry();
     const initC = epCountryByCode(defaultCountry);
 
     $('name').value = saved.name || me().name || '';
@@ -607,8 +728,8 @@ if ($('dashForm')) {
         resultsList: cleanResults,
         results: resultsText,
         instagram: epSafeUrl($('instagram').value, 'ig'),
-        youtube: epSafeUrl($('youtube').value),
-        linkedin: epSafeUrl($('linkedin').value),
+        youtube: epSafeUrl($('youtube').value, 'yt'),
+        linkedin: epSafeUrl($('linkedin').value, 'li'),
         website: epSafeUrl($('website').value),
         calendar: epSafeUrl($('calendar').value),
         botTone: $('botTone').value,
@@ -630,23 +751,30 @@ if ($('dashForm')) {
       return d;
     };
 
-    // Persist draft (and update published page if already paid)
+    // Persist draft + keep live creator storefront & rich arrays synchronized
     let saveTimer;
     const persistDraft = (immediate = false) => {
-      const doSave = () => {
+      const doSave = async () => {
         const d = collectDetails();
+        const nextSlug = d.username || committedUsername || slug(d.name) || 'creator';
+        d.username = nextSlug;
+        if (committedUsername && nextSlug && committedUsername !== nextSlug && window.EnpageStore?.migrateCreatorSlug) {
+          await window.EnpageStore.migrateCreatorSlug(committedUsername, nextSlug);
+          committedUsername = nextSlug;
+        }
         saveUser({
           name: d.name || me().name || 'Creator',
           details: d,
+          selectedPlan,
           lastStep: state.step,
           maxStep: state.maxStep
         });
-        if (me().paid && d.username) {
+        if (nextSlug) {
           const p = pages();
-          const prev = p[d.username] || {};
+          const prev = p[nextSlug] || {};
           const draftExtra = window.__enpagePendingDraftExtra || {};
           const merged = { ...prev, ...d, ...draftExtra, email, leads: prev.leads || [], updatedAt: new Date().toISOString() };
-          p[d.username] = window.EnpageStore ? window.EnpageStore.normalizeCreatorRecord(merged, d.username) : merged;
+          p[nextSlug] = window.EnpageStore ? window.EnpageStore.normalizeCreatorRecord(merged, nextSlug) : merged;
           store.set('enpage_pages', p);
         }
         const st = $('saveState');
@@ -913,8 +1041,10 @@ if ($('dashForm')) {
       const d = collectDetails();
       const initials = (d.name || 'Enpage').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'EC';
       const urlSlug = d.username || 'your-name';
-      $('slugPreview').textContent = `Link preview: creator/?u=${urlSlug}`;
-      $('pvUrl').textContent = `enpage/creator/?u=${urlSlug}`;
+      const fullLink = creatorUrl(urlSlug);
+      const shortLink = displayUrl(fullLink);
+      $('slugPreview').innerHTML = `Your live link: <a href="${esc(fullLink)}" target="_blank" rel="noopener">${esc(shortLink)}</a>`;
+      $('pvUrl').textContent = shortLink;
       $('pvAvatar').textContent = initials;
       $('pvName').textContent = d.name || 'Your Name';
       $('pvRoleLoc').textContent = [d.role || 'Your role', d.location || d.countryName].filter(Boolean).join(' · ');
@@ -924,6 +1054,17 @@ if ($('dashForm')) {
       $('pvPrice').textContent = d.price || '—';
       $('pvDuration').textContent = d.duration || '—';
       $('pvSpots').textContent = d.spots || '—';
+
+      const curRec = pages()[urlSlug] || {};
+      const svcsCount = (window.__enpagePendingDraftExtra?.services || curRec.services || []).filter(s => s && s.active !== false).length;
+      const vidsCount = (window.__enpagePendingDraftExtra?.videos || curRec.videos || []).filter(v => v && v.active !== false).length;
+      const worksCount = (curRec.portfolioItems || []).length;
+      if ($('pvRichBadges')) {
+        $('pvRichBadges').innerHTML = `
+          <span>${svcsCount} service${svcsCount === 1 ? '' : 's'} · Buy Now</span>
+          <span>${vidsCount} video${vidsCount === 1 ? '' : 's'}</span>
+          <span>${worksCount} case stud${worksCount === 1 ? 'y' : 'ies'}</span>`;
+      }
 
       if (!d.noResults && d.resultsList.length) {
         $('pvResultsBox').hidden = false;
@@ -961,18 +1102,20 @@ if ($('dashForm')) {
       $('pvBotLabel').textContent = `Assistant ${pct}% trained`;
       $('pvBotMeta').textContent = faqCount ? `${faqCount} custom Q&A${faqCount > 1 ? 's' : ''} + ${filled} details loaded` : 'Add FAQs & details in Step 4';
 
-      // Checkout totals in selected currency (Step 5)
+      // Checkout totals in selected currency & selected plan (Step 5)
       const curCode = d.currency || 'USD';
-      const setupDisp = epFmtUsdConverted(499, curCode);
-      const monthlyDisp = epFmtUsdConverted(49, curCode);
-      const totalDisp = epFmtUsdConverted(548, curCode);
+      const plan = EP_PLANS[selectedPlan] || EP_PLANS.complete;
+      const setupDisp = epFmtUsdConverted(plan.setupUsd, curCode);
+      const monthlyDisp = epFmtUsdConverted(plan.monthlyUsd, curCode);
+      const totalDisp = epFmtUsdConverted(plan.setupUsd + plan.monthlyUsd, curCode);
       $('paySetup').textContent = setupDisp;
       $('payMonthly').textContent = monthlyDisp + ' / mo';
       $('payTotal').textContent = totalDisp;
-      $('checkoutCurNote').textContent = `Prices shown in ${curCode} (auto-matched from ${d.countryName || 'your country'})`;
+      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode} (auto-matched from ${d.countryName || 'your country'})`;
       $('payUsdRef').hidden = curCode === 'USD';
-      $('payUsdRef').textContent = `Approx. equivalent of $499 setup + $49/mo ($548 USD today)`;
-      $('payPublishBtn').textContent = `Pay ${totalDisp} & publish my page →`;
+      $('payUsdRef').textContent = `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
+      $('payPublishBtn').textContent = `Pay ${totalDisp} & activate care plan →`;
+      document.querySelectorAll('[data-plan-pick]').forEach(btn => btn.classList.toggle('on', btn.dataset.planPick === plan.id));
 
       // Launch summary (Step 5)
       $('launchSummary').innerHTML = [
@@ -1077,7 +1220,7 @@ if ($('dashForm')) {
     });
 
     // Share link, QR code, and Leads Workspace
-    const shareUrl = () => siteUrl('creator/?u=' + slug($('username').value || (me().details && me().details.username) || 'page'));
+    const shareUrl = () => creatorUrl($('username').value || (me().details && me().details.username) || 'creator');
     const renderLeads = () => {
       const u = (me().details && me().details.username) || slug($('username').value);
       const leads = (u && pages()[u] && pages()[u].leads) || [];
@@ -1098,6 +1241,10 @@ if ($('dashForm')) {
       $('wizardWorkspace').hidden = isLive;
       $('modeLiveBtn').classList.toggle('on', isLive);
       $('modeSetupBtn').classList.toggle('on', !isLive);
+      $('dashKicker').textContent = isLive ? 'Creator workspace' : 'Creator onboarding';
+      $('dashSub').textContent = isLive
+        ? 'Manage your live portfolio storefront, YouTube videos, services, buyer orders, and analytics.'
+        : 'Customize your details step by step — your portfolio workspace stays live whenever you switch back.';
       if (isLive) {
         if (typeof window.__enpageRenderLiveWorkspace === 'function') {
           window.__enpageRenderLiveWorkspace();
@@ -1112,29 +1259,42 @@ if ($('dashForm')) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    const publishNow = () => {
+    const publishNow = async () => {
       const d = collectDetails();
+      const nextSlug = d.username || committedUsername || slug(d.name) || 'creator';
+      d.username = nextSlug;
+      if (committedUsername && nextSlug && committedUsername !== nextSlug && window.EnpageStore?.migrateCreatorSlug) {
+        await window.EnpageStore.migrateCreatorSlug(committedUsername, nextSlug);
+        committedUsername = nextSlug;
+      }
       const p = pages();
-      const prev = p[d.username] || {};
+      const prev = p[nextSlug] || {};
       const draftExtra = window.__enpagePendingDraftExtra || {};
-      // Preserve multi-service portfolio, case studies, credentials, and leads across step edits.
       const merged = Object.assign({}, prev, d, draftExtra, {
         email,
         leads: prev.leads || [],
         updatedAt: new Date().toISOString(),
       });
       if (window.EnpageStore) {
-        p[d.username] = window.EnpageStore.normalizeCreatorRecord(merged, d.username);
+        p[nextSlug] = window.EnpageStore.normalizeCreatorRecord(merged, nextSlug);
       } else {
-        p[d.username] = merged;
+        p[nextSlug] = merged;
       }
       store.set('enpage_pages', p);
-      saveUser({ name: d.name, details: d, paid: true, maxStep: 5, lastStep: 5 });
+      saveUser({ name: d.name, details: d, selectedPlan, paid: true, maxStep: 5, lastStep: 5 });
       $('workspaceSwitch').hidden = false;
-      $('dashKicker').textContent = 'Creator workspace';
-      $('dashSub').textContent = 'Manage your portfolio, multiple services, buyer orders, leads, and live page views.';
       showWorkspace('live');
     };
+
+    // Plan switcher in Step 5
+    document.querySelectorAll('[data-plan-pick]').forEach(btn => {
+      btn.onclick = () => {
+        if (!EP_PLANS[btn.dataset.planPick]) return;
+        selectedPlan = btn.dataset.planPick;
+        updateAllUI();
+        persistDraft();
+      };
+    });
 
     $('payPublishBtn').onclick = () => {
       showStepErr(5, '');
@@ -1178,25 +1338,25 @@ if ($('dashForm')) {
       getEmail: () => email,
       getUser: me,
       saveUser,
-      getUsername: () => slug($('username').value || (me().details && me().details.username) || ''),
+      getUsername: () => slug($('username').value || (me().details && me().details.username) || committedUsername || ''),
       getCurrency: () => ($('currency') && $('currency').value) || (me().details && me().details.currency) || 'USD',
       getPhoneCode: () => ($('phoneCode') && $('phoneCode').value) || '+1',
+      getSelectedPlan: () => selectedPlan,
       shareUrl,
       showWorkspace,
       goStep,
       collectDetails,
     };
 
-    // Initial render
+    // Initial render: unlock Portfolio & Orders immediately for every signed-in account
     syncCountryHints();
     updateAllUI();
-    if (me().paid && me().details) {
-      $('workspaceSwitch').hidden = false;
-      $('dashKicker').textContent = 'Creator workspace';
-      $('dashSub').textContent = 'Manage your portfolio, multiple services, buyer orders, leads, and live page views.';
-      showWorkspace('live');
+    $('workspaceSwitch').hidden = false;
+    if (location.hash === '#setup' || location.hash === '#step5') {
+      showWorkspace('setup');
+      goStep(location.hash === '#step5' ? 5 : state.step);
     } else {
-      goStep(state.step);
+      showWorkspace('live');
     }
   }
 }
@@ -1514,7 +1674,7 @@ function sendMsg() {
       });
       document.querySelectorAll('.bottom-nav a[href$="signin/"]').forEach(a => {
         a.href = siteUrl('dashboard/');
-        a.innerHTML = 'Account';
+        a.innerHTML = '<b>◉</b>Account';
       });
     }
   } catch (e) {}

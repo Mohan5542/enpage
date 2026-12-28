@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=51">
+<link rel="stylesheet" href="assets/styles.css?v=52">
 <meta property="og:title" content="Your Enpage dashboard">
 <meta property="og:description" content="Guided 5-step onboarding to build and launch your Enpage.">
 <meta property="og:type" content="website">
@@ -446,6 +446,21 @@
                 <span class="wiz-demo-note">Preview checkout</span>
               </div>
 
+              <div class="wiz-plan-picker" role="group" aria-label="Choose Enpage plan">
+                <button type="button" data-plan-pick="starter">
+                  <b>Starter</b>
+                  <span>$199 setup · $29/mo</span>
+                </button>
+                <button type="button" data-plan-pick="complete" class="on">
+                  <b>Complete Portfolio</b>
+                  <span>$499 setup · $49/mo</span>
+                </button>
+                <button type="button" data-plan-pick="growth">
+                  <b>Growth Care</b>
+                  <span>$899 setup · $99/mo</span>
+                </button>
+              </div>
+
               <div class="wiz-pay-breakdown">
                 <div class="pay-row"><span>One-time setup &amp; custom page</span><b id="paySetup">$499</b></div>
                 <div class="pay-row"><span>Care plan — hosting, chatbot &amp; updates</span><b id="payMonthly">$49 / mo</b></div>
@@ -526,7 +541,7 @@
             <small id="pvStepHint">Updates as you type</small>
           </div>
           <div class="wiz-pv-card">
-            <div class="wiz-pv-url" id="pvUrl">enpage/creator/?u=your-name</div>
+            <div class="wiz-pv-url" id="pvUrl">creator/?u=your-name</div>
             <div class="wiz-pv-head">
               <div class="wiz-pv-avatar" id="pvAvatar">EC</div>
               <div class="wiz-pv-meta">
@@ -536,6 +551,8 @@
             </div>
             <h3 id="pvHeadline" class="serif">Your standout headline appears right here.</h3>
             <p id="pvAbout">Tell visitors who you help and how your coaching gets results.</p>
+
+            <div class="wiz-pv-badges" id="pvRichBadges"></div>
 
             <div class="wiz-pv-rows">
               <div><span>Program</span><b id="pvProgram">—</b></div>
@@ -580,8 +597,8 @@
   </div>
   <div class="foot-legal"><a href="contact/">Contact</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div>
 </footer>
-<script src="assets/store.js?v=51"></script>
-<script src="assets/platform.js?v=51"></script>
-<script src="assets/portfolio.js?v=51"></script>
+<script src="assets/store.js?v=52"></script>
+<script src="assets/platform.js?v=52"></script>
+<script src="assets/portfolio.js?v=52"></script>
 </body>
 </html>

@@ -183,6 +183,7 @@
       featured: Boolean(s && s.featured),
       active: s && typeof s.active === 'boolean' ? s.active : true,
       sortOrder: typeof (s && s.sortOrder) === 'number' ? s.sortOrder : idx,
+      isSample: Boolean(s && s.isSample),
       createdAt: (s && s.createdAt) || new Date().toISOString(),
     };
   };
@@ -203,16 +204,19 @@
       : ['sand', 'clay', 'ink', 'sage', 'amber'][idx % 5],
     externalUrl: String((item && item.externalUrl) || '').trim(),
     featured: Boolean(item && item.featured),
+    isSample: Boolean(item && item.isSample),
     createdAt: (item && item.createdAt) || new Date().toISOString(),
   });
 
   const normalizeVideo = (v, idx) => {
     const url = String((v && (v.youtubeUrl || v.url)) || '').trim();
     const vid = parseYouTubeId((v && v.videoId) || url);
+    const thumbUrl = String((v && v.thumbUrl) || '').trim();
     return {
       id: (v && v.id) || uid('vid'),
-      youtubeUrl: url || (vid ? youTubeWatchUrl(vid) : ''),
-      videoId: vid,
+      youtubeUrl: url || (vid && !String(vid).startsWith('blueprint_') && !String(vid).startsWith('starter_') ? youTubeWatchUrl(vid) : ''),
+      videoId: vid || (v && v.videoId ? String(v.videoId).trim() : ''),
+      thumbUrl,
       title: String((v && v.title) || '').trim() || `Featured Video ${idx + 1}`,
       description: String((v && v.description) || '').trim(),
       category: String((v && v.category) || 'Walkthrough').trim() || 'Walkthrough',
@@ -221,6 +225,7 @@
       featured: Boolean(v && v.featured),
       active: v && typeof v.active === 'boolean' ? v.active : true,
       sortOrder: typeof (v && v.sortOrder) === 'number' ? v.sortOrder : idx,
+      isSample: Boolean(v && v.isSample),
       createdAt: (v && v.createdAt) || new Date().toISOString(),
     };
   };
@@ -267,6 +272,7 @@
       id: (c && c.id) || uid('cred'),
       label: String((c && c.label) || '').trim(),
       detail: String((c && c.detail) || '').trim(),
+      isSample: Boolean(c && c.isSample),
     };
   };
 
@@ -301,7 +307,7 @@
     p.username = slugKey || slugify(p.username || p.name);
     p.currency = detectCurrencyCode(p);
 
-    if (!Array.isArray(p.services) || p.services.length === 0) {
+    if (!Array.isArray(p.services) || (p.services.length === 0 && (!p.schemaVersion || p.schemaVersion < 2))) {
       if (p.program || p.price || p.priceAmount) {
         const legacyType = ['fixed', 'free', 'custom'].includes(p.priceType)
           ? p.priceType
@@ -345,7 +351,7 @@
       : [];
 
     p.videos = Array.isArray(p.videos)
-      ? p.videos.map((v, i) => normalizeVideo(v, i)).filter((v) => v.videoId || v.youtubeUrl)
+      ? p.videos.map((v, i) => normalizeVideo(v, i)).filter((v) => v.videoId || v.youtubeUrl || v.thumbUrl)
       : [];
 
     p.processSteps =
@@ -441,6 +447,33 @@
       writeLS(KEYS.pages, all);
       writeLS(KEYS.meta, { schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() });
       return normalized;
+    },
+
+    async migrateCreatorSlug(oldUsername, newUsername) {
+      const oldKey = slugify(oldUsername);
+      const newKey = slugify(newUsername);
+      if (!oldKey || !newKey || oldKey === newKey) return false;
+      const pagesMap = readLS(KEYS.pages, {});
+      if (pagesMap[oldKey]) {
+        const moved = Object.assign({}, pagesMap[oldKey], { username: newKey, updatedAt: new Date().toISOString() });
+        pagesMap[newKey] = normalizeCreatorRecord(Object.assign({}, pagesMap[newKey] || {}, moved), newKey);
+        delete pagesMap[oldKey];
+        writeLS(KEYS.pages, pagesMap);
+      }
+      const orderMap = readLS(KEYS.orders, {});
+      if (Array.isArray(orderMap[oldKey]) && orderMap[oldKey].length) {
+        const existing = Array.isArray(orderMap[newKey]) ? orderMap[newKey] : [];
+        orderMap[newKey] = orderMap[oldKey].map((o) => Object.assign({}, o, { creatorSlug: newKey })).concat(existing);
+        delete orderMap[oldKey];
+        writeLS(KEYS.orders, orderMap);
+      }
+      const aMap = readLS(KEYS.analytics, {});
+      if (aMap[oldKey]) {
+        aMap[newKey] = aMap[newKey] || aMap[oldKey];
+        delete aMap[oldKey];
+        writeLS(KEYS.analytics, aMap);
+      }
+      return true;
     },
 
     async listOrders(username) {
@@ -708,6 +741,217 @@
     defaultGuarantees,
     defaultProcessSteps,
 
+    buildStarterCreatorRecord(opts) {
+      const o = opts || {};
+      const name = String(o.name || 'Your Studio').trim() || 'Your Studio';
+      const username = slugify(o.username || name) || 'creator';
+      const cur = String(o.currency || 'USD').toUpperCase();
+      const scaleMap = {
+        USD: 1, EUR: 0.92, GBP: 0.79, INR: 50, AED: 3.67, AUD: 1.5, CAD: 1.35, SGD: 1.35,
+      };
+      const mult = scaleMap[cur] || 1;
+      const roundPrice = (usd) => {
+        const val = usd * mult;
+        if (val >= 5000) return Math.round(val / 500) * 500 - 1;
+        if (val >= 500) return Math.round(val / 50) * 50;
+        return Math.round(val);
+      };
+      const makeSvg = (bg1, bg2, fg, acc, title, sub) => {
+        const t = String(title || '').replace(/[<>&"]/g, '').slice(0, 30);
+        const s = String(sub || '').replace(/[<>&"]/g, '').slice(0, 40);
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></linearGradient></defs><rect width="800" height="500" fill="url(#g)"/><circle cx="640" cy="110" r="170" fill="${acc}" fill-opacity="0.14"/><rect x="48" y="48" width="704" height="404" rx="22" fill="none" stroke="${fg}" stroke-opacity="0.14" stroke-width="1.5"/><circle cx="96" cy="76" r="9" fill="${acc}"/><text x="84" y="136" font-family="Georgia,serif" font-size="38" font-weight="600" fill="${fg}">${t}</text><text x="84" y="178" font-family="sans-serif" font-size="18" font-weight="600" fill="${fg}" fill-opacity="0.68">${s}</text></svg>`
+        );
+      };
+      const svc1Amt = roundPrice(499);
+      const svc2Amt = roundPrice(149);
+
+      return normalizeCreatorRecord({
+        username,
+        email: String(o.email || '').trim(),
+        name,
+        role: o.role || 'Online Coach & Specialist',
+        country: o.country || 'IN',
+        countryName: o.countryName || 'India',
+        city: o.city || '',
+        location: o.location || o.countryName || 'India',
+        currency: cur,
+        phoneCode: o.phoneCode || '+91',
+        phoneNumber: o.phoneNumber || '',
+        waCode: o.phoneCode || '+91',
+        waNumber: o.phoneNumber || '',
+        whatsapp: o.phoneNumber ? `${o.phoneCode || '+91'} ${o.phoneNumber}` : '',
+        headline: 'Helping clients get measurable results with a clear, structured process.',
+        about: 'Explore my core service packages, watch quick walkthroughs, review real outcomes, and book directly on this page in under 60 seconds.',
+        program: 'Signature 1:1 Program',
+        priceType: 'fixed',
+        priceAmount: String(svc1Amt),
+        price: this.formatMoney(svc1Amt, cur),
+        duration: '8 weeks',
+        spots: '5 spots left',
+        availabilityStatus: 'Open for 5 new clients',
+        nextOpening: 'This week',
+        responseTime: 'Replies within 2 hours',
+        clientsHelped: '50+ clients',
+        yearsExp: '5+ yrs',
+        isStarterSeed: true,
+        botTone: 'warm',
+        botHours: 'Mon-Sat, 9 AM - 7 PM',
+        botGreeting: `Hi! I'm ${name.split(/\s+/)[0]}'s assistant. Ask me about packages, timelines, YouTube videos, or how to book.`,
+        botIdeal: 'Clients ready for structured 1:1 support, practical templates, and consistent progress.',
+        botIncluded: 'Weekly 1:1 strategy calls, custom roadmap, direct messaging support, progress templates',
+        botSchedule: 'Flexible weekly calls with full notes and action items.',
+        botPaymentInfo: 'Direct online checkout with instant confirmation and flexible start dates.',
+        botPrereq: 'No prior experience required — tailored to your starting point.',
+        botLanguages: 'English',
+        extra: 'Click Buy now on any service or book a free discovery call below.',
+        resultsList: [
+          { outcome: 'Clear structure from week one — achieved target goals twice as fast without guesswork.', client: 'Coaching Client', timeframe: '8 weeks' },
+          { outcome: 'Step-by-step check-ins and honest feedback kept execution consistent every week.', client: 'Advisory Client', timeframe: '6 weeks' },
+        ],
+        faqs: [
+          { q: 'How does booking work?', a: 'Pick any service card and click Buy now, or request a free discovery call to clarify fit first.' },
+          { q: 'Can I reschedule after booking?', a: 'Yes, start dates and call times can be adjusted with advance notice before kickoff.' },
+        ],
+        customQa: [
+          { q: 'How do I book or buy a service?', a: 'Select any service on this page, inspect full deliverables, and complete checkout in under a minute.' },
+          { q: 'What happens after checkout?', a: `${name.split(/\s+/)[0]} receives your order and goals right away inside their dashboard and reaches out with onboarding steps.` },
+        ],
+        credentials: [
+          { id: 'st_cred_1', label: 'Verified Specialist', detail: '1:1 Client Programs' },
+          { id: 'st_cred_2', label: 'Fast Response', detail: 'Replies under 2 hrs' },
+          { id: 'st_cred_3', label: 'Direct Checkout', detail: 'Instant booking & receipt' },
+        ],
+        processSteps: defaultProcessSteps(),
+        guarantees: defaultGuarantees(),
+        services: [
+          {
+            id: 'svc_primary',
+            title: 'Signature 1:1 Program',
+            category: 'Core Offer',
+            imageUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Signature 1:1 Program', 'Flagship package · Edit photo & price'),
+            idealFor: 'Clients who want guided weekly support and a tailored roadmap',
+            shortDesc: 'End-to-end 1:1 coaching with weekly strategy calls, custom milestones, and direct chat access.',
+            deliverables: ['Weekly 1:1 strategy calls', 'Custom action roadmap', 'Direct WhatsApp/chat support', 'Progress templates'],
+            priceType: 'fixed',
+            priceAmount: svc1Amt,
+            currency: cur,
+            duration: '8 weeks',
+            timeline: 'Starts within 48 hours',
+            spotsLabel: '5 spots left',
+            note: 'Reschedule before kickoff at no extra cost.',
+            buyLabel: 'Buy now',
+            featured: true,
+            active: true,
+            sortOrder: 0,
+            isSample: true,
+          },
+          {
+            id: 'svc_audit',
+            title: 'Strategy Audit & Action Plan',
+            category: 'Consulting',
+            imageUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Strategy Audit', 'Focused 90-min deep-dive session'),
+            idealFor: 'Visitors who want fast clarity and an actionable 30-day checklist',
+            shortDesc: 'A focused 90-minute deep-dive reviewing your current setup with concrete next steps.',
+            deliverables: ['90-min live review call', 'Recorded session video', 'Written 30-day checklist'],
+            priceType: 'fixed',
+            priceAmount: svc2Amt,
+            currency: cur,
+            duration: '90 min session',
+            timeline: 'This week · Recording included',
+            spotsLabel: 'Open this week',
+            note: 'Includes 7-day follow-up Q&A after the call.',
+            buyLabel: 'Book & pay',
+            featured: false,
+            active: true,
+            sortOrder: 1,
+            isSample: true,
+          },
+          {
+            id: 'svc_discovery',
+            title: 'Free Discovery Call',
+            category: 'Intro call',
+            imageUrl: makeSvg('#E2E9E0', '#C7D5C4', '#1C241B', '#3F6212', 'Discovery Call', '20-min clarity conversation'),
+            idealFor: 'Anyone exploring the right package before placing an order',
+            shortDesc: 'A quick 20-minute intro call to discuss your goals and recommend the best fit.',
+            deliverables: ['20-min video call', 'Goal alignment check', 'Clear next steps'],
+            priceType: 'free',
+            priceAmount: 0,
+            currency: cur,
+            duration: '20 min call',
+            timeline: 'Same-week scheduling',
+            spotsLabel: 'Open',
+            note: 'No obligation — come with your top questions.',
+            buyLabel: 'Book free call',
+            featured: false,
+            active: true,
+            sortOrder: 2,
+            isSample: true,
+          },
+        ],
+        videos: [
+          {
+            id: 'vid_hero_intro',
+            videoId: 'starter_v1',
+            thumbUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Your Intro Video', 'Paste your YouTube link in Dashboard'),
+            title: 'How We Work Together (Intro Walkthrough)',
+            description: 'Paste any YouTube watch, Shorts, or share link in your dashboard to embed your real video right in the hero.',
+            category: 'Introduction',
+            duration: '2:45',
+            linkedServiceId: 'svc_primary',
+            featured: true,
+            active: true,
+            sortOrder: 0,
+            isSample: true,
+          },
+          {
+            id: 'vid_gallery_2',
+            videoId: 'starter_v2',
+            thumbUrl: makeSvg('#F5EAD8', '#E5D2B5', '#1C1917', '#C2410C', 'Walkthrough Video', 'Replace with your YouTube URL'),
+            title: 'What Happens Inside Your First 30 Days',
+            description: 'Replace this starter slot with your own YouTube case study, client FAQ, or studio tour video.',
+            category: 'Walkthrough',
+            duration: '4:10',
+            linkedServiceId: 'svc_audit',
+            featured: false,
+            active: true,
+            sortOrder: 1,
+            isSample: true,
+          },
+        ],
+        portfolioItems: [
+          {
+            id: 'work_sample_1',
+            title: 'Client Case Study 01 · Measurable Growth',
+            category: 'Case study',
+            client: 'Featured Client',
+            year: String(new Date().getFullYear()),
+            imageUrl: makeSvg('#231D18', '#15110E', '#FAF6EF', '#F59E0B', 'Case Study 01', 'Upload project cover or edit details'),
+            metrics: '+165% Result Metric',
+            coverTone: 'ink',
+            summary: 'Replace this sample project with your own client story, transformation photo, or project deliverable.',
+            challenge: 'Unclear roadmap and inconsistent weekly execution holding back steady progress.',
+            outcome: 'Built a focused system with weekly milestones and achieved measurable results in 8 weeks.',
+            isSample: true,
+          },
+          {
+            id: 'work_sample_2',
+            title: 'Client Case Study 02 · End-to-End Sprint',
+            category: 'Consulting',
+            client: 'Project Client',
+            year: String(new Date().getFullYear()),
+            imageUrl: makeSvg('#F8E3C6', '#ECC490', '#2A1C07', '#9A3412', 'Case Study 02', 'Click to preview modal breakdown'),
+            metrics: '6 Weeks · Completed',
+            coverTone: 'sand',
+            summary: 'Every project card opens a clean breakdown modal where visitors can also book a similar engagement.',
+            challenge: 'Tight timeline needing structured prioritization and direct 1:1 execution.',
+            outcome: 'Delivered complete scope on schedule with lasting client workflow improvements.',
+            isSample: true,
+          },
+        ],
+      }, username);
+    },
+
     // Swap in Firebase / Supabase / REST driver later with zero UI changes.
     useDriver(customDriver) {
       if (!customDriver || typeof customDriver.getCreator !== 'function') {
@@ -723,6 +967,7 @@
     getAllCreators: () => activeDriver.getAllCreators(),
     getCreator: (u) => activeDriver.getCreator(u),
     saveCreator: (u, r) => activeDriver.saveCreator(u, r),
+    migrateCreatorSlug: (o, n) => activeDriver.migrateCreatorSlug ? activeDriver.migrateCreatorSlug(o, n) : Promise.resolve(false),
     listOrders: (u) => activeDriver.listOrders(u),
     createOrder: (u, o) => activeDriver.createOrder(u, o),
     updateOrderStatus: (u, id, st) => activeDriver.updateOrderStatus(u, id, st),

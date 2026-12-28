@@ -8,6 +8,12 @@ const SITE_ROOT = (() => {
   return location.origin + (m ? '/enpage/' : '/');
 })();
 const siteUrl = p => SITE_ROOT + String(p || '').replace(/^\/+/, '');
+window.EnpageUrls = {
+  siteRoot: SITE_ROOT,
+  siteUrl,
+  displayUrl: u => String(u || '').replace(/^https?:\/\//i, ''),
+  creatorUrl: (u, query) => siteUrl('creator/?u=' + encodeURIComponent(String(u || 'your-name').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'your-name') + (query ? '&' + query : '')),
+};
 const msgs = document.getElementById('msgs');
 let greeted = false;
 
@@ -272,9 +278,17 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       });
       document.querySelectorAll('.bottom-nav a[href$="signin/"]').forEach(a => {
         a.href = siteUrl('dashboard/');
-        a.innerHTML = 'Account';
+        a.innerHTML = '<b>◉</b>Account';
       });
     }
+  } catch (e) {}
+
+  // Auto-detect live site domain for preview URLs (Home hero & Features page)
+  try {
+    const sampleUrl = window.EnpageUrls.displayUrl(window.EnpageUrls.creatorUrl('your-name'));
+    document.querySelectorAll('[data-enpage-sample-url], .hs-url span').forEach(el => {
+      el.textContent = sampleUrl;
+    });
   } catch (e) {}
 
   // password eye toggle
