@@ -1,6 +1,6 @@
 # Enpage review checklist
 
-GitHub Pages uses static sharing. The existing GitHub Pages deployment cannot run the account and publication API. No existing public link has been migrated.
+GitHub Pages serves manually approved short profiles. The existing GitHub Pages deployment cannot run the account and publication API. No existing public link has been migrated.
 
 ## What changed and how to check it
 
@@ -13,7 +13,7 @@ GitHub Pages uses static sharing. The existing GitHub Pages deployment cannot ru
 | 5 | The services question reads active offers before matching checkout FAQ keywords. | Demo and filtered creator replies checked in isolation. |
 | 6 | Signed-in plan links route to dashboard step 5. | Starter step rendered ₹16,720 setup and ₹2,440 care in isolation. Check the full sign-in redirect in a browser. |
 | 7 | The home and features dashboard illustrations carry sample labels. | Checked HTML. |
-| 8 | Express and SQLite store a separate approved snapshot. Server links require publication. Static mode shares an approved, unsigned copy by URL and QR. Old slug-only links require a server record. | Clean-browser and persistent-host checks pending. |
+| 8 | Express and SQLite store a separate approved snapshot. Server links require publication. Static mode shares an approved, unsigned copy by URL and QR. Existing published handles also resolve from the old query link. | Clean-browser and persistent-host checks pending. |
 | 9 | Removed automatic starter content. The preview and API use the same allowlist. | Ran the original starter fixture through the migration. Only the supplied name and empty collections remained. Check edited legacy records individually before approval. |
 | 10 | Public profiles have no owner mode. The dashboard checks the session. Server writes use the authenticated account and ownership conditions. | Two-account and anonymous regression tests added. Run before release. |
 | 11 | Signed-in owners and draft previews do not increment visits. Unique means one browser-session cookie per owner. | Test repeat visits, owner exclusion, cookie clearing and second browser. Historical local counts are separate. |

@@ -12,7 +12,7 @@ window.EnpageUrls = {
   siteRoot: SITE_ROOT,
   siteUrl,
   displayUrl: u => String(u || '').replace(/^https?:\/\//i, ''),
-  creatorUrl: (u, query) => siteUrl('creator/?u=' + encodeURIComponent(String(u || 'your-name').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'your-name') + (query ? '&' + query : '')),
+  creatorUrl: (u, query) => siteUrl('creator/' + encodeURIComponent(String(u || 'your-name').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'your-name') + (query ? '?' + query : '')),
 };
 const msgs = document.getElementById('msgs');
 let greeted = false;

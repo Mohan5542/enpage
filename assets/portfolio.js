@@ -497,8 +497,11 @@
     }
 
     if (p.sharedCopy) {
-      return [p.availabilityStatus,p.nextOpening,p.responseTime,
-        'Check Contact for links provided by the creator. This copy cannot send enquiries.'].filter(Boolean).join(' · ');
+      if (/about|who|introduce/.test(q)) return [p.name,p.role,p.about,p.botIdeal].filter(Boolean).join(' · ');
+      if (/include|deliver/.test(q) && p.botIncluded) return p.botIncluded;
+      const contact = p.website || p.calendar || p.whatsapp || p.instagram || p.linkedin || p.youtube;
+      return [p.availabilityStatus,p.nextOpening,p.responseTime,p.botHours,
+        contact ? 'Use the links in Contact to reach the creator.' : 'No direct contact link is listed.'].filter(Boolean).join(' · ');
     }
     // 7. Availability / booking
     if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
@@ -830,7 +833,7 @@
           const saved = await S.saveCreator(username, {
             avatarUrl: wrap.querySelector('#peAvatar').value.trim(),
             name,
-            role: wrap.querySelector('#peRole').value.trim() || 'Online Coach & Specialist',
+            role: wrap.querySelector('#peRole').value.trim(),
             location: locVal,
             city: locVal,
             botLanguages: wrap.querySelector('#peLang').value.trim(),
@@ -1741,7 +1744,7 @@
     `;
 
     if (opts.shared) {
-      r$('.pf-meta-line').insertAdjacentHTML('afterbegin','<span>Shared copy · unverified</span>');
+      if (opts.portable) r$('.pf-meta-line').insertAdjacentHTML('afterbegin','<span>Shared copy · unverified</span>');
       const book = r$('#book .wrap');
       book.innerHTML = '<div class="kicker">Contact</div><h2>Get in touch</h2>';
       const contacts = document.createElement('div');
@@ -1755,7 +1758,11 @@
         contacts.append(a);
       }
       book.append(contacts);
-      if (!contacts.children.length) contacts.textContent='No contact links provided.';
+      if (!contacts.children.length) {
+        root.classList.add('ep-no-contact');
+        book.closest('section').hidden = true;
+        root.querySelectorAll('a[href="#book"]').forEach(a=>a.remove());
+      }
       root.querySelectorAll('a[href="#book"]').forEach(a=>a.textContent='Contact');
       if (!activeServices.length) {
         root.querySelectorAll('a[href="#services"]').forEach(a=>a.remove());
@@ -1764,6 +1771,57 @@
       }
     }
 
+    if (!isBp && !canEdit) {
+      const hero = r$('.pf-hero');
+      hero.classList.add('ep-public');
+      const details = [
+        ['Who it’s for',page.botIdeal],['What’s included',page.botIncluded],
+        ['Working hours',page.botHours]
+      ].filter(([,value])=>value);
+      if (details.length) {
+        const info = document.createElement('section');
+        info.className='ep-intro wrap';
+        info.innerHTML=details.map(([label,value])=>`<article><h2>${esc(label)}</h2><p>${esc(value)}</p></article>`).join('');
+        r$('.pf-jump-bar').after(info);
+      }
+      if (!opts.portable && !isEmbedded) {
+        const url = siteUrl('creator/'+encodeURIComponent(page.username));
+        const copy = document.createElement('button');
+        copy.className='btn btn-ghost';
+        copy.textContent='Share & QR';
+        copy.onclick=()=>PortfolioShare.show(page,url,true);
+        r$('.pf-hero-actions').append(copy);
+      }
+      const sparse = opts.shared && !activeServices.length && !featuredVideo && !portfolioItems.length &&
+        !resList.length && !credentials.length && !processSteps.length && !faqs.length && !guarantees.length && !details.length;
+      if (sparse) {
+        if (!opts.portable && !isEmbedded) {
+          const clean = value=>String(value||'').replace(/[\r\n]/g,' ').replace(/[\\,;]/g,'\\$&');
+          const fields = ['BEGIN:VCARD','VERSION:3.0','FN:'+clean(page.name),
+            page.role && 'TITLE:'+clean(page.role),'URL:'+siteUrl('creator/'+page.username),'END:VCARD'];
+          const save=document.createElement('a');
+          save.className='btn btn-clay';
+          save.download=page.username+'.vcf';
+          save.href='data:text/vcard;charset=utf-8,'+encodeURIComponent(fields.filter(Boolean).join('\r\n')+'\r\n');
+          save.textContent='Save contact';
+          r$('.pf-hero-actions').prepend(save);
+        }
+        hero.classList.add('ep-card-only');
+        if (!socialLinks && !page.calendar) r$('.pf-mob-cta-bar')?.setAttribute('hidden','');
+      }
+      if (!opts.portable && !isEmbedded) {
+        const tag=document.createElement('span');
+        tag.textContent='@'+page.username;
+        tag.className='ep-handle';
+        r$('.pf-hero-copy').prepend(tag);
+      }
+      if (!activeServices.length && opts.shared && !socialLinks && !page.calendar && !page.botGreeting &&
+          !details.length && !faqs.length && !featuredVideo && !page.about) {
+        if (launcher) launcher.hidden = true;
+        r$('#pfMobChatBtn')?.remove();
+        if (!r$('.pf-jump-in a')) r$('.pf-jump-bar').hidden=true;
+      }
+    }
     // Wire Sticky Mobile Chat button & hide near booking/footer
     const mobChatBtn = r$('#pfMobChatBtn');
     if (mobChatBtn) {
@@ -1811,7 +1869,7 @@
       const price = S.formatServicePrice(svc);
       const coverSrc = svc.imageUrl ? safeHttpUrl(svc.imageUrl) : makeArtDataUri(svc.sortOrder || 0, svc.category || 'Service', svc.title);
       const metaParts = [svc.category, svc.duration, svc.spotsLabel].filter(Boolean);
-      const shareHref = opts.shared ? siteUrl('creator/?u='+encodeURIComponent(page.username)+'&service='+encodeURIComponent(svc.id))+location.hash : isBp ? siteUrl('demo/') : siteUrl(`creator/?u=${page.username}&service=${encodeURIComponent(svc.id)}`);
+      const shareHref = opts.portable ? siteUrl('creator/?u='+encodeURIComponent(page.username)+'&service='+encodeURIComponent(svc.id))+location.hash : isBp ? siteUrl('demo/') : siteUrl(`creator/${encodeURIComponent(page.username)}?service=${encodeURIComponent(svc.id)}`);
 
       openModal({
         kicker: metaParts.join(' · ') || 'Service details',
@@ -2011,7 +2069,7 @@
               async onConfirm() {
                 const fresh = (await S.getCreator(page.username)) || page;
                 const list = (fresh.services || []).filter((x) => x.id !== btn.dataset.ownerSvcDel).map((x, i) => Object.assign({}, x, { sortOrder: i }));
-                await S.saveCreator(page.username, { services: list });
+                await S.saveCreator(page.username, { services: list, ...(btn.dataset.ownerSvcDel==='svc_primary' ? {primaryRemoved:true,program:''} : {}) });
                 showToast('Service deleted');
                 await refreshOwnerView();
               },
@@ -2260,6 +2318,7 @@
     // On-Page Buy Now Checkout Modal (Live Order Capture OR Interactive Blueprint Preview)
     const openCheckoutModal = (svc, presetNote) => {
       if (opts.shared) {
+        if (root.classList.contains('ep-no-contact')) return showToast('No contact details have been added.');
         r$('#book').scrollIntoView();
         return;
       }
@@ -2463,12 +2522,19 @@
   async function initCreatorPortfolio() {
     const root = $('creatorRoot');
     const params = new URLSearchParams(location.search);
-    const slug = S.slugify(params.get('u') || '');
+    const handle = location.pathname.match(/\/creator\/([a-z0-9-]+)(?:\/index\.html|\/)?$/)?.[1];
+    const slug = handle || S.slugify(params.get('u') || '');
+    const published = $('publishedProfile');
+    const portable = !handle && location.hash.startsWith('#p1.');
     $('chatBtn').hidden = true;
     root.textContent = 'Loading portfolio…';
     let page;
     try {
-      if (location.hash.startsWith('#p1.')) {
+      if (published && handle) {
+        page = ProfilePolicy.project(JSON.parse(published.textContent));
+        page.username = slug;
+        page.sharedCopy = true;
+      } else if (portable) {
         try {
           page = await PortfolioShare.read(location.hash);
           page.username = slug;
@@ -2477,7 +2543,17 @@
           root.textContent = 'Unable to open this copy. Use the full link including #p1. or request a new QR code.';
           return;
         }
-      } else if(slug) page = await epRequest('public/'+slug);
+      } else if (slug) {
+        if (!handle && ProfilePolicy.validUsername(slug) && (await profileDirectory().catch(()=>[])).includes(slug)) {
+          const target = new URL(siteUrl('creator/'+slug));
+          params.delete('u');
+          target.search = params.toString();
+          target.hash = location.hash;
+          location.replace(target);
+          return;
+        }
+        page = await epRequest('public/'+slug);
+      }
     } catch(error) {
       if(error.status!==404){
         root.textContent = 'Unable to load this page. Please retry.';
@@ -2493,9 +2569,9 @@
     $('chatBtn').hidden = false;
     window.__enpageChatGreeting = ()=>page.botGreeting || 'What would you like to know?';
     window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,page);
-    const shared = location.hash.startsWith('#p1.');
-    await renderPortfolioInto(root,page,{shared,deepServiceId:params.get('service')});
-    if (shared) {
+    await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,deepServiceId:params.get('service')});
+    if (published) return;
+    if (portable) {
       const original = location.hash;
       document.addEventListener('click',event=>{
         const link = event.target.closest('a[href^="#"]');
@@ -2587,6 +2663,7 @@
       else step2.appendChild(block);
 
       const syncDraft = () => {
+        const details = ctx.collectDetails();
         window.__enpagePendingDraftExtra = window.__enpagePendingDraftExtra || {};
         const prevPrimary = window.__enpagePrimarySvcCarry || {};
         const primary = Object.assign({}, prevPrimary, {
@@ -2595,18 +2672,19 @@
           category: prevPrimary.category || 'Main offer',
           shortDesc: ($('about')?.value || '').trim() || ($('headline')?.value || '').trim(),
           deliverables: S.ensureDeliverables($('botIncluded')?.value || ''),
-          priceType: document.querySelector('#priceTypeSeg .on')?.dataset.ptype || 'fixed',
+          priceType: details.priceType,
           priceAmount: S.parseNumericAmount($('priceAmount')?.value || 0),
           currency: getCur(),
-          duration: ($('durationCustom')?.value || $('durationSelect')?.value || '').trim(),
-          spotsLabel: ($('spotsCustom')?.value || $('spotsSelect')?.value || '').trim(),
+          duration: details.duration,
+          spotsLabel: details.spots,
           featured: true,
-          active: true,
+          active: prevPrimary.active !== false,
           sortOrder: 0,
         });
         const cleanExtras = extraServices.map((s, idx) =>
           S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
         );
+        window.__enpagePendingDraftExtra.primaryRemoved = false;
         window.__enpagePendingDraftExtra.services = $('program')?.value.trim() ? [primary, ...cleanExtras] : cleanExtras;
         ctx?.persistDraft();
       };
@@ -2652,7 +2730,7 @@
       };
 
 
-      ['program', 'about', 'headline', 'priceAmount', 'durationSelect', 'durationCustom', 'spotsSelect', 'spotsCustom', 'botIncluded'].forEach((id) => {
+      ['program', 'about', 'headline', 'priceAmount', 'currency', 'durationSelect', 'durationCustom', 'spotsSelect', 'spotsCustom', 'botIncluded'].forEach((id) => {
         $(id)?.addEventListener('input', syncDraft);
         $(id)?.addEventListener('change', syncDraft);
       });
@@ -2812,7 +2890,8 @@
     const orders = await S.listOrders(username);
     const leads = remote?.leads || await S.listLeads(username);
     const analytics = remote?.analytics || {};
-    const shareUrl = remote?.profile ? siteUrl('creator/?u='+encodeURIComponent(remote.slug)) : '';
+    const listed = !remote && (await profileDirectory().catch(()=>[])).includes(username);
+    const shareUrl = (remote?.profile || listed) ? siteUrl('creator/'+encodeURIComponent(remote?.slug || username)) : '';
     const todayStr = new Date().toISOString().slice(0,10);
     const viewsTotal = analytics.totalViews || 0;
     const viewsToday = Number((analytics.dailyViews && analytics.dailyViews[todayStr]) || 0);
@@ -2885,7 +2964,7 @@
       <section class="ep-profile">
         <div class="ep-photo">${snapshot.avatarUrl ? '<img alt="" src="'+esc(snapshot.avatarUrl)+'">' : esc((snapshot.name||username).split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</div>
         <div>
-          <div class="kicker">${shareUrl?'Published · editing draft':remote?'Unpublished draft':'On this device'}</div>
+          <div class="kicker">@${esc(remote?.slug || username)} · ${listed?'Published · local edits pending':shareUrl?'Published · editing draft':remote?'Unpublished draft':'On this device'}</div>
           <h2>${esc(snapshot.name || username)}</h2>
           <p>${esc(snapshot.role || snapshot.headline || 'Add your role and a short introduction')}</p>
         </div>
@@ -2918,7 +2997,7 @@
               <span>${activeVidsCount ? activeVidsCount + " videos" : "No videos"}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>${remote ? 'Approve your changes in Overview after checking the visitor preview.' : 'Review changes in My profile, then use Share &amp; QR to create a new copy.'}</p>
+          <p>${remote ? 'Approve your changes in Overview after checking the visitor preview.' : 'Check My profile, then export changes for site owner approval in Share &amp; QR.'}</p>
         </div>
         <div class="db-hero-actions">
           ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
@@ -2969,14 +3048,14 @@
               <label><input id="approveContent" type="checkbox"> I reviewed the visitor preview and confirm these details, prices, claims and results are mine to publish.</label>
               <button class="btn btn-clay" type="button" id="approvePage">${shareUrl?'Update public page':'Publish page'}</button>
               ${shareUrl ? '<button type="button" class="db-row-act" id="withdrawPage">Unpublish</button>' : ''}
-            ` : '<p>Use Share &amp; QR above to send a copy. A permanent address requires a connected server.</p>'}
+            ` : '<p>Use Share &amp; QR to export your public details. The site owner must publish updates on GitHub Pages.</p>'}
             <p id="publicationStatus" role="status"></p>
             ${shareUrl ? `
             <div class="share-box">
               <input id="dbShareInput" readonly value="${esc(shareUrl)}" aria-label="Portfolio share link">
               <button type="button" id="dbCopyShareBtn">Copy</button>
             </div>
-            <div class="db-tracked-row">
+            <div class="db-tracked-row" ${remote?'':'hidden'}>
               <button type="button" class="db-mini-btn" data-copy-src="ig">Copy Instagram link</button>
               <button type="button" class="db-mini-btn" data-copy-src="wa">Copy WhatsApp link</button>
               <button type="button" class="db-mini-btn" data-copy-src="yt">Copy YouTube link</button>
@@ -3506,13 +3585,14 @@
     $('dbViewDraft')?.addEventListener('click',()=>ws.querySelector('[data-db-tab="preview"]').click());
     $('epShare').onclick = () => {
       if (remote && !shareUrl) return ws.querySelector('[data-db-tab="overview"]').click();
-      PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl);
+      PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl,remote ? '' : username);
     };
     if(!shareUrl) $('dbPvCopyBtn')?.remove();
     ws.querySelectorAll('[data-svc-link]').forEach(el=>{
       if(!remote?.profile?.services.some(s=>s.id===el.dataset.svcLink)) el.remove();
     });
 
+    if (listed) ws.querySelector('.db-tracked-row')?.remove();
     // Embedded Live Page Preview mount + toolbar
     $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, creator, renderLiveWorkspace));
     $('dbPvAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
@@ -3666,7 +3746,7 @@
           confirmLabel: 'Delete service',
           async onConfirm() {
             const list = (creator.services || []).filter((s) => s.id !== b.dataset.svcDel).map((s, i) => Object.assign({}, s, { sortOrder: i }));
-            await S.saveCreator(username, { services: list });
+            await S.saveCreator(username, { services: list, ...(b.dataset.svcDel==='svc_primary' ? {primaryRemoved:true,program:''} : {}) });
             showToast('Service deleted');
             renderLiveWorkspace();
           },

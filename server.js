@@ -113,6 +113,19 @@ function sendFastFile(req, res, filePath, isVersionedAsset) {
   return true;
 }
 
+app.get('/creator/directory.json',(req,res)=>res.sendFile(path.join(__dirname,'creator/directory.json')));
+app.get('/creator/:username', (req,res,next)=>{
+  if(!ProfilePolicy.validUsername(req.params.username)) return next();
+  const folder = path.join(__dirname,'creator');
+  const published = path.join(folder,req.params.username,'index.html');
+  if (fs.existsSync(published)) {
+    if(!req.path.endsWith('/')) return res.redirect(308,req.path+'/'+req.url.slice(req.path.length));
+    return res.sendFile(published);
+  }
+  // Keep all links relative to the creator shell, with or without a final slash.
+  res.type('html').send(fs.readFileSync(path.join(folder,'index.html'),'utf8')
+     .replaceAll('="../','="/'));
+});
 app.get('/sw.js', (req,res) => {
   res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'sw.js'));
 });

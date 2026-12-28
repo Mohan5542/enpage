@@ -23,17 +23,27 @@ globalThis.ProfilePolicy = (function profilePolicy(){
     return out;
   }
   function project(p){
-    const out = select(p,'name role city avatarUrl headline about instagram website linkedin youtube calendar whatsapp availabilityStatus nextOpening responseTime clientsHelped yearsExp botLanguages botPaymentInfo botSchedule botPrereq botGreeting botIncluded botIdeal');
+    const out = select(p,'name role city location botHours avatarUrl headline about instagram website linkedin youtube calendar whatsapp availabilityStatus nextOpening responseTime clientsHelped yearsExp botLanguages botPaymentInfo botSchedule botPrereq botGreeting botIncluded botIdeal');
     function rows(key,fields,required){
       return (Array.isArray(p[key]) ? p[key] : []).filter(x=>x && !x.isSample && x.active!==false)
         .map(x=>select(x,fields)).filter(x=>x[required]);
     }
-    out.services = (p.services || []).filter(s=>s && s.active!==false && !s.isSample && clean(s.title) && !/^(Signature Program|Service \d+)$/.test(s.title))
+    const services = Array.isArray(p.services) ? [...p.services] : [];
+    // Some older setup records have a program but no service array entry.
+    if (clean(p.program) && !p.primaryRemoved && !p.isStarterSeed &&
+        !/^Signature (?:1:1 )?Program$/.test(p.program) &&
+        !services.some(s=>s?.id==='svc_primary' || s?.title===p.program)) {
+      services.unshift({id:'svc_primary',title:p.program,priceType:p.priceType || 'fixed',
+        priceAmount:Number(String(p.priceAmount || '').replaceAll(',','')),currency:p.currency,
+        duration:p.duration,spotsLabel:p.spots});
+    }
+    out.services = services.filter(s=>s && s.active!==false && !s.isSample && clean(s.title) && !/^(Signature Program|Service \d+)$/.test(s.title))
       .map(s=>({
         ...select(s,'id title imageUrl idealFor shortDesc priceType currency duration timeline spotsLabel note category'),
         priceAmount:Number(s.priceAmount)||0, featured:!!s.featured,
+        priceType:s.priceType==='fixed' && !Number(s.priceAmount) ? 'unlisted' : clean(s.priceType),
         deliverables:Array.isArray(s.deliverables)?s.deliverables.map(clean).filter(Boolean):[]
-      })).filter(s=>['free','custom'].includes(s.priceType) || (s.priceType==='fixed' && s.priceAmount>0 && /^[A-Z]{3}$/.test(s.currency)));
+      })).filter(s=>['free','custom','unlisted'].includes(s.priceType) || (s.priceType==='fixed' && s.priceAmount>0 && /^[A-Z]{3}$/.test(s.currency)));
     out.videos = rows('videos','id title youtubeUrl description category duration linkedServiceId','youtubeUrl')
       .map(v=>({...v,videoId:youtube(v.youtubeUrl),featured:p.videos.some(x=>x?.id===v.id&&x.featured)})).filter(v=>v.videoId);
     out.portfolioItems = rows('portfolioItems','id title category imageUrl client year summary challenge outcome metrics externalUrl','title');
@@ -45,11 +55,20 @@ globalThis.ProfilePolicy = (function profilePolicy(){
       .filter((f,i,list)=>f.a && list.findIndex(x=>x.q===f.q)===i && (out.videos.length || !/video|walkthrough|youtube/i.test(f.q+' '+f.a)));
     return out;
   }
-  return {project,youtube};
+  function validUsername(value) {
+    return typeof value==='string' && value.length<=40 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+      && !(value in Object.prototype) && !['index','assets','directory','api','admin','dashboard','signin'].includes(value);
+  }
+  return {project,youtube,validUsername};
 })();
 
 if(typeof window!=='undefined'){
   const root = new URL('../api/',document.currentScript.src);
+  window.profileDirectory = async () => {
+    const response = await fetch(new URL('../creator/directory.json',root),{cache:'no-store'});
+    if (!response.ok) throw Error('Directory unavailable');
+    return response.json();
+  };
   window.epRequest = async function(path, method='GET', data={}) {
     const response = await fetch(new URL(path,root), {
       method, cache:'no-store',

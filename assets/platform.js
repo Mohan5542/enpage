@@ -20,7 +20,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 function slug(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); }
 const creatorUrl = (u, extra) => {
   const s = slug(u || 'your-name') || 'your-name';
-  return siteUrl(`creator/?u=${encodeURIComponent(s)}${extra ? '&' + extra : ''}`);
+  return siteUrl(`creator/${encodeURIComponent(s)}${extra ? '?' + extra : ''}`);
 };
 const displayUrl = u => String(u || '').replace(/^https?:\/\//i, '');
 window.EnpageUrls = { siteRoot: SITE_ROOT, siteUrl, creatorUrl, displayUrl };
@@ -406,6 +406,12 @@ if ($('authForm')) {
     return Array.from(new Uint8Array(value)).join('.');
   }
 
+  const newHandle = $('signupUsername');
+  newHandle.addEventListener('input',()=>{
+    newHandle.value = newHandle.value.toLowerCase();
+    $('addressHint').textContent = ProfilePolicy.validUsername(newHandle.value)
+      ? displayUrl(creatorUrl(newHandle.value)) : 'Use letters, numbers and single hyphens, up to 40 characters.';
+  });
   async function accountDetails(email, user) {
     const details = user.details || {};
     const base = slug(details.username || user.name) || 'creator';
@@ -424,7 +430,12 @@ if ($('authForm')) {
     const email = $('email').value.trim().toLowerCase();
     const pass = $('pass').value;
     const all = users();
+    const username = newHandle.value.trim().toLowerCase();
     showErr('');
+    if(mode==='up' && !ProfilePolicy.validUsername(username)){
+      newHandle.focus();
+      return showErr('Choose a username using letters, numbers and single hyphens.');
+    }
 
     if (mode === 'up' && name.length < 2) {
       $('cname').focus();
@@ -451,7 +462,7 @@ if ($('authForm')) {
     }
     if (server) {
       try {
-        const account = await epRequest('account','POST',{email,password:pass,register:mode==='up'});
+        const account = await epRequest('account','POST',{email,password:pass,register:mode==='up',username});
         const remote = await epRequest('owner');
         const user = all[email]?.serverId === account.id ? all[email] :
           {serverId:account.id,name:name || remote.profile?.name || email.split('@')[0],maxStep:5,selectedPlan:reqPlan};
@@ -469,7 +480,7 @@ if ($('authForm')) {
         store.set('enpage_session',email);
         location.href=siteUrl('dashboard/'+(urlParams.has('plan')?'?plan='+reqPlan+'#step5':''));
       } catch(error) {
-        showErr(error.status===409?'This account already exists. Sign in instead.':error.status===401?'Check your email and password.':'Unable to sign in. Please retry.');
+        showErr(error.status===409?'Username or email already taken. Try another username or sign in.':error.status===401?'Check your email and password.':'Unable to sign in. Please retry.');
       }
       return;
     }
@@ -477,7 +488,15 @@ if ($('authForm')) {
     if (mode === 'up') {
       if (all[email]) return showErr('An account with this email already exists. Switch to Sign in.');
       const salt = crypto.randomUUID();
-      const userObj = { name, salt, digest: await derivePassword(pass, salt), details: null, paid: false, selectedPlan: reqPlan, lastStep: 1, maxStep: 5 };
+      let directory;
+      try { directory = await profileDirectory(); }
+      catch { return showErr('Could not check published usernames. Please retry.'); }
+      const digest = await derivePassword(pass,salt);
+      if (directory.includes(username) || pages()[username]) {
+        newHandle.focus();
+        return showErr('Username already taken. Please choose another.');
+      }
+      const userObj = { name, salt, digest, details: {username}, paid: false, selectedPlan: reqPlan, lastStep: 1, maxStep: 5 };
       userObj.details = await accountDetails(email, userObj);
       all[email] = userObj;
       store.set('enpage_users', all);
@@ -581,7 +600,7 @@ if ($('dashForm')) {
     const initC = epCountryByCode(defaultCountry);
 
     $('name').value = saved.name || me().name || '';
-    $('username').readOnly = Boolean(window.enpageReservedSlug);
+    $('username').readOnly = Boolean(window.enpageReservedSlug || saved.username);
     $('username').value = saved.username || slug($('name').value);
     $('city').value = saved.city || '';
     countrySel.value = initC[0];
@@ -980,7 +999,7 @@ if ($('dashForm')) {
       const urlSlug = d.username || 'your-name';
       const fullLink = creatorUrl(urlSlug);
       const shortLink = displayUrl(fullLink);
-      $('slugPreview').textContent = 'Draft address · '+shortLink;
+      $('slugPreview').textContent = 'Username · '+shortLink;
       $('pvUrl').textContent = shortLink;
       $('pvAvatar').textContent = initials;
       $('pvName').textContent = d.name || 'Your Name';

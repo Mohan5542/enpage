@@ -62,7 +62,7 @@ window.PortfolioShare = (() => {
     return canvas.toDataURL();
   }
 
-  function show(profile, address, published) {
+  function show(profile, address, published, username='') {
     const dialog = document.createElement('dialog');
     dialog.className='ep-share';
     dialog.setAttribute('aria-labelledby','shareTitle');
@@ -70,14 +70,16 @@ window.PortfolioShare = (() => {
       <button class="db-row-act" type="button" aria-label="Close" style="float:right">✕</button>
       <div class="kicker">${published?'Published profile':'Shared copy'}</div>
       <h2 id="shareTitle">Share your profile</h2>
-      ${published?'<p>This address follows updates to your published page.</p>':`
+      ${published?'<p>This link and QR open the published version. Draft edits stay private.</p>':`
+        <p>Your short link will be available after the site owner publishes your public profile. A local draft does not reserve a username across devices.</p>
+        <details><summary>Optional temporary link with embedded details</summary>
         <p>Anyone with the link can read and forward this copy. It cannot be recalled. After edits, create a new link and QR.</p>
         <p>Uploaded images stay on this device. Linked images and public contact details are included. Visitors can use your links to reach you.</p>
         <form>
           <label><input type="checkbox" name="compact"> Contact card only · name, role, headline and links</label>
           <label><input type="checkbox" required> I reviewed the details and approve sharing them.</label>
           <button class="btn btn-clay">Create link &amp; QR</button>
-        </form>`}
+        </form></details>`}
       <p role="status"></p>
       <section hidden>
         <img alt="QR code for this profile">
@@ -87,13 +89,26 @@ window.PortfolioShare = (() => {
           <a class="btn btn-ghost" download="enpage-qr.png">Save QR</a>
           <a target="_blank" rel="noopener" class="db-row-act">Open profile ↗</a>
         </div>
-      </section>`;
+      </section>
+      ${username?`<div class="ep-export">
+        <h3>${published?'Update your public page':'Prepare your public page'}</h3>
+        <p>Export your public profile with photos, contact links, services and work for site owner review. Only send this file if you agree to publish its contents in the public repository. Previous versions can remain in Git history.</p>
+        <button class="btn btn-ghost" id="exportPublic">Download public profile</button>
+      </div>`:''}`;
     document.body.append(dialog);
     const find = s=>dialog.querySelector(s);
     find('button').onclick = ()=>dialog.close();
     dialog.onclose = ()=>dialog.remove();
     dialog.showModal();
     const status = find('[role=status]');
+    if (username) find('#exportPublic').onclick=()=>{
+      const record = {username,profile:ProfilePolicy.project(profile)};
+      const link=document.createElement('a');
+      link.download=username+'.public.json';
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    };
     async function generate(event) {
       event?.preventDefault();
       status.textContent='Preparing link…';
@@ -102,7 +117,7 @@ window.PortfolioShare = (() => {
         find('img').src = find('[download]').href = qrImage(url);
         find('a[target]').href = find('[readonly]').value = url;
         find('section').hidden=false;
-        find('form')?.remove();
+        find('details')?.remove();
         status.textContent='';
         find('.ep-actions button').onclick = async () => {
           try {

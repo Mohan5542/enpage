@@ -1,7 +1,8 @@
 import {chromium} from 'playwright';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
-const baseURL='http://127.0.0.1:3125';
+const baseURL='http://127.0.0.1:3158';
 const context=await browser.newContext({baseURL,viewport:{width:1024,height:576}});
 const page=await context.newPage();
 page.setDefaultTimeout(45000);
@@ -11,6 +12,7 @@ await context.route('**/*',r=>r.request().url().startsWith(baseURL)?r.continue()
 try{
   await page.goto('/enpage/signin/#up');
   await page.fill('#cname','Test Studio');
+  await page.fill('#signupUsername','test-studio');
   await page.fill('#email','test@example.test');
   await page.fill('#pass','test-account-123');
   await page.locator('#authForm button[type=submit]').click();
@@ -25,6 +27,13 @@ try{
     await window.__enpageRenderLiveWorkspace();
   });
   await page.click('#epShare');
+  const downloading=page.waitForEvent('download');
+  await page.click('#exportPublic');
+  const data=JSON.parse(await readFile(await (await downloading).path(),'utf8'));
+  assert.equal(data.username,'test-studio');
+  assert.equal(data.profile.services[0].title,'Design workshop');
+  assert.ok(!JSON.stringify(data).includes('test@example.test'));
+  await page.click('.ep-share summary');
   await page.check('.ep-share input[required]');
   await page.click('.ep-share form button');
   await page.waitForSelector('.ep-share img');

@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=57">
+<link rel="stylesheet" href="../assets/styles.css?v=58">
 <meta property="og:title" content="Sign in — Enpage">
 <meta property="og:description" content="Sign in or create your Enpage account.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=57">
-<script defer src="../assets/release.js?v=57"></script>
+<link rel="stylesheet" href="../assets/review.css?v=58">
+<script defer src="../assets/release.js?v=58"></script>
 </head>
 <body class="ep-auth-body">
 
@@ -57,11 +57,14 @@
     </div>
 
     <form id="authForm" class="ep-auth-form" novalidate>
-      <p id="localInfo" class="ep-info-note" hidden>Browser preview only. Use a unique test password. Drafts stay on this device. Public profiles, lead delivery and payments are unavailable.</p>
+      <p id="localInfo" class="ep-info-note" hidden>Browser preview only. Use a unique test password. Drafts stay on this device. Published usernames are reserved. New drafts require site owner approval for a short link.</p>
       <script>if(location.hostname.endsWith(".github.io")) document.getElementById("localInfo").hidden=false;</script>
       <div id="nameRow" class="ep-field" style="display:none">
         <label for="cname">Full name</label>
         <input id="cname" name="name" autocomplete="name" placeholder="Your full name">
+        <label for="signupUsername">Username</label>
+        <input id="signupUsername" autocomplete="username" maxlength="40" placeholder="your-name" autocapitalize="none" spellcheck="false" aria-describedby="addressHint">
+        <small id="addressHint">Use letters, numbers and single hyphens. Your public address will end in /creator/your-name.</small>
       </div>
 
       <div class="ep-field">
@@ -121,8 +124,8 @@
   </div>
   <div class="foot-legal"><a href="../contact/">Contact</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div>
 </footer>
-<script src="../assets/profile.js?v=57"></script>
-<script src="../assets/store.js?v=57"></script>
-<script src="../assets/platform.js?v=57"></script>
+<script src="../assets/profile.js?v=58"></script>
+<script src="../assets/store.js?v=58"></script>
+<script src="../assets/platform.js?v=58"></script>
 </body>
 </html>

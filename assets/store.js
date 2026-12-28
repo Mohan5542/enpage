@@ -830,6 +830,7 @@
 
     formatServicePrice(svc) {
       if (!svc) return '';
+      if (svc.priceType === 'unlisted' || (svc.priceType==='fixed' && !Number(svc.priceAmount))) return 'Price not listed';
       if (svc.priceType === 'free') return 'Free';
       if (svc.priceType === 'custom') return 'Custom quote';
       return this.formatMoney(svc.priceAmount, svc.currency);

@@ -41,8 +41,11 @@ test('two accounts, anonymous page, lead ownership and visit deduplication',asyn
   await guest('owner','GET',{},401);
   await guest('owner/studio','PUT',content,401);
   for(const [request,email] of [[a,'a@example.test'],[b,'b@example.test']]){
-    await request('account','POST',{register:true,email,password:'test-account-123'});
+    await request('account','POST',{register:true,email,username:request===a?'studio':'other',password:'test-account-123'});
   }
+  await guest('account','POST',{register:true,username:'studio',email:'guest@example.test',password:'test-account-123'},409);
+  await guest('account','POST',{register:true,username:'Studio',email:'guest@example.test',password:'test-account-123'},400);
+  await guest('public/studio','GET',{},404);
   await a('owner/studio','PUT',{...content,approved:false},400);
   await a('owner/studio','PUT',content);
   await b('owner/studio','PUT',content,409);
@@ -64,4 +67,19 @@ test('two accounts, anonymous page, lead ownership and visit deduplication',asyn
   await guest('public/studio','GET',{},404);
   await a('logout','POST');
   await a('owner/studio','PUT',content,401);
+});
+
+test('setup details survive projection, including programs with no listed price',()=>{
+  const draft={name:'Studio',program:'Studio sessions',priceType:'fixed',duration:'One hour',
+    botHours:'Monday mornings',location:'Hyderabad',extra:'Owner only',email:'private@example.test',
+    portfolioItems:[{title:'Design',summary:'Layout study'}],faqs:[{q:'Where?',a:'Online'}]};
+  const page=ProfilePolicy.project(draft);
+  assert.equal(page.services[0].priceType,'unlisted');
+  assert.equal(page.services[0].duration,'One hour');
+  assert.equal(page.botHours,draft.botHours);
+  assert.equal(page.location,draft.location);
+  assert.equal(page.extra,undefined);
+  assert.equal(page.email,undefined);
+  assert.deepEqual(ProfilePolicy.project(page),page);
+  assert.equal(ProfilePolicy.project({...draft,primaryRemoved:true}).services.length,0);
 });

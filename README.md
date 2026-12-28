@@ -8,7 +8,7 @@ Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm st
 
 ## Publication
 
-- On a static host such as GitHub Pages, the editor is a browser-local preview. Share & QR creates a compressed, unsigned copy in the URL fragment. Recipients can keep and modify it. A new link is required after changes. No embedded files, enquiry delivery, live updates or visit tracking are included. Existing local accounts and slugs have no trusted server identity. Do not assume ownership of a legacy slug from a localStorage entry.
+- On a static host such as GitHub Pages, the editor is a browser-local preview. Optional temporary links carry a compressed, unsigned copy in the URL fragment. Recipients can keep and modify it. A new link is required after changes. No embedded files, enquiry delivery, live updates or visit tracking are included. Existing local accounts and slugs have no trusted server identity. Do not assume ownership of a legacy slug from a localStorage entry.
 - On Express, register a server account, edit a draft and check the visitor preview. Overview requires approval to publish a snapshot. A published address stays reserved to the account when unpublished. Other devices load the approved version on sign-in. Unsaved and unpublished edits are browser-local. Do not use a shared browser for private drafts.
 - The owner API checks the HTTP-only session on every publication, withdrawal and enquiry status change. Anonymous users can read published snapshots and send enquiries. Visit reporting uses a browser-session cookie, excludes authenticated owners and counts sessions, not people. Daily buckets use UTC. A browser without cookies can be counted repeatedly.
 - Production requires HTTPS, NODE_ENV=production and one persistent writable SQLite location outside the public assets directory. Set ENPAGE_DB to the file path. The development default is .enpage.sqlite. Backups and deletion procedures must be arranged by the operator. Do not put a database in Git or serve it with a static file host.
@@ -19,6 +19,15 @@ Choose hosting, account verification and recovery, migration of existing account
 
 ## Static sharing test
 
-Serve the checkout under /enpage/ on port 3125. Install Playwright, pngjs and jsqr with npm install --no-save playwright pngjs jsqr and run node tests/share.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
+Serve the checkout under /enpage/ on port 3158. Install Playwright, pngjs and jsqr with npm install --no-save playwright pngjs jsqr and run node tests/share.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
 
 assets/qr.js is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). QR codes are generated locally.
+
+## Short profile addresses
+
+On GitHub Pages a complete profile lives in creator/USERNAME/index.html. The shared URL is /enpage/creator/USERNAME. Pages may append a slash. Approval is manual. The site owner must confirm identity separately before adding or updating a page. Local accounts in different browsers are independent. They do not prove ownership of a handle.
+
+1. Review Visitor preview and choose Share & QR → Download public profile. The export includes photos and public contact information. Never commit a dashboard backup.
+2. Verify identity, review the exported fields and obtain approval for public Git history. Run `node scripts/profile.mjs create USERNAME /path/to/USERNAME.public.json`. Use update only for a confirmed existing owner. The script rejects duplicate registrations. Commit the generated HTML and creator/directory.json together.
+3. Run `node scripts/profile.mjs refresh` after changing the creator template or asset versions. Test with `node tests/short.mjs` and `node tests/share.mjs` on the static server above.
+4. On the Express host, signup reserves a handle atomically in SQLite. Static directory names stay reserved. Publication and withdrawal require an authenticated account. Database users retain their handle after withdrawal.

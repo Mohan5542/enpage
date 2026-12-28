@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import './assets/profile.js';
+import {readFileSync} from 'node:fs';
+const reserved = JSON.parse(readFileSync(new URL('./creator/directory.json',import.meta.url)));
 
 const derive = promisify(scrypt);
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res)).catch(next);
@@ -40,7 +42,9 @@ export function createApi(file) {
   const options = {httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'};
   router.get('/status',(req,res)=>res.json({ok:true}));
   router.post('/account',wrap(async(req,res)=>{
-    const {email,password,register} = req.body;
+    const {email,password,register,username} = req.body;
+    if (register && !ProfilePolicy.validUsername(username)) return res.sendStatus(400);
+    if (register && reserved.includes(username)) return res.sendStatus(409);
     if(typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<6||password.length>512) return res.sendStatus(400);
     const key=email.trim().toLowerCase();
     const user=get('SELECT * FROM accounts WHERE email=?',key);
@@ -49,7 +53,19 @@ export function createApi(file) {
     const digest=await derive(password,salt,64);
     const id=user?.id || randomUUID();
     if(register){
-      if(!run('INSERT OR IGNORE INTO accounts VALUES(?,?,?,?)',id,key,salt,digest).changes) return res.sendStatus(409);
+      // Both unique constraints must succeed, including concurrent sign-ups.
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        if (!run('INSERT OR IGNORE INTO accounts VALUES(?,?,?,?)',id,key,salt,digest).changes ||
+            !run('INSERT OR IGNORE INTO pages VALUES(?,?,NULL)',username,id).changes) {
+          db.exec('ROLLBACK');
+          return res.sendStatus(409);
+        }
+        db.exec('COMMIT');
+      } catch(error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     }else if(!user || !timingSafeEqual(user.digest,digest)) return res.sendStatus(401);
     const token=randomUUID();
     run('DELETE FROM sessions WHERE expires<=? OR token=?',Date.now(),cookie(req,'ep_session')||'');
@@ -109,7 +125,8 @@ export function createApi(file) {
   });
   router.put('/owner/:slug',(req,res)=>{
     const {slug}=req.params;
-    if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug)||slug in Object.prototype) return res.sendStatus(400);
+    if (!ProfilePolicy.validUsername(slug)) return res.sendStatus(400);
+    if (reserved.includes(slug)) return res.sendStatus(409);
     const current=get('SELECT * FROM pages WHERE owner=?',req.owner);
     if(current && current.slug!==slug) return res.sendStatus(409);
     if(req.body.approved!==true) return res.sendStatus(400);
