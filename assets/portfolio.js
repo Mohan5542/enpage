@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Enpage Portfolio, Multi-Service Storefront, Checkout & Live Dashboard (v50)
-   Depends on: assets/store.js (EnpageStore) & assets/platform.js
+   Enpage Portfolio, YouTube Showcase, Service Storefront, Checkout,
+   Blueprint Live Demo & Creator Dashboard Managers (v51)
+   Depends on: assets/store.js (EnpageStore)
    ========================================================================== */
 (function () {
   'use strict';
@@ -39,59 +40,101 @@
       title: '1:1 Coaching Program',
       category: 'Coaching',
       duration: '12 weeks',
+      timeline: 'Starts within 5 days · Weekly calls',
+      idealFor: 'Clients ready for structured 1:1 guidance and steady accountability',
       priceType: 'fixed',
       priceAmount: 499,
       spotsLabel: '5 spots left',
       shortDesc: 'Personalized weekly coaching, clear action plan, and direct chat support tailored to your goals.',
       deliverables: ['Weekly 1:1 strategy calls', 'Custom roadmap & check-ins', 'Direct WhatsApp/chat support', 'Progress tracking templates'],
+      note: 'Reschedule before kickoff at no extra cost.',
       buyLabel: 'Buy now',
     },
     audit: {
       title: 'Strategy Audit & Roadmap',
       category: 'Consulting',
       duration: '90 min session',
+      timeline: '48-hour prep + live walkthrough',
+      idealFor: 'People who want fast, honest clarity before committing long-term',
       priceType: 'fixed',
       priceAmount: 149,
       spotsLabel: 'Open this week',
       shortDesc: 'A focused deep-dive review with actionable fixes you can execute immediately.',
       deliverables: ['90-minute live review call', 'Recorded session summary', 'Written 30-day action plan', '7-day follow-up Q&A'],
+      note: 'Recording and action checklist delivered right after our call.',
       buyLabel: 'Book & pay',
     },
     retainer: {
       title: 'Monthly Growth Retainer',
       category: 'Done-for-you',
       duration: 'Monthly',
+      timeline: 'Ongoing weekly execution',
+      idealFor: 'Teams or founders who want hands-on execution without hiring full-time',
       priceType: 'fixed',
       priceAmount: 1200,
       spotsLabel: '2 client slots left',
       shortDesc: 'Ongoing hands-on execution, weekly reporting, and priority turnaround every month.',
       deliverables: ['Dedicated weekly sprints', 'Async Slack/WhatsApp access', 'Monthly performance report', 'Flexible renewal'],
+      note: 'No multi-month lock-in — renew monthly.',
       buyLabel: 'Reserve slot',
     },
     workshop: {
       title: 'Live Group Workshop',
       category: 'Workshop',
       duration: '1-day live',
+      timeline: 'Instant replay + templates included',
+      idealFor: 'Learners who enjoy practical walkthroughs, templates, and live Q&A',
       priceType: 'fixed',
       priceAmount: 49,
       spotsLabel: '12 seats left',
       shortDesc: 'Interactive live training with templates, real examples, and live Q&A.',
       deliverables: ['Live 2-hour session', 'Full replay access', 'Downloadable workbook', 'Live Q&A segment'],
+      note: 'Lifetime access to the session recording and workbook.',
       buyLabel: 'Grab a seat',
     },
     discovery: {
       title: 'Free Discovery Call',
       category: 'Intro call',
       duration: '20 min call',
+      timeline: 'Same-week scheduling',
+      idealFor: 'Anyone exploring the right package before placing an order',
       priceType: 'free',
       priceAmount: 0,
       spotsLabel: 'Limited weekly slots',
       shortDesc: 'Quick clarity call to discuss your goals and match you to the right service.',
       deliverables: ['20-minute intro video call', 'Honest recommendation', 'No pressure next steps'],
+      note: 'No obligation — come with 1 or 2 questions.',
       buyLabel: 'Book free call',
     },
   };
 
+  /* ---------------- Editorial SVG Artwork Generator (No External Broken URLs) ---------------- */
+  function makeArtDataUri(paletteIdx, label, subtitle) {
+    const palettes = [
+      { bg1: '#F5EAD8', bg2: '#E5D2B5', fg: '#1C1917', acc: '#C2410C', soft: 'rgba(194,65,12,0.14)' },
+      { bg1: '#231D18', bg2: '#15110E', fg: '#FAF6EF', acc: '#F59E0B', soft: 'rgba(245,158,11,0.18)' },
+      { bg1: '#E2E9E0', bg2: '#C7D5C4', fg: '#1C241B', acc: '#3F6212', soft: 'rgba(63,98,18,0.14)' },
+      { bg1: '#F8E3C6', bg2: '#ECC490', fg: '#2A1C07', acc: '#9A3412', soft: 'rgba(154,52,18,0.16)' },
+      { bg1: '#EFE6DC', bg2: '#DFCEBC', fg: '#1C1917', acc: '#B45309', soft: 'rgba(180,83,9,0.15)' },
+    ];
+    const p = palettes[Math.abs(Number(paletteIdx) || 0) % palettes.length];
+    const cleanLbl = String(label || '').replace(/[<>&"]/g, '').slice(0, 34);
+    const cleanSub = String(subtitle || '').replace(/[<>&"]/g, '').slice(0, 42);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.bg1}"/><stop offset="1" stop-color="${p.bg2}"/></linearGradient></defs>
+      <rect width="800" height="500" fill="url(#g)"/>
+      <circle cx="640" cy="110" r="170" fill="${p.soft}"/>
+      <rect x="48" y="48" width="704" height="404" rx="22" fill="none" stroke="${p.fg}" stroke-opacity="0.14" stroke-width="1.5"/>
+      <path d="M520 390 C560 270 670 230 740 280" fill="none" stroke="${p.acc}" stroke-width="3" stroke-opacity="0.48"/>
+      <path d="M470 415 C540 315 650 285 745 340" fill="none" stroke="${p.fg}" stroke-width="1.5" stroke-opacity="0.22"/>
+      <circle cx="96" cy="76" r="9" fill="${p.acc}"/>
+      <text x="84" y="136" font-family="Georgia,serif" font-size="38" font-weight="600" fill="${p.fg}">${cleanLbl}</text>
+      <text x="84" y="178" font-family="sans-serif" font-size="18" font-weight="600" fill="${p.fg}" fill-opacity="0.68">${cleanSub}</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+  }
+
+  /* ---------------- Utilities ---------------- */
   function showToast(msg) {
     const t = document.createElement('div');
     t.className = 'toast';
@@ -143,8 +186,138 @@
   function safeHttpUrl(url) {
     const s = String(url || '').trim();
     if (!s) return '';
-    if (/^https?:\/\//i.test(s)) return s;
+    if (/^(https?:\/\/|data:image\/)/i.test(s)) return s;
     return 'https://' + s;
+  }
+
+  /* ---------------- Browser Image Compression & Unified Image Picker ---------------- */
+  function compressImageFile(file, maxDim) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        return reject(new Error('Please choose a valid image file (JPG, PNG, or WebP).'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Image format could not be processed.'));
+        img.onload = () => {
+          const cap = maxDim || 1080;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (!w || !h) return reject(new Error('Invalid image dimensions.'));
+          if (w > cap || h > cap) {
+            if (w >= h) {
+              h = Math.round((h * cap) / w);
+              w = cap;
+            } else {
+              w = Math.round((w * cap) / h);
+              h = cap;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          let quality = 0.82;
+          let out = canvas.toDataURL('image/jpeg', quality);
+          // Keep output compact so localStorage stays responsive
+          while (out.length > 260000 && quality > 0.45) {
+            quality -= 0.12;
+            out = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderImagePickerMarkup(opts) {
+    const id = opts.id;
+    const val = opts.value || '';
+    const isAvatar = Boolean(opts.avatar);
+    return `
+      <div class="pf-img-picker ${isAvatar ? 'is-avatar' : ''}" data-img-picker="${esc(id)}">
+        <div class="pf-img-preview ${val ? 'has-img' : ''}" data-ip-prev>
+          ${val ? `<img src="${esc(safeHttpUrl(val))}" alt="Preview" referrerpolicy="no-referrer">` : `<span>${isAvatar ? 'Photo' : 'No cover image'}</span>`}
+        </div>
+        <div class="pf-img-controls">
+          <div class="pf-img-btns">
+            <label class="btn btn-ghost db-btn-sm db-file-btn">
+              Upload image
+              <input type="file" accept="image/*" hidden data-ip-file>
+            </label>
+            <button type="button" class="db-row-act is-danger" data-ip-clear ${val ? '' : 'hidden'}>Remove</button>
+          </div>
+          <input type="url" data-ip-url placeholder="Or paste image URL (https://...)" value="${esc(val.startsWith('data:') ? '' : val)}">
+          <small class="db-muted" data-ip-status>${val.startsWith('data:') ? 'Uploaded from device (compressed cleanly).' : 'Upload from device or paste any web image URL.'}</small>
+        </div>
+        <input type="hidden" id="${esc(id)}" value="${esc(val)}">
+      </div>`;
+  }
+
+  function bindImagePicker(scopeEl, id, maxDim, onChange) {
+    const root = (scopeEl || document).querySelector(`[data-img-picker="${id}"]`);
+    if (!root) return;
+    const hidden = root.querySelector(`#${id}`);
+    const urlInp = root.querySelector('[data-ip-url]');
+    const fileInp = root.querySelector('[data-ip-file]');
+    const prev = root.querySelector('[data-ip-prev]');
+    const clearBtn = root.querySelector('[data-ip-clear]');
+    const status = root.querySelector('[data-ip-status]');
+    const isAvatar = root.classList.contains('is-avatar');
+
+    const updatePreview = (nextVal, msg) => {
+      hidden.value = nextVal || '';
+      clearBtn.hidden = !nextVal;
+      prev.classList.toggle('has-img', Boolean(nextVal));
+      if (nextVal) {
+        prev.innerHTML = `<img src="${esc(safeHttpUrl(nextVal))}" alt="Preview" referrerpolicy="no-referrer">`;
+        const img = prev.querySelector('img');
+        if (img) {
+          img.onerror = () => {
+            prev.innerHTML = '<span>Image URL failed to load</span>';
+          };
+        }
+      } else {
+        prev.innerHTML = `<span>${isAvatar ? 'Photo' : 'No cover image'}</span>`;
+      }
+      if (msg && status) status.textContent = msg;
+      if (typeof onChange === 'function') onChange(hidden.value);
+    };
+
+    urlInp.addEventListener('input', () => {
+      const v = urlInp.value.trim();
+      updatePreview(v, v ? 'Using pasted image URL.' : 'Upload from device or paste any web image URL.');
+    });
+
+    fileInp.addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (status) status.textContent = 'Optimizing image...';
+      try {
+        const dataUri = await compressImageFile(f, maxDim || 1080);
+        urlInp.value = '';
+        const kb = Math.round((dataUri.length * 3) / 4 / 1024);
+        updatePreview(dataUri, `Uploaded from device (${kb} KB).`);
+        showToast('Image ready');
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not process image.';
+        showToast(err.message || 'Image error');
+      }
+      fileInp.value = '';
+    });
+
+    clearBtn.onclick = () => {
+      urlInp.value = '';
+      updatePreview('', 'Image removed.');
+    };
   }
 
   /* ---------------- Reusable Accessible Modal ---------------- */
@@ -194,6 +367,27 @@
 
   function closeModal() {
     if (typeof activeModalClose === 'function') activeModalClose();
+  }
+
+  function openConfirmModal({ title, message, confirmLabel, onConfirm }) {
+    openModal({
+      kicker: 'Confirm action',
+      title: title || 'Are you sure?',
+      size: 'sm',
+      bodyHtml: `
+        <p style="font-size:14.5px;color:var(--muted);line-height:1.6;margin:0 0 22px">${esc(message || '')}</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost db-btn-sm" id="cfCancel">Cancel</button>
+          <button type="button" class="btn btn-clay db-btn-sm" id="cfYes" style="background:#B91C1C;border-color:#B91C1C">${esc(confirmLabel || 'Delete')}</button>
+        </div>`,
+      onMount(wrap, close) {
+        wrap.querySelector('#cfCancel').onclick = close;
+        wrap.querySelector('#cfYes').onclick = async () => {
+          close();
+          if (typeof onConfirm === 'function') await onConfirm();
+        };
+      },
+    });
   }
 
   /* ---------------- Inline SVG Bar Chart ---------------- */
@@ -256,14 +450,20 @@
       </div>`;
   }
 
-  /* ---------------- Service-Aware Chatbot ---------------- */
+  /* ---------------- Service & Video Aware Chatbot ---------------- */
   window.__enpagePortfolioReply = function (question, creator) {
     const q = String(question || '').toLowerCase();
     const p = creator || {};
     const services = Array.isArray(p.services) ? p.services.filter((s) => s.active !== false) : [];
-    const first = String(p.name || 'the creator').split(' ')[0];
+    const videos = Array.isArray(p.videos) ? p.videos.filter((v) => v.active !== false) : [];
+    const isBp = Boolean(p.isBlueprint);
+    const first = isBp ? 'the creator' : String(p.name || 'the creator').split(' ')[0];
 
-    // 1. Custom creator QA always wins first.
+    if (isBp && /blueprint|demo|how this works|template|structure/.test(q)) {
+      return 'This Live Demo shows the exact portfolio structure every creator gets: featured YouTube hero video, image-backed services with detail modals, instant Buy Now checkout, video gallery, case studies, process roadmap, and a live order dashboard — with zero hardcoded personal names.';
+    }
+
+    // 1. Custom creator QA
     if (Array.isArray(p.customQa)) {
       for (const item of p.customQa) {
         if (!item || !item.q || !item.a) continue;
@@ -273,7 +473,15 @@
       }
     }
 
-    // 2. Match a specific service by title/category words.
+    // 2. Video questions
+    if (/video|youtube|watch|walkthrough|channel|tour/.test(q)) {
+      if (videos.length) {
+        const featured = videos.find((v) => v.featured) || videos[0];
+        return `${videos.length} YouTube walkthrough${videos.length === 1 ? '' : 's'} are available on this page, starting with "${featured.title}" in the hero showcase. Scroll to Watch & Learn or click Play directly to watch on-page.`;
+      }
+    }
+
+    // 3. Match a specific service by title
     for (const s of services) {
       const titleLow = s.title.toLowerCase();
       const tokens = titleLow.split(/\s+/).filter((w) => w.length > 3);
@@ -281,105 +489,321 @@
         const price = S.formatServicePrice(s);
         const del = s.deliverables && s.deliverables.length ? ` Includes: ${s.deliverables.slice(0, 3).join(', ')}.` : '';
         const dur = s.duration ? ` Duration: ${s.duration}.` : '';
-        return `${s.title} is ${price}.${dur}${del} Click "${s.buyLabel || 'Buy now'}" on the card to reserve it directly.`;
+        return `${s.title} is ${price}.${dur}${del} Click "View details" for full deliverables or "${s.buyLabel || 'Buy now'}" to reserve it right away.`;
       }
     }
 
-    // 3. List all services & prices.
+    // 4. List all services & prices
     if (/service|offer|package|catalog|list|what do you do|sell|price|cost|rate|fee|how much/.test(q)) {
       if (services.length) {
         const summary = services
           .slice(0, 5)
           .map((s) => `${s.title} (${S.formatServicePrice(s)}${s.duration ? ', ' + s.duration : ''})`)
           .join(' · ');
-        return `Here are ${first}'s current offers: ${summary}. Click "Buy now" on any service card to check out on this page, or ask me about a specific one!`;
+        return `Current offers: ${summary}. Tap "View details" on any service card to inspect everything included, or "Buy now" for instant checkout.`;
       }
     }
 
-    // 4. Recommend the right service.
+    // 5. Recommend the right service
     if (/recommend|best|which|fit|right for me|start|choose|compare/.test(q)) {
       if (services.length >= 2) {
         const intro = services.find((s) => s.priceType === 'free') || services.slice().sort((a, b) => a.priceAmount - b.priceAmount)[0];
         const flag = services.find((s) => s.featured) || services[0];
         if (intro && flag && intro.id !== flag.id) {
-          return `If you're just getting started, begin with "${intro.title}" (${S.formatServicePrice(intro)}). If you want the full transformation, "${flag.title}" (${S.formatServicePrice(flag)}) is the most popular choice.`;
+          return `New visitors typically start with "${intro.title}" (${S.formatServicePrice(intro)}), while clients ready for complete implementation pick "${flag.title}" (${S.formatServicePrice(flag)}).`;
         }
       }
       if (services.length === 1) {
-        return `"${services[0].title}" (${S.formatServicePrice(services[0])}) is the best place to start. You can reserve it right from the Services section.`;
+        return `"${services[0].title}" (${S.formatServicePrice(services[0])}) is the best place to start right from the Services section.`;
       }
     }
 
-    // 5. Credentials / experience / portfolio.
-    if (/credential|award|experience|certif|work|sample|portfolio|case stud/.test(q)) {
+    // 6. Credentials / process / work
+    if (/credential|award|experience|certif|work|sample|portfolio|case stud|process|step/.test(q)) {
       const parts = [];
-      if (p.yearsExp) parts.push(`${p.yearsExp} of experience`);
-      if (Array.isArray(p.credentials) && p.credentials.length) {
-        parts.push(`Credentials: ${p.credentials.slice(0, 3).map((c) => c.label).join(', ')}`);
-      }
+      if (p.yearsExp) parts.push(`${p.yearsExp} experience`);
       if (Array.isArray(p.portfolioItems) && p.portfolioItems.length) {
-        parts.push(`${p.portfolioItems.length} featured case stud${p.portfolioItems.length === 1 ? 'y' : 'ies'} listed above`);
+        parts.push(`${p.portfolioItems.length} featured case stud${p.portfolioItems.length === 1 ? 'y' : 'ies'}`);
       }
-      if (parts.length) return parts.join('. ') + '. Click any project card to read the full case study.';
+      if (Array.isArray(p.processSteps) && p.processSteps.length) {
+        parts.push(`a ${p.processSteps.length}-step collaboration roadmap below`);
+      }
+      if (parts.length) return `This page highlights ${parts.join(', ')}. Click any case study card to inspect the full brief and measurable outcome.`;
     }
 
-    // 6. Availability / response time / booking.
+    // 7. Availability / booking
     if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
-      return `${p.availabilityStatus || 'Currently accepting new clients'} (next opening: ${p.nextOpening || 'soon'}). ${p.responseTime || 'Replies quickly'}. Click "Buy now" on any service or use the discovery call form at the bottom.`;
+      return `${p.availabilityStatus || 'Accepting new projects'} (next opening: ${p.nextOpening || 'this week'}). ${p.responseTime || 'Fast direct response'}. Click "Buy now" on any service or use the discovery call form below.`;
     }
 
-    // 7. Fall back to existing platform reply logic if present.
-    if (typeof window.smartCreatorReply === 'function') {
+    if (typeof window.smartCreatorReply === 'function' && !isBp) {
       return window.smartCreatorReply(question, p);
     }
-    return `Great question — ${first} can help you personally. Scroll down to book a quick discovery call or click "Buy now" on any service.`;
+    return `You can inspect any service via "View details", watch any YouTube walkthrough on-page, or message ${first} using the booking form at the bottom.`;
   };
 
+  /* ---------------- Blueprint Live Demo Builder (Zero Personal Names) ---------------- */
+  function buildBlueprintDemoCreator() {
+    const processSteps = S.defaultProcessSteps();
+    const svc1Img = makeArtDataUri(0, 'Service Package 01', 'Flagship 1:1 Program · Hero Cover');
+    const svc2Img = makeArtDataUri(1, 'Service Package 02', 'Focused Audit & Strategy Roadmap');
+    const svc3Img = makeArtDataUri(2, 'Service Package 03', 'Live Cohort & Practical Toolkit');
+    const svc4Img = makeArtDataUri(3, 'Service Package 04', 'Free Discovery Call Slot');
+
+    return {
+      isBlueprint: true,
+      username: 'live-demo-blueprint',
+      name: '[Your Name / Studio]',
+      role: '[Your Role / Specialty]',
+      location: '[City, Country]',
+      currency: 'USD',
+      phoneCode: '+1',
+      availabilityStatus: 'Availability Badge · e.g. Open for 3 clients',
+      nextOpening: 'Next Opening Slot',
+      responseTime: 'Reply Speed (e.g. Under 2 hrs)',
+      botLanguages: '[Your Spoken Languages]',
+      clientsHelped: '120+',
+      yearsExp: '6+ yrs',
+      headline: 'Your clear value headline goes here, explaining the outcome you deliver.',
+      about: 'This interactive layout shows how your creator storefront looks to every visitor: intro video in the hero, image-backed services, case studies, clear workflow, client outcomes, and direct checkout.',
+      whatsapp: '',
+      instagram: 'https://instagram.com',
+      youtube: 'https://youtube.com',
+      linkedin: 'https://linkedin.com',
+      website: 'https://example.com',
+      calendar: '',
+      avatarUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#B45309"/></linearGradient></defs><rect width="120" height="120" fill="url(#av)"/><circle cx="60" cy="44" r="19" fill="#FAF6EF" fill-opacity="0.92"/><path d="M24 108 C28 79 44 70 60 70 C76 70 92 79 96 108 Z" fill="#FAF6EF" fill-opacity="0.92"/></svg>`),
+      services: [
+        {
+          id: 'bp_svc_1',
+          title: 'Service Package 01 · Flagship Program',
+          category: 'Core Offer',
+          imageUrl: svc1Img,
+          idealFor: 'Clients looking for complete, end-to-end execution and ongoing weekly support.',
+          shortDesc: 'Primary signature package card showcasing cover photography, clear deliverables, and instant checkout.',
+          deliverables: [
+            'Weekly 1:1 strategy & review sessions',
+            'Custom action roadmap tailored to your goals',
+            'Direct messaging support between calls',
+            'Shared progress tracker & templates',
+          ],
+          priceType: 'fixed',
+          priceAmount: 499,
+          currency: 'USD',
+          duration: '8 weeks',
+          timeline: 'Onboarding within 48 hours of checkout',
+          spotsLabel: '3 slots open',
+          note: 'Reschedule before kickoff at no extra cost. Full scope reviewed together on Day 1.',
+          buyLabel: 'Buy now',
+          featured: true,
+          active: true,
+          sortOrder: 0,
+        },
+        {
+          id: 'bp_svc_2',
+          title: 'Service Package 02 · Focused Audit',
+          category: 'Advisory',
+          imageUrl: svc2Img,
+          idealFor: 'Visitors who want a quick, high-impact diagnostic before a larger engagement.',
+          shortDesc: 'Entry paid offer with clear scope, fixed turnaround time, and instant booking.',
+          deliverables: [
+            '90-minute live teardown & audit call',
+            'Recorded walkthrough video for your team',
+            'Prioritized 30-day action checklist',
+          ],
+          priceType: 'fixed',
+          priceAmount: 149,
+          currency: 'USD',
+          duration: '90 min',
+          timeline: '48h prep + recorded debrief',
+          spotsLabel: 'This week',
+          note: 'Includes 7-day async follow-up Q&A after the session.',
+          buyLabel: 'Buy now',
+          featured: false,
+          active: true,
+          sortOrder: 1,
+        },
+        {
+          id: 'bp_svc_3',
+          title: 'Service Package 03 · Group Sprint',
+          category: 'Workshop',
+          imageUrl: svc3Img,
+          idealFor: 'Learners and teams wanting live training, templates, and guided implementation.',
+          shortDesc: 'Scalable workshop or cohort offer with seat availability and instant digital delivery.',
+          deliverables: [
+            'Live interactive implementation session',
+            'Lifetime access to video replay',
+            'Downloadable templates & worksheets',
+          ],
+          priceType: 'fixed',
+          priceAmount: 79,
+          currency: 'USD',
+          duration: '2 hours live',
+          timeline: 'Next cohort starting soon',
+          spotsLabel: '10 seats left',
+          note: 'Replay and templates unlocked immediately after confirmation.',
+          buyLabel: 'Grab a seat',
+          featured: false,
+          active: true,
+          sortOrder: 2,
+        },
+        {
+          id: 'bp_svc_4',
+          title: 'Service Package 04 · Intro Discovery Call',
+          category: 'Intro call',
+          imageUrl: svc4Img,
+          idealFor: 'Prospective clients who want to clarify fit before choosing a paid service.',
+          shortDesc: 'Zero-friction free call option captured directly into your dashboard Leads & Orders list.',
+          deliverables: [
+            '20-minute 1:1 clarity call',
+            'Honest recommendation on best-fit package',
+            'Clear next steps with zero obligation',
+          ],
+          priceType: 'free',
+          priceAmount: 0,
+          currency: 'USD',
+          duration: '20 min',
+          timeline: 'Instant slot confirmation',
+          spotsLabel: 'Open',
+          note: 'Booked leads appear immediately inside your Creator Workspace.',
+          buyLabel: 'Book free call',
+          featured: false,
+          active: true,
+          sortOrder: 3,
+        },
+      ],
+      videos: [
+        {
+          id: 'bp_vid_1',
+          videoId: 'blueprint_v1',
+          youtubeUrl: '',
+          thumbUrl: makeArtDataUri(1, 'Featured Video 01', 'Paste Any YouTube URL in Dashboard'),
+          title: 'Featured Intro Video · How This Methodology Works',
+          description: 'Paste any YouTube watch, Shorts, or share link in your dashboard to pin your intro video directly inside the hero.',
+          category: 'Introduction',
+          duration: '3:20',
+          linkedServiceId: 'bp_svc_1',
+          featured: true,
+          active: true,
+          sortOrder: 0,
+        },
+        {
+          id: 'bp_vid_2',
+          videoId: 'blueprint_v2',
+          thumbUrl: makeArtDataUri(0, 'Video Gallery Slot 02', 'Case Walkthrough & Visual Proof'),
+          title: 'Video 02 · Inside a Real Project Deliverable',
+          description: 'Link any gallery video straight to its matching service so viewers can move from watching to buying in one tap.',
+          category: 'Walkthrough',
+          duration: '5:45',
+          linkedServiceId: 'bp_svc_2',
+          featured: false,
+          active: true,
+          sortOrder: 1,
+        },
+        {
+          id: 'bp_vid_3',
+          videoId: 'blueprint_v3',
+          thumbUrl: makeArtDataUri(2, 'Video Gallery Slot 03', 'Client Answers & Onboarding Preview'),
+          title: 'Video 03 · What Happens After You Book',
+          description: 'Build immediate trust by showing new visitors your process, communication style, and studio setup on video.',
+          category: 'Overview',
+          duration: '4:10',
+          linkedServiceId: 'bp_svc_4',
+          featured: false,
+          active: true,
+          sortOrder: 2,
+        },
+      ],
+      portfolioItems: [
+        {
+          id: 'bp_work_1',
+          title: 'Case Study Slot 01 · Measurable Client Transformation',
+          category: 'Transformation',
+          client: 'Client Industry Sector',
+          year: '2026',
+          imageUrl: makeArtDataUri(1, 'Case Study 01', 'Upload Cover Photo or Use Metric Card'),
+          metrics: '+180% Outcome Metric',
+          coverTone: 'ink',
+          summary: 'Showcase project covers, before-and-after metrics, and a clickable modal with challenge & outcome details.',
+          challenge: 'Explain the client bottleneck before starting — unclear positioning, inconsistent workflow, or stalled growth.',
+          outcome: 'Detail concrete deliverables shipped and the measurable result achieved within the agreed timeline.',
+          externalUrl: '',
+        },
+        {
+          id: 'bp_work_2',
+          title: 'Case Study Slot 02 · Strategy & Delivery System',
+          category: 'Consulting',
+          client: 'Growth Team Sector',
+          year: '2026',
+          imageUrl: makeArtDataUri(0, 'Case Study 02', 'Click to Open Full Case Modal'),
+          metrics: '10 Weeks · Live Launch',
+          coverTone: 'sand',
+          summary: 'Every portfolio item opens in a structured lightbox with a direct button to book a similar engagement.',
+          challenge: 'Summarize constraints, timeline targets, and what needed restructuring first.',
+          outcome: 'Highlight lasting improvements the client continues to benefit from after handoff.',
+          externalUrl: '',
+        },
+        {
+          id: 'bp_work_3',
+          title: 'Case Study Slot 03 · Creative Portfolio Showcase',
+          category: 'Execution',
+          client: 'Independent Brand',
+          year: '2026',
+          imageUrl: makeArtDataUri(3, 'Case Study 03', 'Filterable by Project Category'),
+          metrics: '4.8x ROI Achieved',
+          coverTone: 'amber',
+          summary: 'Filterable work categories keep multi-disciplinary portfolios organized without visual clutter.',
+          challenge: 'Describe the initial baseline and key technical or creative hurdles.',
+          outcome: 'Present verified metrics and tangible business impact clearly.',
+          externalUrl: '',
+        },
+      ],
+      credentials: [
+        { id: 'c1', label: 'Credential Slot 01', detail: 'Certification or Accreditation' },
+        { id: 'c2', label: 'Track Record 02', detail: 'Years of Practice & Clients Served' },
+        { id: 'c3', label: 'Featured In 03', detail: 'Publication, Podcast, or Award' },
+        { id: 'c4', label: 'Specialty Focus 04', detail: 'Core Method or Niche Expertise' },
+      ],
+      processSteps,
+      resultsList: [
+        { outcome: 'Testimonial Quote 01 — Replace with a verified client review describing their before state, your process, and the outcome achieved.', client: 'Client Role · Industry Sector', timeframe: '8 weeks' },
+        { outcome: 'Testimonial Quote 02 — Visitors see social proof immediately after reviewing your services, videos, and step-by-step workflow.', client: 'Founder Role · Advisory Client', timeframe: '90-day sprint' },
+        { outcome: 'Testimonial Quote 03 — Concise outcome-driven quotes build confidence right before visitors reach the FAQ and booking section.', client: 'Client Category · Program 01', timeframe: '6 weeks' },
+      ],
+      guarantees: S.defaultGuarantees(),
+      customQa: [
+        { q: 'How does a visitor buy a service on this page?', a: 'Clicking Buy Now on any service opens the on-page checkout modal. Orders record buyer contact details, service purchased, amount, and payment method straight into your dashboard.' },
+        { q: 'Can a creator add, edit, or delete services and images anytime?', a: 'Yes — inside your dashboard Services & portfolio tab, you can upload device photos or paste URLs, add unlimited services, reorder, hide, edit, or safely delete any offer.' },
+        { q: 'How do YouTube videos get added to the portfolio?', a: 'Paste any YouTube watch, Shorts, or share link inside the YouTube Videos manager. Enpage extracts the thumbnail automatically, plays the video cleanly in a lightbox, and can pin one featured video in the hero.' },
+        { q: 'Does this blueprint contain real personal names?', a: 'No — the Live Demo uses clean structural labels only so you can inspect the exact layout, hierarchy, and interactive flows clearly.' },
+      ],
+    };
+  }
+
   /* ==========================================================================
-     PART 1: PUBLIC CREATOR PORTFOLIO PAGE (creator.html / creator/index.html)
+     PART 1: SHARED PORTFOLIO RENDERER (Public Creator Page & Blueprint Live Demo)
      ========================================================================== */
-  async function initCreatorPortfolio() {
-    const root = $('creatorRoot');
-    if (!root) return;
-
-    const params = new URLSearchParams(location.search);
-    const u = S.slugify(params.get('u') || '');
-    const deepServiceId = params.get('service') || '';
-    const page = await S.getCreator(u);
-
-    if (!page) {
-      document.querySelector('footer')?.remove();
-      const btn = $('chatBtn');
-      if (btn) btn.style.display = 'none';
-      root.innerHTML = `
-        <section class="pf-empty-wrap">
-          <div class="wrap">
-            <div class="logo" style="font-size:30px;margin-bottom:14px">En<span style="color:#C2410C">page</span></div>
-            <h1 class="serif">This portfolio isn’t live yet.</h1>
-            <p class="lead" style="margin:14px auto 26px">Check the link you received, or head back to Enpage to create your own portfolio page.</p>
-            <a class="btn btn-clay" href="${esc(siteUrl('signin/'))}">Create your Enpage</a>
-          </div>
-        </section>`;
-      return;
-    }
-
-    // Record real live page view (session deduped, source & device tagged).
-    await S.recordPageView(page.username, { serviceId: deepServiceId });
-
-    window.__creator = page;
-    document.title = `${page.name} — ${page.role || 'Portfolio'}`;
-    if ($('chatHeadName')) {
-      $('chatHeadName').textContent = `${page.name.split(' ')[0]}'s assistant`;
-    }
+  async function renderPortfolioInto(root, rawPage, options) {
+    if (!root || !rawPage) return;
+    const opts = options || {};
+    const isBp = Boolean(opts.isBlueprint);
+    const deepServiceId = opts.deepServiceId || '';
+    const page = rawPage;
 
     const activeServices = (page.services || [])
       .filter((s) => s.active !== false)
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    const activeVideos = (page.videos || [])
+      .filter((v) => v.active !== false)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    const featuredVideo = activeVideos.find((v) => v.featured) || activeVideos[0] || null;
     const portfolioItems = Array.isArray(page.portfolioItems) ? page.portfolioItems : [];
     const credentials = Array.isArray(page.credentials) ? page.credentials : [];
     const guarantees = Array.isArray(page.guarantees) ? page.guarantees : S.defaultGuarantees();
+    const processSteps = Array.isArray(page.processSteps) && page.processSteps.length ? page.processSteps : S.defaultProcessSteps();
     const resList = !page.noResults && Array.isArray(page.resultsList) ? page.resultsList.filter((r) => r && r.outcome) : [];
-    const initials = page.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'E';
+    const firstName = isBp ? 'the creator' : (page.name.split(/\s+/)[0] || 'Creator');
+    const initials = isBp ? 'EP' : (page.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'E');
     const loc = page.location || page.city || page.countryName || '';
 
     const socialLinks = [
@@ -387,10 +811,9 @@
       page.youtube && `<a href="${esc(safeHttpUrl(page.youtube))}" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></a>`,
       page.linkedin && `<a href="${esc(safeHttpUrl(page.linkedin))}" target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 11v5M8 8v.01M12 16v-5m0 2c0-1.5 4-2 4 1v2"/></svg></a>`,
       page.website && `<a href="${esc(safeHttpUrl(page.website))}" target="_blank" rel="noopener" aria-label="Website"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>`,
-      page.whatsapp && `<a href="${esc(waUrl(page.whatsapp, `Hi ${page.name.split(' ')[0]}, I saw your portfolio on Enpage and would love to connect.`))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.5 9.2c.2-.5.6-.6 1-.3l.8.8c.2.2.2.6 0 .8l-.5.5c.6 1 1.4 1.8 2.4 2.4l.5-.5c.2-.2.6-.2.8 0l.8.8c.3.3.2.8-.2 1-.6.4-1.5.5-2.4.1-1.6-.7-3.4-2.5-4.1-4.1-.4-.9-.3-1.8.1-2.4z"/></svg></a>`,
+      page.whatsapp && `<a href="${esc(waUrl(page.whatsapp, `Hi ${firstName}, I saw your portfolio on Enpage and would love to connect.`))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.5 9.2c.2-.5.6-.6 1-.3l.8.8c.2.2.2.6 0 .8l-.5.5c.6 1 1.4 1.8 2.4 2.4l.5-.5c.2-.2.6-.2.8 0l.8.8c.3.3.2.8-.2 1-.6.4-1.5.5-2.4.1-1.6-.7-3.4-2.5-4.1-4.1-.4-.9-.3-1.8.1-2.4z"/></svg></a>`,
     ].filter(Boolean).join('');
 
-    // Build FAQ items from creator customQa + helpful core items
     const faqs = [];
     if (Array.isArray(page.customQa)) {
       page.customQa.forEach((item) => {
@@ -403,24 +826,56 @@
     if (faqs.length === 0) {
       faqs.push(
         { q: 'How do I book or buy a service?', a: 'Select any service above and click Buy now to enter your details and confirm your spot. You will receive an order reference right away.' },
-        { q: 'What happens after I place an order?', a: `${page.name.split(' ')[0]} receives your order details immediately and follows up (${page.responseTime || 'promptly'}) with kickoff steps and schedule.` },
-        { q: 'Not sure which option is right for me?', a: 'Send a quick note using the discovery call form below or ask the assistant in the bottom corner.' }
+        { q: 'What happens after I place an order?', a: `${firstName} receives your order details immediately and follows up (${page.responseTime || 'promptly'}) with kickoff steps and schedule.` },
+        { q: 'Not sure which option is right for me?', a: 'Click View details on any service card, or send a quick note using the discovery call form below.' }
       );
     }
 
     const svcCategories = ['All', ...new Set(activeServices.map((s) => s.category || 'Core'))];
+    const vidCategories = ['All', ...new Set(activeVideos.map((v) => v.category || 'Walkthrough'))];
     const workCategories = ['All', ...new Set(portfolioItems.map((it) => it.category || 'Case study'))];
 
-    const ordersCount = (await S.listOrders(page.username)).length;
+    const ordersCount = isBp ? 0 : (await S.listOrders(page.username)).length;
     const statsItems = [
-      { value: String(activeServices.length || 0), label: 'Active services' },
-      { value: String(portfolioItems.length || resList.length || 0), label: portfolioItems.length ? 'Case studies' : 'Client wins' },
+      { value: String(activeServices.length || 0), label: isBp ? 'Service packages' : 'Active services' },
+      { value: String(activeVideos.length || portfolioItems.length || 0), label: activeVideos.length ? 'Video walkthroughs' : portfolioItems.length ? 'Case studies' : 'Featured offers' },
       { value: page.clientsHelped || (ordersCount > 0 ? String(ordersCount) : page.yearsExp || '1:1'), label: page.clientsHelped ? 'Clients served' : ordersCount > 0 ? 'Orders completed' : page.yearsExp ? 'Experience' : 'Personal attention' },
       { value: page.nextOpening || 'This week', label: 'Next availability' },
     ];
 
+    const jumpLinks = [
+      ['#services', 'Services'],
+      activeVideos.length && ['#videos', 'Videos'],
+      portfolioItems.length && ['#work', 'Selected work'],
+      ['#process', 'Process'],
+      (resList.length || page.results) && ['#results', 'Results'],
+      ['#faq', 'FAQ'],
+      ['#book', 'Book call'],
+    ].filter(Boolean);
+
+    const videoThumbSrc = (v) => {
+      if (v.thumbUrl) return v.thumbUrl;
+      if (v.videoId && !v.videoId.startsWith('blueprint_')) return S.youTubeThumb(v.videoId);
+      return makeArtDataUri(1, v.title || 'YouTube Video', v.category || 'Video Showcase');
+    };
+
+    const avatarHtml = page.avatarUrl
+      ? `<div class="pf-avatar pf-avatar-img"><img src="${esc(safeHttpUrl(page.avatarUrl))}" alt="${esc(page.name)}" referrerpolicy="no-referrer"></div>`
+      : `<div class="pf-avatar">${esc(initials)}</div>`;
+
     root.innerHTML = `
-      <!-- 1. Editorial Hero Split -->
+      ${isBp ? `
+      <div class="pf-bp-banner">
+        <div class="wrap pf-bp-banner-in">
+          <div>
+            <b>Interactive Portfolio Blueprint</b>
+            <span>Full creator page structure with nameless labels — explore video playback, service details, and Buy Now checkout.</span>
+          </div>
+          <a class="btn btn-clay pf-bp-cta" href="${esc(siteUrl('signin/#up'))}">Create yours →</a>
+        </div>
+      </div>` : ''}
+
+      <!-- 1. Editorial Hero Split + Featured Intro Video -->
       <header class="pf-hero">
         <div class="wrap">
           <div class="pf-hero-grid">
@@ -431,7 +886,7 @@
                 ${page.availabilityStatus ? `<span class="pf-meta-sep-avail" aria-hidden="true">·</span><span class="pf-avail-text">${esc(page.availabilityStatus)}</span>` : ''}
               </div>
               <h1>${esc(page.headline || page.name)}</h1>
-              <p class="pf-lead">${esc(page.about || `Explore services, past work, and book directly with ${page.name}.`)}</p>
+              <p class="pf-lead">${esc(page.about || `Explore services, videos, past work, and book directly with ${page.name}.`)}</p>
               <div class="pf-hero-actions">
                 <a class="btn btn-clay" href="#services">Explore services</a>
                 <a class="btn btn-ghost" href="${page.calendar ? esc(safeHttpUrl(page.calendar)) : '#book'}" ${page.calendar ? 'target="_blank" rel="noopener"' : ''}>Book a discovery call</a>
@@ -439,26 +894,43 @@
               ${socialLinks ? `<div class="creator-links pf-socials">${socialLinks}</div>` : ''}
             </div>
 
-            <aside class="pf-identity-card">
-              <div class="pf-id-top">
-                <div class="pf-avatar">${esc(initials)}</div>
-                <div>
-                  <h2 class="serif">${esc(page.name)}</h2>
-                  <p>${esc(page.role || 'Independent specialist')}${loc ? ' · ' + esc(loc) : ''}</p>
+            <div class="pf-hero-media-col">
+              <aside class="pf-identity-card">
+                <div class="pf-id-top">
+                  ${avatarHtml}
+                  <div>
+                    <h2 class="serif">${esc(page.name)}</h2>
+                    <p>${esc(page.role || 'Independent specialist')}${loc ? ' · ' + esc(loc) : ''}</p>
+                  </div>
                 </div>
-              </div>
-              <dl class="pf-id-facts">
-                <div><dt>Availability</dt><dd>${esc(page.availabilityStatus || 'Open for clients')}</dd></div>
-                <div><dt>Next opening</dt><dd>${esc(page.nextOpening || 'This week')}</dd></div>
-                <div><dt>Response time</dt><dd>${esc(page.responseTime || 'Within 2 hours')}</dd></div>
-                ${page.botLanguages ? `<div><dt>Languages</dt><dd>${esc(page.botLanguages)}</dd></div>` : ''}
-              </dl>
-              <div class="pf-id-cta">
-                ${page.whatsapp
-                  ? `<a class="pf-text-link" href="${esc(waUrl(page.whatsapp, `Hi ${page.name.split(' ')[0]}, I'd like to enquire about working together.`))}" target="_blank" rel="noopener">Message on WhatsApp →</a>`
-                  : `<a class="pf-text-link" href="#book">Start a conversation →</a>`}
-              </div>
-            </aside>
+                <dl class="pf-id-facts">
+                  <div><dt>Availability</dt><dd>${esc(page.availabilityStatus || 'Open for clients')}</dd></div>
+                  <div><dt>Next opening</dt><dd>${esc(page.nextOpening || 'This week')}</dd></div>
+                  <div><dt>Response time</dt><dd>${esc(page.responseTime || 'Within 2 hours')}</dd></div>
+                  ${page.botLanguages ? `<div><dt>Languages</dt><dd>${esc(page.botLanguages)}</dd></div>` : ''}
+                </dl>
+                <div class="pf-id-cta">
+                  ${page.whatsapp
+                    ? `<a class="pf-text-link" href="${esc(waUrl(page.whatsapp, `Hi ${firstName}, I'd like to enquire about working together.`))}" target="_blank" rel="noopener">Message on WhatsApp →</a>`
+                    : `<a class="pf-text-link" href="#book">Start a conversation →</a>`}
+                </div>
+              </aside>
+
+              ${featuredVideo ? `
+              <button type="button" class="pf-hero-video" data-play-vid="${esc(featuredVideo.id)}" aria-label="Watch featured video: ${esc(featuredVideo.title)}">
+                <img src="${esc(videoThumbSrc(featuredVideo))}" alt="${esc(featuredVideo.title)}" referrerpolicy="no-referrer">
+                <span class="pf-hero-video-scrim" aria-hidden="true"></span>
+                <span class="pf-hero-video-ui">
+                  <span class="pf-play-circle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+                  </span>
+                  <span class="pf-hv-text">
+                    <small>Featured video${featuredVideo.duration ? ' · ' + esc(featuredVideo.duration) : ''}</small>
+                    <b>${esc(featuredVideo.title)}</b>
+                  </span>
+                </span>
+              </button>` : ''}
+            </div>
           </div>
 
           <!-- Full-width 4-metric proof strip -->
@@ -472,7 +944,14 @@
         </div>
       </header>
 
-      <!-- 2. Credentials, Awards & Featured-In Strip -->
+      <!-- 2. Quick Section Jump Bar -->
+      <nav class="pf-jump-bar" aria-label="Portfolio sections">
+        <div class="wrap pf-jump-in">
+          ${jumpLinks.map(([href, label], idx) => `<a href="${href}" class="${idx === 0 ? 'on' : ''}">${esc(label)}</a>`).join('')}
+        </div>
+      </nav>
+
+      <!-- 3. Credentials, Awards & Featured-In Strip -->
       ${credentials.length ? `
       <section class="pf-cred-band" aria-label="Credentials and recognition">
         <div class="wrap">
@@ -489,34 +968,52 @@
         </div>
       </section>` : ''}
 
-      <!-- 3. Multi-Service Storefront -->
+      <!-- 4. Image-Backed Multi-Service Storefront -->
       <section id="services" class="pf-section">
         <div class="wrap">
           <div class="pf-sec-head">
             <div>
-              <div class="kicker">Services</div>
+              <div class="kicker">Services &amp; packages</div>
               <h2>Ways we can <em>work together.</em></h2>
-              <p class="pf-sec-sub">Pick the package that fits your goal. Transparent pricing, clear deliverables, and instant checkout right on this page.</p>
+              <p class="pf-sec-sub">Inspect what’s included in each offer, compare timelines, and check out directly on this page.</p>
             </div>
             ${svcCategories.length > 2 ? `
               <div class="pf-filter-bar" id="svcFilterBar" role="tablist" aria-label="Filter services">
                 ${svcCategories.map((cat, idx) => `<button type="button" role="tab" class="${idx === 0 ? 'on' : ''}" data-svc-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}
               </div>` : ''}
           </div>
-
           <div class="pf-services-grid" id="pfServicesGrid"></div>
         </div>
       </section>
 
-      <!-- 4. Portfolio Work Samples & Case Studies Bento Grid -->
+      <!-- 5. Watch & Learn — YouTube Video Gallery -->
+      ${activeVideos.length ? `
+      <section id="videos" class="pf-section pf-section-alt">
+        <div class="wrap">
+          <div class="pf-sec-head">
+            <div>
+              <div class="kicker">Watch &amp; learn</div>
+              <h2>Videos &amp; <em>walkthroughs.</em></h2>
+              <p class="pf-sec-sub">${isBp ? 'Paste any YouTube link in your dashboard — thumbnails extract automatically and play smoothly inside an on-page player.' : 'Watch short walkthroughs and insights right on this page before you book.'}</p>
+            </div>
+            ${vidCategories.length > 2 ? `
+              <div class="pf-filter-bar" id="vidFilterBar" role="tablist" aria-label="Filter videos">
+                ${vidCategories.map((cat, idx) => `<button type="button" role="tab" class="${idx === 0 ? 'on' : ''}" data-vid-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}
+              </div>` : ''}
+          </div>
+          <div class="pf-video-grid" id="pfVideoGrid"></div>
+        </div>
+      </section>` : ''}
+
+      <!-- 6. Portfolio Work Samples & Case Studies Bento Grid -->
       ${portfolioItems.length ? `
-      <section id="work" class="pf-section pf-section-alt">
+      <section id="work" class="pf-section ${activeVideos.length ? '' : 'pf-section-alt'}">
         <div class="wrap">
           <div class="pf-sec-head">
             <div>
               <div class="kicker">Selected work</div>
               <h2>Portfolio &amp; <em>case studies.</em></h2>
-              <p class="pf-sec-sub">Click any project to inspect the brief, approach, and measurable outcome.</p>
+              <p class="pf-sec-sub">Click any project to inspect the brief, visual showcase, approach, and measurable outcome.</p>
             </div>
             ${workCategories.length > 2 ? `
               <div class="pf-filter-bar" id="workFilterBar" role="tablist" aria-label="Filter work">
@@ -527,7 +1024,28 @@
         </div>
       </section>` : ''}
 
-      <!-- 5. Dark Editorial Client Results & Testimonials -->
+      <!-- 7. Process Roadmap ("How we work together") -->
+      <section id="process" class="pf-section pf-section-alt">
+        <div class="wrap">
+          <div class="pf-sec-head">
+            <div>
+              <div class="kicker">How it works</div>
+              <h2>Simple process. <em>Clear timeline.</em></h2>
+              <p class="pf-sec-sub">What happens from the moment you select a service or discovery call through final results.</p>
+            </div>
+          </div>
+          <div class="pf-process-grid">
+            ${processSteps.map((st, idx) => `
+              <div class="pf-proc-card">
+                <div class="pf-proc-num serif tabular">${esc(st.step || String(idx + 1).padStart(2, '0'))}</div>
+                <h3>${esc(st.title)}</h3>
+                <p>${esc(st.detail)}</p>
+              </div>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Dark Editorial Client Results & Testimonials -->
       ${(resList.length || page.results) ? `
       <section id="results" class="pf-section dark">
         <div class="wrap">
@@ -545,7 +1063,7 @@
         </div>
       </section>` : ''}
 
-      <!-- 6. FAQs & Trust Guarantees -->
+      <!-- 9. FAQs & Trust Guarantees -->
       <section id="faq" class="pf-section">
         <div class="wrap">
           <div class="pf-faq-layout">
@@ -578,14 +1096,14 @@
         </div>
       </section>
 
-      <!-- 7. Quick Discovery Call & Enquiry -->
+      <!-- 10. Quick Discovery Call & Enquiry -->
       <section id="book" class="pf-section pf-section-alt">
         <div class="wrap">
           <div class="pf-book-grid">
             <div>
               <div class="kicker">Discovery call</div>
               <h2>Prefer to talk <em>first?</em></h2>
-              <p class="pf-sec-sub">Share a quick note about your goals and ${esc(page.name.split(' ')[0])} will reach out with the best fit and available times.</p>
+              <p class="pf-sec-sub">${isBp ? 'Visitors who prefer a quick conversation before paying can pick a service interest and send their enquiry directly to your Leads list.' : `Share a quick note about your goals and ${esc(firstName)} will reach out with the best fit and available times.`}</p>
               <div class="pf-book-facts">
                 <div><b>Response:</b> ${esc(page.responseTime || 'Within 2 hours')}</div>
                 <div><b>Next opening:</b> ${esc(page.nextOpening || 'This week')}</div>
@@ -620,15 +1138,171 @@
                 <label for="pfLmsg">Tell me about your goal</label>
                 <textarea id="pfLmsg" rows="3" placeholder="What outcome are you aiming for and when would you like to start?"></textarea>
               </div>
-              <button type="submit" class="btn btn-clay pf-submit-btn">Send enquiry</button>
+              <button type="submit" class="btn btn-clay pf-submit-btn">${isBp ? 'Preview enquiry submission' : 'Send enquiry'}</button>
               <div id="pfLeadStatus" class="pf-form-status" role="status"></div>
             </form>
           </div>
         </div>
       </section>
+
+      <!-- 11. Sticky Mobile Action Bar (Single sleek bar <= 56px) -->
+      <div class="pf-mob-cta-bar" id="pfMobBar" aria-label="Quick actions">
+        <a href="#services" class="btn btn-clay pf-mob-btn-main">Explore services</a>
+        <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Book call</a>
+        <button type="button" class="pf-mob-chat-btn" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
+      </div>
     `;
 
-    // Render services grid with category filtering
+    // Wire Sticky Mobile Chat button & hide near booking/footer
+    const mobChatBtn = $('pfMobChatBtn');
+    if (mobChatBtn) {
+      mobChatBtn.onclick = () => {
+        if (typeof window.toggleChat === 'function') window.toggleChat();
+      };
+    }
+    const mobBar = $('pfMobBar');
+    const bookEl = $('book');
+    if (mobBar && bookEl && 'IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        const hide = entries.some((e) => e.isIntersecting);
+        mobBar.classList.toggle('is-hidden', hide);
+      }, { threshold: 0.15 }).observe(bookEl);
+    }
+
+    // Quick Section Jump Bar active highlight via IntersectionObserver
+    const jumpAnchors = [...root.querySelectorAll('.pf-jump-bar a')];
+    if (jumpAnchors.length && 'IntersectionObserver' in window) {
+      const secIds = jumpAnchors.map((a) => a.getAttribute('href').slice(1));
+      const secObserver = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            jumpAnchors.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+          }
+        });
+      }, { rootMargin: '-30% 0px -55% 0px', threshold: 0.05 });
+      secIds.forEach((id) => {
+        const el = $(id);
+        if (el) secObserver.observe(el);
+      });
+    }
+
+    // Service Card Cover Helper
+    const serviceCoverHtml = (s, idx) => {
+      const src = s.imageUrl ? safeHttpUrl(s.imageUrl) : makeArtDataUri(idx, s.category || 'Service', s.title);
+      return `
+        <button type="button" class="pf-svc-media" data-detail-id="${esc(s.id)}" aria-label="View details for ${esc(s.title)}">
+          <img src="${esc(src)}" alt="${esc(s.title)}" loading="lazy" referrerpolicy="no-referrer">
+        </button>`;
+    };
+
+    // Open Service Detail Modal before Checkout
+    const openServiceDetailModal = (svc) => {
+      const price = S.formatServicePrice(svc);
+      const coverSrc = svc.imageUrl ? safeHttpUrl(svc.imageUrl) : makeArtDataUri(svc.sortOrder || 0, svc.category || 'Service', svc.title);
+      const metaParts = [svc.category, svc.duration, svc.spotsLabel].filter(Boolean);
+      const shareHref = isBp ? siteUrl('demo/') : siteUrl(`creator/?u=${page.username}&service=${encodeURIComponent(svc.id)}`);
+
+      openModal({
+        kicker: metaParts.join(' · ') || 'Service details',
+        title: svc.title,
+        size: 'lg',
+        bodyHtml: `
+          <div class="pf-sd-hero">
+            <img src="${esc(coverSrc)}" alt="${esc(svc.title)}" referrerpolicy="no-referrer">
+          </div>
+          <div class="pf-sd-grid">
+            <div class="pf-sd-main">
+              ${svc.shortDesc ? `<p class="pf-sd-desc">${esc(svc.shortDesc)}</p>` : ''}
+              ${svc.idealFor ? `
+                <div class="pf-sd-box">
+                  <b>Who this is best for</b>
+                  <p>${esc(svc.idealFor)}</p>
+                </div>` : ''}
+              ${svc.deliverables && svc.deliverables.length ? `
+                <div class="pf-sd-deliv">
+                  <h4>Everything included</h4>
+                  <ul class="pf-svc-list">
+                    ${svc.deliverables.map((d) => `<li>${esc(d)}</li>`).join('')}
+                  </ul>
+                </div>` : ''}
+              ${svc.note ? `<p class="pf-sd-note">${esc(svc.note)}</p>` : ''}
+            </div>
+            <aside class="pf-co-summary">
+              <div class="pf-co-sum-kicker">Package summary</div>
+              <div class="pf-co-total" style="border-top:0;padding-top:0;margin-bottom:12px">
+                <span>Price</span>
+                <b class="serif tabular">${esc(price)}</b>
+              </div>
+              ${svc.duration ? `<div class="pf-sd-kv"><span>Duration</span><b>${esc(svc.duration)}</b></div>` : ''}
+              ${svc.timeline ? `<div class="pf-sd-kv"><span>Timeline</span><b>${esc(svc.timeline)}</b></div>` : ''}
+              ${svc.spotsLabel ? `<div class="pf-sd-kv"><span>Availability</span><b>${esc(svc.spotsLabel)}</b></div>` : ''}
+              <div style="display:grid;gap:8px;margin-top:16px">
+                <button type="button" class="btn btn-clay pf-submit-btn" id="sdBuyBtn">${esc(svc.buyLabel || (svc.priceType === 'free' ? 'Book free call' : svc.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
+                <button type="button" class="btn btn-ghost" id="sdAskBtn">Ask assistant</button>
+                ${!isBp ? `<button type="button" class="pf-text-link" id="sdCopyLink" style="background:none;border:0;padding:6px 0;justify-content:center;cursor:pointer">Copy direct checkout link</button>` : ''}
+              </div>
+            </aside>
+          </div>`,
+        onMount(wrap, close) {
+          wrap.querySelector('#sdBuyBtn').onclick = () => {
+            close();
+            if (!isBp) S.recordServiceInterest(page.username, svc.id);
+            openCheckoutModal(svc);
+          };
+          wrap.querySelector('#sdAskBtn').onclick = () => {
+            close();
+            const chat = $('chat');
+            if (chat && !chat.classList.contains('open') && typeof window.toggleChat === 'function') {
+              window.toggleChat();
+            }
+            if (typeof window.ask === 'function') {
+              window.ask(`Tell me about ${svc.title} and how we get started.`);
+            }
+          };
+          wrap.querySelector('#sdCopyLink')?.addEventListener('click', () => {
+            copyText(shareHref, 'Direct service link copied');
+          });
+        },
+      });
+    };
+
+    // Open YouTube Video Lightbox Modal
+    const openVideoLightboxModal = (vid) => {
+      const isRealYt = vid.videoId && !String(vid.videoId).startsWith('blueprint_');
+      const linkedSvc = vid.linkedServiceId ? activeServices.find((s) => s.id === vid.linkedServiceId) : null;
+
+      openModal({
+        kicker: [vid.category || 'Video', vid.duration].filter(Boolean).join(' · '),
+        title: vid.title,
+        size: 'lg',
+        bodyHtml: `
+          <div class="pf-vid-player">
+            ${isRealYt
+              ? `<iframe src="${esc(S.youTubeEmbedUrl(vid.videoId))}" title="${esc(vid.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
+              : `<div class="pf-vid-bp-stage">
+                  <img src="${esc(videoThumbSrc(vid))}" alt="${esc(vid.title)}">
+                  <div class="pf-vid-bp-overlay">
+                    <span class="pf-vid-bp-tag">YouTube Player Slot</span>
+                    <h4>${esc(vid.title)}</h4>
+                    <p>When a creator pastes any YouTube watch, Shorts, or share link in their dashboard, the live YouTube video plays right inside this 16:9 lightbox.</p>
+                  </div>
+                </div>`}
+          </div>
+          ${vid.description ? `<p class="pf-vid-modal-desc">${esc(vid.description)}</p>` : ''}
+          <div class="pf-cs-actions" style="margin-top:16px">
+            ${linkedSvc ? `<button type="button" class="btn btn-clay" id="vidLinkedSvcBtn">View related offer: ${esc(linkedSvc.title)} →</button>` : ''}
+            ${isRealYt ? `<a class="btn btn-ghost" href="${esc(S.youTubeWatchUrl(vid.videoId))}" target="_blank" rel="noopener">Open on YouTube ↗</a>` : ''}
+          </div>`,
+        onMount(wrap, close) {
+          wrap.querySelector('#vidLinkedSvcBtn')?.addEventListener('click', () => {
+            close();
+            if (linkedSvc) openServiceDetailModal(linkedSvc);
+          });
+        },
+      });
+    };
+
+    // Render Services Grid
     const renderServices = (filterCat) => {
       const grid = $('pfServicesGrid');
       if (!grid) return;
@@ -646,54 +1320,120 @@
         const price = S.formatServicePrice(s);
         const num = String(idx + 1).padStart(2, '0');
         const metaParts = [s.category, s.duration, s.spotsLabel].filter(Boolean);
+        const extraDeliv = Math.max(0, (s.deliverables || []).length - 4);
         return `
-          <article class="pf-svc-card ${s.featured ? 'is-featured' : ''}">
-            <div class="pf-svc-top">
-              <span class="pf-svc-index tabular">${num}.</span>
-              <div class="pf-svc-meta">${metaParts.map(esc).join(' · ')}</div>
-            </div>
-            <h3>${esc(s.title)}</h3>
-            ${s.shortDesc ? `<p class="pf-svc-desc">${esc(s.shortDesc)}</p>` : ''}
-            ${s.deliverables && s.deliverables.length ? `
-              <ul class="pf-svc-list">
-                ${s.deliverables.slice(0, 5).map((d) => `<li>${esc(d)}</li>`).join('')}
-              </ul>` : ''}
-            <div class="pf-svc-foot">
-              <div class="pf-svc-price">
-                <b class="serif tabular">${esc(price)}</b>
-                ${s.priceType === 'fixed' && s.duration ? `<span>/ ${esc(s.duration)}</span>` : ''}
+          <article class="pf-svc-card has-media ${s.featured ? 'is-featured' : ''}">
+            ${serviceCoverHtml(s, idx)}
+            <div class="pf-svc-inner">
+              <div class="pf-svc-top">
+                <span class="pf-svc-index tabular">${num}.</span>
+                <div class="pf-svc-meta">${metaParts.map(esc).join(' · ')}</div>
               </div>
-              <div class="pf-svc-btns">
-                <button type="button" class="btn btn-clay pf-buy-btn" data-buy-id="${esc(s.id)}">${esc(s.buyLabel || (s.priceType === 'free' ? 'Book free call' : s.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
-                <button type="button" class="pf-ask-btn" data-ask-title="${esc(s.title)}">Ask about this</button>
+              <h3><button type="button" class="pf-svc-title-btn" data-detail-id="${esc(s.id)}">${esc(s.title)}</button></h3>
+              ${s.shortDesc ? `<p class="pf-svc-desc">${esc(s.shortDesc)}</p>` : ''}
+              ${s.idealFor ? `<p class="pf-svc-fit"><b>Best for:</b> ${esc(s.idealFor)}</p>` : ''}
+              ${s.deliverables && s.deliverables.length ? `
+                <ul class="pf-svc-list">
+                  ${s.deliverables.slice(0, 4).map((d) => `<li>${esc(d)}</li>`).join('')}
+                  ${extraDeliv ? `<li class="pf-svc-more"><button type="button" data-detail-id="${esc(s.id)}">+${extraDeliv} more included →</button></li>` : ''}
+                </ul>` : ''}
+              <div class="pf-svc-foot">
+                <div class="pf-svc-price">
+                  <b class="serif tabular">${esc(price)}</b>
+                  ${s.priceType === 'fixed' && s.duration ? `<span>/ ${esc(s.duration)}</span>` : ''}
+                </div>
+                <div class="pf-svc-btns">
+                  <button type="button" class="btn btn-clay pf-buy-btn" data-buy-id="${esc(s.id)}">${esc(s.buyLabel || (s.priceType === 'free' ? 'Book free call' : s.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
+                  <button type="button" class="pf-ask-btn" data-detail-id="${esc(s.id)}">View details</button>
+                </div>
               </div>
             </div>
           </article>`;
       }).join('');
 
+      grid.querySelectorAll('.pf-svc-media img').forEach((img, i) => {
+        img.onerror = () => { img.src = makeArtDataUri(i, 'Service', 'Enpage Portfolio'); };
+      });
       grid.querySelectorAll('[data-buy-id]').forEach((btn) => {
         btn.onclick = () => {
           const svc = activeServices.find((x) => x.id === btn.dataset.buyId);
           if (svc) {
-            S.recordServiceInterest(page.username, svc.id);
+            if (!isBp) S.recordServiceInterest(page.username, svc.id);
             openCheckoutModal(svc);
           }
         };
       });
-      grid.querySelectorAll('[data-ask-title]').forEach((btn) => {
+      grid.querySelectorAll('[data-detail-id]').forEach((btn) => {
         btn.onclick = () => {
-          const chat = $('chat');
-          if (chat && !chat.classList.contains('open') && typeof window.toggleChat === 'function') {
-            window.toggleChat();
-          }
-          if (typeof window.ask === 'function') {
-            window.ask(`Tell me about ${btn.dataset.askTitle} and what is included.`);
+          const svc = activeServices.find((x) => x.id === btn.dataset.detailId);
+          if (svc) {
+            if (!isBp) S.recordServiceInterest(page.username, svc.id);
+            openServiceDetailModal(svc);
           }
         };
       });
     };
 
-    // Render case studies bento grid
+    // Render YouTube Video Gallery
+    const renderVideos = (filterCat) => {
+      const grid = $('pfVideoGrid');
+      if (!grid) return;
+      const list = filterCat && filterCat !== 'All'
+        ? activeVideos.filter((v) => (v.category || 'Walkthrough') === filterCat)
+        : activeVideos;
+      grid.classList.toggle('is-two-col', list.length === 2 || list.length === 4);
+
+      grid.innerHTML = list.map((v) => {
+        const linked = v.linkedServiceId ? activeServices.find((s) => s.id === v.linkedServiceId) : null;
+        const meta = [v.featured ? 'Featured in hero' : '', v.category, v.duration].filter(Boolean);
+        return `
+          <article class="pf-video-card">
+            <button type="button" class="pf-video-thumb" data-play-vid="${esc(v.id)}" aria-label="Play video: ${esc(v.title)}">
+              <img src="${esc(videoThumbSrc(v))}" alt="${esc(v.title)}" loading="lazy" referrerpolicy="no-referrer">
+              <span class="pf-video-scrim" aria-hidden="true"></span>
+              <span class="pf-play-circle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+              </span>
+              ${v.duration ? `<span class="pf-video-dur tabular">${esc(v.duration)}</span>` : ''}
+            </button>
+            <div class="pf-video-body">
+              <div class="pf-video-meta">${meta.map(esc).join(' · ')}</div>
+              <h3>${esc(v.title)}</h3>
+              ${v.description ? `<p>${esc(v.description)}</p>` : ''}
+              <div class="pf-video-foot">
+                <button type="button" class="pf-text-link pf-vid-watch-btn" data-play-vid="${esc(v.id)}">Watch video →</button>
+                ${linked ? `<button type="button" class="pf-vid-svc-btn" data-detail-id="${esc(linked.id)}">${esc(linked.title)}</button>` : ''}
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+
+      grid.querySelectorAll('.pf-video-thumb img').forEach((img, i) => {
+        img.onerror = () => { img.src = makeArtDataUri(i + 1, 'YouTube Video', 'Click to preview'); };
+      });
+      grid.querySelectorAll('[data-play-vid]').forEach((btn) => {
+        btn.onclick = () => {
+          const vid = activeVideos.find((x) => x.id === btn.dataset.playVid);
+          if (vid) openVideoLightboxModal(vid);
+        };
+      });
+      grid.querySelectorAll('[data-detail-id]').forEach((btn) => {
+        btn.onclick = () => {
+          const svc = activeServices.find((x) => x.id === btn.dataset.detailId);
+          if (svc) openServiceDetailModal(svc);
+        };
+      });
+    };
+
+    // Bind Hero Featured Video trigger
+    root.querySelectorAll('.pf-hero-video[data-play-vid]').forEach((btn) => {
+      btn.onclick = () => {
+        const vid = activeVideos.find((x) => x.id === btn.dataset.playVid);
+        if (vid) openVideoLightboxModal(vid);
+      };
+    });
+
+    // Render Case Studies Grid (Image + Tone Fallback)
     const renderWork = (filterCat) => {
       const grid = $('pfWorkGrid');
       if (!grid) return;
@@ -702,11 +1442,17 @@
         : portfolioItems;
       grid.innerHTML = list.map((it, idx) => `
         <article class="pf-work-card pf-tone-${esc(it.coverTone || 'sand')} ${idx === 0 && list.length >= 4 ? 'is-wide' : ''}" data-work-id="${esc(it.id)}" tabindex="0" role="button" aria-label="View case study: ${esc(it.title)}">
-          <div class="pf-work-cover">
-            <div class="pf-work-cover-meta">${esc([it.category, it.year].filter(Boolean).join(' · '))}</div>
-            ${it.metrics ? `<div class="pf-work-metric serif tabular">${esc(it.metrics)}</div>` : `<div class="pf-work-monogram serif">${esc((it.title || 'W').slice(0, 1))}</div>`}
-          </div>
+          ${it.imageUrl ? `
+            <div class="pf-work-photo">
+              <img src="${esc(safeHttpUrl(it.imageUrl))}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer">
+              ${it.metrics ? `<span class="pf-work-photo-metric tabular">${esc(it.metrics)}</span>` : ''}
+            </div>` : `
+            <div class="pf-work-cover">
+              <div class="pf-work-cover-meta">${esc([it.category, it.year].filter(Boolean).join(' · '))}</div>
+              ${it.metrics ? `<div class="pf-work-metric serif tabular">${esc(it.metrics)}</div>` : `<div class="pf-work-monogram serif">${esc((it.title || 'W').slice(0, 1))}</div>`}
+            </div>`}
           <div class="pf-work-body">
+            ${it.imageUrl ? `<div class="pf-video-meta" style="margin-bottom:6px">${esc([it.category, it.year].filter(Boolean).join(' · '))}</div>` : ''}
             <h3>${esc(it.title)}</h3>
             <p>${esc(it.summary || it.outcome || '')}</p>
             <div class="pf-work-foot">
@@ -716,6 +1462,9 @@
           </div>
         </article>`).join('');
 
+      grid.querySelectorAll('.pf-work-photo img').forEach((img, i) => {
+        img.onerror = () => { img.src = makeArtDataUri(i, 'Case study', 'Portfolio'); };
+      });
       grid.querySelectorAll('[data-work-id]').forEach((card) => {
         const openIt = () => {
           const item = portfolioItems.find((x) => x.id === card.dataset.workId);
@@ -737,6 +1486,7 @@
         title: item.title,
         size: 'lg',
         bodyHtml: `
+          ${item.imageUrl ? `<div class="pf-sd-hero"><img src="${esc(safeHttpUrl(item.imageUrl))}" alt="${esc(item.title)}" referrerpolicy="no-referrer"></div>` : ''}
           <div class="pf-cs-banner pf-tone-${esc(item.coverTone || 'sand')}">
             ${item.metrics ? `<div class="pf-cs-metric serif tabular">${esc(item.metrics)}</div>` : ''}
             <p>${esc(item.summary || '')}</p>
@@ -763,7 +1513,7 @@
       });
     };
 
-    // On-Page Buy Now Checkout Modal
+    // On-Page Buy Now Checkout Modal (Live Order Capture OR Interactive Blueprint Preview)
     const openCheckoutModal = (svc, presetNote) => {
       const priceLabel = S.formatServicePrice(svc);
       const isFixed = svc.priceType === 'fixed';
@@ -771,7 +1521,9 @@
       const dialList = [...new Set([defaultDial, ...DIAL_OPTIONS])];
 
       openModal({
-        kicker: isFixed ? 'Secure order summary' : svc.priceType === 'free' ? 'Free booking' : 'Custom quote request',
+        kicker: isBp
+          ? (isFixed ? 'Interactive preview checkout' : 'Preview booking flow')
+          : (isFixed ? 'Secure order summary' : svc.priceType === 'free' ? 'Free booking' : 'Custom quote request'),
         title: svc.title,
         size: 'lg',
         bodyHtml: `
@@ -780,11 +1532,11 @@
               <div class="pf-form-grid2">
                 <div class="pf-field">
                   <label for="coName">Full name *</label>
-                  <input id="coName" required placeholder="Your full name" autocomplete="name">
+                  <input id="coName" required placeholder="Buyer full name" autocomplete="name">
                 </div>
                 <div class="pf-field">
                   <label for="coEmail">Email address *</label>
-                  <input id="coEmail" type="email" required placeholder="you@email.com" autocomplete="email">
+                  <input id="coEmail" type="email" required placeholder="buyer@example.com" autocomplete="email">
                 </div>
               </div>
               <div class="pf-field">
@@ -833,7 +1585,7 @@
                       <p class="pf-muted-sm">Bank transfer instructions and invoice will be sent directly to your email after confirmation.</p>
                     </div>
                   </div>
-                  <p class="pf-co-notice">Preview checkout — card numbers are never stored. Your order details are recorded immediately in ${esc(page.name.split(' ')[0])}’s dashboard ready for live payment integration.</p>
+                  <p class="pf-co-notice">${isBp ? 'Blueprint checkout preview — card numbers are never stored and no fake demo orders pollute real dashboards.' : `Preview checkout — card numbers are never stored. Your order details are recorded immediately in ${esc(firstName)}’s dashboard.`}</p>
                 </div>` : ''}
 
               <div id="coErr" class="pf-co-err" role="alert"></div>
@@ -879,7 +1631,7 @@
             const goalNote = wrap.querySelector('#coGoal').value.trim();
             const preferredStart = wrap.querySelector('#coStart').value;
 
-            if (!buyerName) return (errEl.textContent = 'Please enter your full name.');
+            if (!buyerName) return (errEl.textContent = 'Please enter a full name.');
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) return (errEl.textContent = 'Please enter a valid email address.');
             if (rawPhone.replace(/\D/g, '').length < 6) return (errEl.textContent = 'Please enter a valid mobile or WhatsApp number.');
 
@@ -896,31 +1648,45 @@
             btn.disabled = true;
             btn.textContent = 'Confirming order...';
 
-            const order = await S.createOrder(page.username, {
-              serviceId: svc.id,
-              serviceTitle: svc.title,
-              buyerName,
-              buyerEmail,
-              buyerPhone,
-              goalNote,
-              preferredStart,
-              amount: svc.priceType === 'fixed' ? svc.priceAmount : 0,
-              currency: svc.currency || page.currency || 'USD',
-              priceType: svc.priceType,
-              paymentMethod: pm,
-            });
+            const order = isBp
+              ? {
+                  orderRef: `ENP-PREVIEW-${Math.floor(1000 + Math.random() * 9000)}`,
+                  serviceTitle: svc.title,
+                  buyerName,
+                  buyerEmail,
+                  buyerPhone,
+                  amount: svc.priceType === 'fixed' ? svc.priceAmount : 0,
+                  currency: svc.currency || 'USD',
+                  paymentMethod: pm,
+                  createdAt: new Date().toISOString(),
+                }
+              : await S.createOrder(page.username, {
+                  serviceId: svc.id,
+                  serviceTitle: svc.title,
+                  buyerName,
+                  buyerEmail,
+                  buyerPhone,
+                  goalNote,
+                  preferredStart,
+                  amount: svc.priceType === 'fixed' ? svc.priceAmount : 0,
+                  currency: svc.currency || page.currency || 'USD',
+                  priceType: svc.priceType,
+                  paymentMethod: pm,
+                });
 
-            const waConfirm = page.whatsapp
-              ? waUrl(page.whatsapp, `Hi ${page.name.split(' ')[0]}, I just placed order ${order.orderRef} for "${svc.title}" (${priceLabel}). Name: ${buyerName}, Email: ${buyerEmail}.`)
+            const waConfirm = !isBp && page.whatsapp
+              ? waUrl(page.whatsapp, `Hi ${firstName}, I just placed order ${order.orderRef} for "${svc.title}" (${priceLabel}). Name: ${buyerName}, Email: ${buyerEmail}.`)
               : '';
 
             const body = wrap.querySelector('.pf-modal-body');
-            wrap.querySelector('.pf-modal-kicker').textContent = 'Order confirmed';
-            wrap.querySelector('.pf-modal-head h3').textContent = 'You’re all set!';
+            wrap.querySelector('.pf-modal-kicker').textContent = isBp ? 'Preview receipt' : 'Order confirmed';
+            wrap.querySelector('.pf-modal-head h3').textContent = isBp ? 'Sample buyer receipt' : 'You’re all set!';
             body.innerHTML = `
               <div class="pf-receipt">
                 <div class="pf-receipt-mark" aria-hidden="true">✓</div>
-                <p class="pf-receipt-lead">Thank you, <b>${esc(buyerName)}</b>. Your order has been sent to <b>${esc(page.name)}</b> and is now visible in their dashboard.</p>
+                <p class="pf-receipt-lead">${isBp
+                  ? `In a live creator page, <b>${esc(buyerName)}</b>’s order appears immediately inside the Creator Workspace Orders table.`
+                  : `Thank you, <b>${esc(buyerName)}</b>. Your order has been sent to <b>${esc(page.name)}</b> and is now visible in their dashboard.`}</p>
                 <dl class="pf-receipt-grid">
                   <div><dt>Order reference</dt><dd class="tabular">${esc(order.orderRef)}</dd></div>
                   <div><dt>Service</dt><dd>${esc(order.serviceTitle)}</dd></div>
@@ -931,6 +1697,7 @@
                 </dl>
                 <div class="pf-receipt-actions">
                   ${waConfirm ? `<a class="btn btn-clay" href="${esc(waConfirm)}" target="_blank" rel="noopener">Confirm on WhatsApp →</a>` : ''}
+                  ${isBp ? `<a class="btn btn-clay" href="${esc(siteUrl('signin/#up'))}">Build your page like this →</a>` : ''}
                   <button type="button" class="btn btn-ghost" id="rcPrintBtn">Print receipt</button>
                   <button type="button" class="btn btn-ghost" id="rcDoneBtn">Done</button>
                 </div>
@@ -949,6 +1716,12 @@
         renderServices(btn.dataset.svcCat);
       };
     });
+    $('vidFilterBar')?.querySelectorAll('[data-vid-cat]').forEach((btn) => {
+      btn.onclick = () => {
+        $('vidFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+        renderVideos(btn.dataset.vidCat);
+      };
+    });
     $('workFilterBar')?.querySelectorAll('[data-work-cat]').forEach((btn) => {
       btn.onclick = () => {
         $('workFilterBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
@@ -959,152 +1732,335 @@
     // Discovery call lead form
     $('pfLeadForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const lname = $('pfLname').value.trim();
+      const lphone = $('pfLphone').value.trim();
+      const lemail = $('pfLemail').value.trim();
+      const lsvc = $('pfLservice').value;
+      const lmsg = $('pfLmsg').value.trim();
+
+      if (isBp) {
+        $('pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Preview captured for ${esc(lname)}.</b> On a live creator page, this enquiry goes straight into the Dashboard Leads tab.`;
+        e.target.reset();
+        showToast('Preview enquiry shown');
+        return;
+      }
+
       const lead = await S.createLead(page.username, {
-        name: $('pfLname').value.trim(),
-        phone: $('pfLphone').value.trim(),
-        email: $('pfLemail').value.trim(),
-        serviceInterest: $('pfLservice').value,
-        message: $('pfLmsg').value.trim(),
+        name: lname,
+        phone: lphone,
+        email: lemail,
+        serviceInterest: lsvc,
+        message: lmsg,
       });
-      $('pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Received, ${esc(lead.name)}.</b> ${esc(page.name.split(' ')[0])} will reach out shortly with next steps.`;
+      $('pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Received, ${esc(lead.name)}.</b> ${esc(firstName)} will reach out shortly with next steps.`;
       e.target.reset();
       showToast('Enquiry sent');
     });
 
     renderServices('All');
+    renderVideos('All');
     renderWork('All');
 
-    // Deep link to a specific service checkout modal (?service=<id>)
     if (deepServiceId) {
       const targetSvc = activeServices.find((s) => s.id === deepServiceId);
       if (targetSvc) {
-        setTimeout(() => openCheckoutModal(targetSvc), 240);
+        setTimeout(() => openServiceDetailModal(targetSvc), 240);
       }
     }
   }
 
-  /* ==========================================================================
-     PART 2: STEP 2 MULTI-SERVICE BUILDER (Dashboard Onboarding Wizard)
-     ========================================================================== */
-  function mountWizardMultiServiceHelper() {
-    const step2 = $('step2');
-    if (!step2 || $('wizMultiSvcBlock')) return;
-    const errEl = $('errStep2');
-    const block = document.createElement('div');
-    block.id = 'wizMultiSvcBlock';
-    block.className = 'wiz-divider-block';
-    block.innerHTML = `
-      <div class="wiz-block-head">
-        <div>
-          <label class="wiz-block-title">Additional services &amp; packages (optional)</label>
-          <span class="wiz-hint">Your main program above becomes Service #1. Add extra packages, audits, calls, or workshops — you can always edit them later in your dashboard.</span>
-        </div>
-      </div>
-      <div class="wiz-chip-row">
-        <button type="button" class="wiz-chip" data-wsvc-preset="audit">+ Strategy audit</button>
-        <button type="button" class="wiz-chip" data-wsvc-preset="discovery">+ Free discovery call</button>
-        <button type="button" class="wiz-chip" data-wsvc-preset="workshop">+ Group workshop</button>
-        <button type="button" class="wiz-chip" data-wsvc-preset="retainer">+ Monthly retainer</button>
-      </div>
-      <div id="wizExtraSvcList" class="wiz-repeat-list"></div>
-      <button type="button" class="wiz-add-btn" id="wizAddSvcBtn">+ Add another service</button>`;
-    if (errEl) step2.insertBefore(block, errEl);
-    else step2.appendChild(block);
+  async function initCreatorPortfolio() {
+    const root = $('creatorRoot');
+    if (!root) return;
 
+    const params = new URLSearchParams(location.search);
+    const u = S.slugify(params.get('u') || '');
+    const deepServiceId = params.get('service') || '';
+    const page = await S.getCreator(u);
+
+    if (!page) {
+      document.querySelector('footer')?.remove();
+      const btn = $('chatBtn');
+      if (btn) btn.style.display = 'none';
+      root.innerHTML = `
+        <section class="pf-empty-wrap">
+          <div class="wrap">
+            <div class="logo" style="font-size:30px;margin-bottom:14px">En<span style="color:#C2410C">page</span></div>
+            <h1 class="serif">This portfolio isn’t live yet.</h1>
+            <p class="lead" style="margin:14px auto 26px">Check the link you received, or head back to Enpage to create your own portfolio page.</p>
+            <a class="btn btn-clay" href="${esc(siteUrl('signin/'))}">Create your Enpage</a>
+          </div>
+        </section>`;
+      return;
+    }
+
+    await S.recordPageView(page.username, { serviceId: deepServiceId });
+
+    window.__creator = page;
+    document.title = `${page.name} — ${page.role || 'Portfolio'}`;
+    if ($('chatHeadName')) {
+      $('chatHeadName').textContent = `${page.name.split(' ')[0]}'s assistant`;
+    }
+
+    await renderPortfolioInto(root, page, { isBlueprint: false, deepServiceId });
+  }
+
+  async function initBlueprintDemo() {
+    const root = $('demoPortfolioRoot');
+    if (!root) return;
+
+    const bp = buildBlueprintDemoCreator();
+    window.__creator = bp;
+    window.__enpageChatGreeting = () =>
+      'Hi! Welcome to the interactive Live Portfolio Blueprint. Ask about any service slot, YouTube video showcase, or how checkout & buyer orders work.';
+    window.__enpageChatReply = (q) => window.__enpagePortfolioReply(q, bp);
+
+    await renderPortfolioInto(root, bp, { isBlueprint: true });
+  }
+
+  /* ==========================================================================
+     PART 2: WIZARD HELPERS (Step 1 Profile Photo + Step 2 Multi-Service + Step 3 Video)
+     ========================================================================== */
+  function mountWizardHelpers() {
     const ctx = window.__enpageDashboardCtx;
     const getCur = () => (ctx ? ctx.getCurrency() : 'USD');
-    let extraServices = [];
-
-    // Load previously saved extra services if editing an existing creator.
     const uSlug = ctx ? ctx.getUsername() : '';
-    if (uSlug) {
-      S.getCreator(uSlug).then((rec) => {
-        if (rec && Array.isArray(rec.services) && rec.services.length > 1) {
-          extraServices = rec.services.slice(1);
-          syncDraft();
-          renderExtraList();
-        }
+
+    // Ensure draft extra object preserves videos / avatarUrl / services when republishing steps
+    window.__enpagePendingDraftExtra = window.__enpagePendingDraftExtra || {};
+
+    // 2A. Step 1: Profile photo upload / URL picker
+    const step1 = $('step1');
+    if (step1 && !$('wizAvatarBlock')) {
+      const errStep1 = $('errStep1');
+      const avBlock = document.createElement('div');
+      avBlock.id = 'wizAvatarBlock';
+      avBlock.className = 'wiz-divider-block';
+      avBlock.innerHTML = `
+        <div class="wiz-block-head" style="margin-bottom:10px">
+          <div>
+            <label class="wiz-block-title">Profile photo / logo (optional)</label>
+            <span class="wiz-hint">Displayed in your hero identity card. Upload from your device or paste an image link.</span>
+          </div>
+        </div>
+        ${renderImagePickerMarkup({ id: 'wizAvatarInput', value: '', avatar: true })}`;
+      if (errStep1) step1.insertBefore(avBlock, errStep1);
+      else step1.appendChild(avBlock);
+
+      bindImagePicker(avBlock, 'wizAvatarInput', 512, (val) => {
+        window.__enpagePendingDraftExtra.avatarUrl = val;
       });
     }
 
-    const syncDraft = () => {
-      window.__enpagePendingDraftExtra = window.__enpagePendingDraftExtra || {};
-      const primary = {
-        id: 'svc_primary',
-        title: ($('program')?.value || '').trim() || 'Signature Program',
-        category: 'Main offer',
-        shortDesc: ($('about')?.value || '').trim() || ($('headline')?.value || '').trim(),
-        deliverables: S.ensureDeliverables($('botIncluded')?.value || ''),
-        priceType: document.querySelector('#priceTypeSeg .on')?.dataset.ptype || 'fixed',
-        priceAmount: S.parseNumericAmount($('priceAmount')?.value || 0),
-        currency: getCur(),
-        duration: ($('durationCustom')?.value || $('durationSelect')?.value || '').trim(),
-        spotsLabel: ($('spotsCustom')?.value || $('spotsSelect')?.value || '').trim(),
-        featured: true,
-        active: true,
-        sortOrder: 0,
+    // 2B. Step 2: Multi-Service builder
+    const step2 = $('step2');
+    let extraServices = [];
+    if (step2 && !$('wizMultiSvcBlock')) {
+      const errEl = $('errStep2');
+      const block = document.createElement('div');
+      block.id = 'wizMultiSvcBlock';
+      block.className = 'wiz-divider-block';
+      block.innerHTML = `
+        <div class="wiz-block-head">
+          <div>
+            <label class="wiz-block-title">Additional services &amp; packages (optional)</label>
+            <span class="wiz-hint">Your main program above becomes Service #1. Add extra packages, audits, calls, or workshops — and add images to any service later in your dashboard.</span>
+          </div>
+        </div>
+        <div class="wiz-chip-row">
+          <button type="button" class="wiz-chip" data-wsvc-preset="audit">+ Strategy audit</button>
+          <button type="button" class="wiz-chip" data-wsvc-preset="discovery">+ Free discovery call</button>
+          <button type="button" class="wiz-chip" data-wsvc-preset="workshop">+ Group workshop</button>
+          <button type="button" class="wiz-chip" data-wsvc-preset="retainer">+ Monthly retainer</button>
+        </div>
+        <div id="wizExtraSvcList" class="wiz-repeat-list"></div>
+        <button type="button" class="wiz-add-btn" id="wizAddSvcBtn">+ Add another service</button>`;
+      if (errEl) step2.insertBefore(block, errEl);
+      else step2.appendChild(block);
+
+      const syncDraft = () => {
+        window.__enpagePendingDraftExtra = window.__enpagePendingDraftExtra || {};
+        const prevPrimary = window.__enpagePrimarySvcCarry || {};
+        const primary = Object.assign({}, prevPrimary, {
+          id: prevPrimary.id || 'svc_primary',
+          title: ($('program')?.value || '').trim() || 'Signature Program',
+          category: prevPrimary.category || 'Main offer',
+          shortDesc: ($('about')?.value || '').trim() || ($('headline')?.value || '').trim(),
+          deliverables: S.ensureDeliverables($('botIncluded')?.value || ''),
+          priceType: document.querySelector('#priceTypeSeg .on')?.dataset.ptype || 'fixed',
+          priceAmount: S.parseNumericAmount($('priceAmount')?.value || 0),
+          currency: getCur(),
+          duration: ($('durationCustom')?.value || $('durationSelect')?.value || '').trim(),
+          spotsLabel: ($('spotsCustom')?.value || $('spotsSelect')?.value || '').trim(),
+          featured: true,
+          active: true,
+          sortOrder: 0,
+        });
+        const cleanExtras = extraServices.map((s, idx) =>
+          S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
+        );
+        window.__enpagePendingDraftExtra.services = [primary, ...cleanExtras];
       };
-      const cleanExtras = extraServices.map((s, idx) =>
-        S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
-      );
-      window.__enpagePendingDraftExtra.services = [primary, ...cleanExtras];
-    };
 
-    const renderExtraList = () => {
-      const box = $('wizExtraSvcList');
-      if (!box) return;
-      box.innerHTML = extraServices.map((s, i) => `
-        <div class="wiz-repeat-item">
-          <div class="wiz-repeat-grid">
-            <input type="text" data-xs-k="title" data-xs-i="${i}" placeholder="Service name (e.g. 1:1 Strategy Audit)" value="${esc(s.title)}">
-            <input type="text" data-xs-k="priceAmount" data-xs-i="${i}" inputmode="decimal" placeholder="Price (${esc(getCur())}, 0 = free)" value="${esc(s.priceType === 'free' ? '0' : s.priceAmount || '')}">
-          </div>
-          <div class="wiz-repeat-grid" style="margin-top:8px">
-            <input type="text" data-xs-k="duration" data-xs-i="${i}" placeholder="Duration (e.g. 60 min, 4 weeks)" value="${esc(s.duration || '')}">
-            <input type="text" data-xs-k="shortDesc" data-xs-i="${i}" placeholder="Short 1-line summary" value="${esc(s.shortDesc || '')}">
-          </div>
-          <button type="button" class="wiz-remove-btn" data-xs-rm="${i}" aria-label="Remove service">Remove</button>
-        </div>`).join('');
+      const renderExtraList = () => {
+        const box = $('wizExtraSvcList');
+        if (!box) return;
+        box.innerHTML = extraServices.map((s, i) => `
+          <div class="wiz-repeat-item">
+            <div class="wiz-repeat-grid">
+              <input type="text" data-xs-k="title" data-xs-i="${i}" placeholder="Service name (e.g. 1:1 Strategy Audit)" value="${esc(s.title)}">
+              <input type="text" data-xs-k="priceAmount" data-xs-i="${i}" inputmode="decimal" placeholder="Price (${esc(getCur())}, 0 = free)" value="${esc(s.priceType === 'free' ? '0' : s.priceAmount || '')}">
+            </div>
+            <div class="wiz-repeat-grid" style="margin-top:8px">
+              <input type="text" data-xs-k="duration" data-xs-i="${i}" placeholder="Duration (e.g. 60 min, 4 weeks)" value="${esc(s.duration || '')}">
+              <input type="text" data-xs-k="shortDesc" data-xs-i="${i}" placeholder="Short 1-line summary" value="${esc(s.shortDesc || '')}">
+            </div>
+            <button type="button" class="wiz-remove-btn" data-xs-rm="${i}" aria-label="Remove service">Remove</button>
+          </div>`).join('');
 
-      box.querySelectorAll('[data-xs-k]').forEach((inp) => {
-        inp.oninput = () => {
-          const idx = Number(inp.dataset.xsI);
-          const k = inp.dataset.xsK;
-          extraServices[idx][k] = k === 'priceAmount' ? S.parseNumericAmount(inp.value) : inp.value;
-          if (k === 'priceAmount') extraServices[idx].priceType = Number(extraServices[idx].priceAmount) === 0 ? 'free' : 'fixed';
-          syncDraft();
-        };
-      });
-      box.querySelectorAll('[data-xs-rm]').forEach((rm) => {
-        rm.onclick = () => {
-          extraServices.splice(Number(rm.dataset.xsRm), 1);
+        box.querySelectorAll('[data-xs-k]').forEach((inp) => {
+          inp.oninput = () => {
+            const idx = Number(inp.dataset.xsI);
+            const k = inp.dataset.xsK;
+            extraServices[idx][k] = k === 'priceAmount' ? S.parseNumericAmount(inp.value) : inp.value;
+            if (k === 'priceAmount') extraServices[idx].priceType = Number(extraServices[idx].priceAmount) === 0 ? 'free' : 'fixed';
+            syncDraft();
+          };
+        });
+        box.querySelectorAll('[data-xs-rm]').forEach((rm) => {
+          rm.onclick = () => {
+            extraServices.splice(Number(rm.dataset.xsRm), 1);
+            syncDraft();
+            renderExtraList();
+          };
+        });
+      };
+
+      $('wizAddSvcBtn').onclick = () => {
+        extraServices.push(S.normalizeService({ title: '', priceAmount: 0, priceType: 'fixed', currency: getCur() }, extraServices.length + 1, getCur()));
+        syncDraft();
+        renderExtraList();
+      };
+      block.querySelectorAll('[data-wsvc-preset]').forEach((chip) => {
+        chip.onclick = () => {
+          const pr = SERVICE_PRESETS[chip.dataset.wsvcPreset];
+          if (!pr) return;
+          extraServices.push(S.normalizeService(Object.assign({}, pr, { id: S.uid('svc'), currency: getCur() }), extraServices.length + 1, getCur()));
           syncDraft();
           renderExtraList();
         };
       });
-    };
 
-    $('wizAddSvcBtn').onclick = () => {
-      extraServices.push(S.normalizeService({ title: '', priceAmount: 0, priceType: 'fixed', currency: getCur() }, extraServices.length + 1, getCur()));
-      syncDraft();
-      renderExtraList();
-    };
-    block.querySelectorAll('[data-wsvc-preset]').forEach((chip) => {
-      chip.onclick = () => {
-        const pr = SERVICE_PRESETS[chip.dataset.wsvcPreset];
-        if (!pr) return;
-        extraServices.push(S.normalizeService(Object.assign({}, pr, { id: S.uid('svc'), currency: getCur() }), extraServices.length + 1, getCur()));
-        syncDraft();
-        renderExtraList();
+      ['program', 'about', 'headline', 'priceAmount', 'durationSelect', 'durationCustom', 'spotsSelect', 'spotsCustom', 'botIncluded'].forEach((id) => {
+        $(id)?.addEventListener('input', syncDraft);
+        $(id)?.addEventListener('change', syncDraft);
+      });
+      document.querySelectorAll('#priceTypeSeg button').forEach((b) => b.addEventListener('click', () => setTimeout(syncDraft, 20)));
+
+      if (uSlug) {
+        S.getCreator(uSlug).then((rec) => {
+          if (!rec) return;
+          if (rec.avatarUrl && $('wizAvatarInput')) {
+            const pick = document.querySelector('[data-img-picker="wizAvatarInput"]');
+            if (pick) {
+              $('wizAvatarInput').value = rec.avatarUrl;
+              const prev = pick.querySelector('[data-ip-prev]');
+              const clr = pick.querySelector('[data-ip-clear]');
+              if (prev) {
+                prev.classList.add('has-img');
+                prev.innerHTML = `<img src="${esc(safeHttpUrl(rec.avatarUrl))}" alt="Preview" referrerpolicy="no-referrer">`;
+              }
+              if (clr) clr.hidden = false;
+              window.__enpagePendingDraftExtra.avatarUrl = rec.avatarUrl;
+            }
+          }
+          if (Array.isArray(rec.services) && rec.services.length) {
+            window.__enpagePrimarySvcCarry = rec.services[0];
+            if (rec.services.length > 1) {
+              extraServices = rec.services.slice(1);
+              renderExtraList();
+            }
+            syncDraft();
+          }
+          if (Array.isArray(rec.videos)) {
+            window.__enpagePendingDraftExtra.videos = rec.videos;
+          }
+        });
+      }
+    }
+
+    // 2C. Step 3: Featured YouTube video URL quick field
+    const step3 = $('step3');
+    if (step3 && !$('wizFeaturedVidBlock')) {
+      const err3 = $('errStep3');
+      const vBlock = document.createElement('div');
+      vBlock.id = 'wizFeaturedVidBlock';
+      vBlock.className = 'wiz-divider-block';
+      vBlock.innerHTML = `
+        <div class="wiz-block-head" style="margin-bottom:10px">
+          <div>
+            <label class="wiz-block-title">Featured YouTube intro video (optional)</label>
+            <span class="wiz-hint">Paste any YouTube watch, Shorts, or share link — we'll pull the thumbnail automatically and showcase it right in your hero. Add more videos later in your dashboard.</span>
+          </div>
+        </div>
+        <div class="wiz-grid2">
+          <div class="wiz-field">
+            <label for="wizFeatVidUrl">YouTube video link</label>
+            <input id="wizFeatVidUrl" type="url" placeholder="https://www.youtube.com/watch?v=... or youtu.be/...">
+          </div>
+          <div class="wiz-field">
+            <label for="wizFeatVidTitle">Video title</label>
+            <input id="wizFeatVidTitle" placeholder="e.g. How My Coaching Works (2 min)">
+          </div>
+        </div>
+        <div id="wizFeatVidPrev" class="wiz-vid-prev" hidden></div>`;
+      if (err3) step3.insertBefore(vBlock, err3);
+      else step3.appendChild(vBlock);
+
+      const syncFeatVid = () => {
+        const url = $('wizFeatVidUrl').value.trim();
+        const vidId = S.parseYouTubeId(url);
+        const prev = $('wizFeatVidPrev');
+        if (vidId) {
+          prev.hidden = false;
+          prev.innerHTML = `<img src="${esc(S.youTubeThumb(vidId))}" alt="YouTube thumbnail" referrerpolicy="no-referrer"><span>YouTube ID parsed: <b>${esc(vidId)}</b> — ready for hero showcase</span>`;
+          const cur = Array.isArray(window.__enpagePendingDraftExtra.videos) ? window.__enpagePendingDraftExtra.videos.slice() : [];
+          const title = $('wizFeatVidTitle').value.trim() || 'Introduction & How I Help';
+          const existingIdx = cur.findIndex((v) => v.featured || v.id === 'vid_hero_intro');
+          const entry = S.normalizeVideo({
+            id: existingIdx >= 0 ? cur[existingIdx].id : 'vid_hero_intro',
+            youtubeUrl: url,
+            videoId: vidId,
+            title,
+            category: 'Introduction',
+            featured: true,
+            active: true,
+          }, 0);
+          if (existingIdx >= 0) cur[existingIdx] = Object.assign({}, cur[existingIdx], entry);
+          else cur.unshift(entry);
+          window.__enpagePendingDraftExtra.videos = cur;
+        } else {
+          prev.hidden = true;
+          prev.innerHTML = '';
+        }
       };
-    });
 
-    // Keep primary service synced when wizard inputs change
-    ['program', 'about', 'headline', 'priceAmount', 'durationSelect', 'durationCustom', 'spotsSelect', 'spotsCustom', 'botIncluded'].forEach((id) => {
-      $(id)?.addEventListener('input', syncDraft);
-      $(id)?.addEventListener('change', syncDraft);
-    });
-    document.querySelectorAll('#priceTypeSeg button').forEach((b) => b.addEventListener('click', () => setTimeout(syncDraft, 20)));
+      $('wizFeatVidUrl').addEventListener('input', syncFeatVid);
+      $('wizFeatVidTitle').addEventListener('input', syncFeatVid);
+
+      if (uSlug) {
+        S.getCreator(uSlug).then((rec) => {
+          if (rec && Array.isArray(rec.videos) && rec.videos.length) {
+            const fv = rec.videos.find((v) => v.featured) || rec.videos[0];
+            if (fv) {
+              $('wizFeatVidUrl').value = fv.youtubeUrl || S.youTubeWatchUrl(fv.videoId);
+              $('wizFeatVidTitle').value = fv.title || '';
+              syncFeatVid();
+            }
+          }
+        });
+      }
+    }
   }
 
   /* ==========================================================================
@@ -1145,6 +2101,8 @@
     const totalRevenue = validOrders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
     const convRate = viewsTotal > 0 ? ((validOrders.length / viewsTotal) * 100).toFixed(1) : '0.0';
     const curCode = creator.currency || 'USD';
+    const activeSvcsCount = (creator.services || []).filter((s) => s.active !== false).length;
+    const activeVidsCount = (creator.videos || []).filter((v) => v.active !== false).length;
 
     const statusLabels = {
       new: 'New order',
@@ -1177,7 +2135,6 @@
       );
     });
 
-    // Traffic sources helper
     const srcEntries = Object.entries(analytics.sources || {}).sort((a, b) => b[1] - a[1]);
     const srcTotal = srcEntries.reduce((s, e) => s + e[1], 0) || 1;
     const srcLabel = (k) => ({
@@ -1191,7 +2148,6 @@
       other: 'Other',
     }[k] || k);
 
-    // Top services performance
     const svcStats = (creator.services || []).map((svc) => {
       const svcOrders = orders.filter((o) => o.serviceId === svc.id && o.fulfillmentStatus !== 'refunded');
       const rev = svcOrders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
@@ -1208,14 +2164,17 @@
             <span aria-hidden="true">·</span>
             <span>${esc(creator.name)}</span>
             <span aria-hidden="true">·</span>
-            <span>${esc((creator.services || []).filter((s) => s.active !== false).length)} active service${(creator.services || []).filter((s) => s.active !== false).length === 1 ? '' : 's'}</span>
+            <span>${esc(activeSvcsCount)} service${activeSvcsCount === 1 ? '' : 's'}</span>
+            <span aria-hidden="true">·</span>
+            <span>${esc(activeVidsCount)} YouTube video${activeVidsCount === 1 ? '' : 's'}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>Share your portfolio link, manage every service, view live page traffic, and track every buyer order in one place.</p>
+          <p>Share your portfolio link, manage every service, photo, and YouTube video, view live traffic, and track every buyer order in one place.</p>
         </div>
         <div class="db-hero-actions">
           <a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>
           <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service</button>
+          <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video</button>
           <button type="button" class="btn btn-ghost" id="dbEditStepsBtn">Edit setup steps</button>
         </div>
       </div>
@@ -1254,7 +2213,7 @@
         <button type="button" role="tab" data-db-tab="overview" class="${dashState.tab === 'overview' ? 'on' : ''}">Overview</button>
         <button type="button" role="tab" data-db-tab="orders" class="${dashState.tab === 'orders' ? 'on' : ''}">Orders &amp; buyers <span class="tabular">${orders.length}</span></button>
         <button type="button" role="tab" data-db-tab="leads" class="${dashState.tab === 'leads' ? 'on' : ''}">Leads <span class="tabular">${leads.length}</span></button>
-        <button type="button" role="tab" data-db-tab="services" class="${dashState.tab === 'services' ? 'on' : ''}">Services &amp; portfolio</button>
+        <button type="button" role="tab" data-db-tab="services" class="${dashState.tab === 'services' ? 'on' : ''}">Services, videos &amp; portfolio</button>
         <button type="button" role="tab" data-db-tab="analytics" class="${dashState.tab === 'analytics' ? 'on' : ''}">Analytics &amp; data</button>
       </nav>
 
@@ -1277,7 +2236,7 @@
               <img alt="QR code for portfolio link" width="128" height="128" src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(shareUrl)}">
               <div>
                 <b>Scan to open your portfolio</b>
-                <p class="db-muted">Use on flyers, reels, business cards, or client presentations.</p>
+                <p class="db-muted">Use on flyers, YouTube end-screens, reels, or client presentations.</p>
               </div>
             </div>
           </div>
@@ -1461,14 +2420,14 @@
         </div>
       </div>
 
-      <!-- TAB 4: SERVICES & PORTFOLIO MANAGER -->
+      <!-- TAB 4: SERVICES, VIDEOS & PORTFOLIO MANAGER -->
       <div class="db-panel-view" ${dashState.tab !== 'services' ? 'hidden' : ''}>
-        <!-- Services Manager -->
+        <!-- 4A. Services Manager with Images, Edit & Safe Delete -->
         <div class="panel db-card">
           <div class="db-toolbar">
             <div>
-              <h3>Services (${(creator.services || []).length})</h3>
-              <p class="db-muted">Add as many services or packages as you offer. Changes appear on your live portfolio immediately.</p>
+              <h3>Services &amp; packages (${(creator.services || []).length})</h3>
+              <p class="db-muted">Upload cover photos or paste image URLs, add unlimited packages, edit pricing or deliverables, or delete any service safely.</p>
             </div>
             <div class="db-toolbar-actions">
               <button type="button" class="btn btn-clay db-btn-sm" id="dbAddServiceBtn">+ Add service</button>
@@ -1487,11 +2446,14 @@
           <div class="db-mgr-list">
             ${(creator.services || []).length ? creator.services.map((s, idx) => `
               <div class="db-mgr-row ${s.active === false ? 'is-hidden' : ''}">
+                <div class="db-mgr-thumb">
+                  <img src="${esc(s.imageUrl ? safeHttpUrl(s.imageUrl) : makeArtDataUri(idx, s.category || 'Service', s.title))}" alt="${esc(s.title)}" referrerpolicy="no-referrer">
+                </div>
                 <div class="db-mgr-main">
                   <div class="db-mgr-title">
                     <span class="tabular db-muted-cell">${String(idx + 1).padStart(2, '0')}.</span>
                     <b>${esc(s.title)}</b>
-                    <span class="db-mgr-meta">${esc(s.category || 'Core')} · ${esc(S.formatServicePrice(s))}${s.duration ? ' · ' + esc(s.duration) : ''}${s.active === false ? ' · Hidden' : ''}</span>
+                    <span class="db-mgr-meta">${esc(s.category || 'Core')} · ${esc(S.formatServicePrice(s))}${s.duration ? ' · ' + esc(s.duration) : ''}${s.featured ? ' · Featured' : ''}${s.active === false ? ' · Hidden' : ''}</span>
                   </div>
                   ${s.shortDesc ? `<p>${esc(s.shortDesc)}</p>` : ''}
                 </div>
@@ -1508,18 +2470,68 @@
           </div>
         </div>
 
-        <!-- Portfolio Case Studies Manager -->
+        <!-- 4B. YouTube Videos Manager -->
+        <div class="panel db-card" style="margin-top:18px">
+          <div class="db-toolbar">
+            <div>
+              <h3>YouTube videos showcase (${(creator.videos || []).length})</h3>
+              <p class="db-muted">Paste any YouTube watch, Shorts, or share link. Feature one in your hero and display the rest in Watch &amp; Learn.</p>
+            </div>
+            <div class="db-toolbar-actions">
+              <button type="button" class="btn btn-clay db-btn-sm" id="dbAddVideoBtn">+ Add YouTube video</button>
+            </div>
+          </div>
+
+          <form id="dbQuickVidForm" class="db-quick-vid-form">
+            <input id="dbQuickVidUrl" type="url" placeholder="Paste any YouTube URL (e.g. https://youtu.be/... or youtube.com/shorts/...)" required>
+            <input id="dbQuickVidTitle" placeholder="Video title (e.g. How We Work Together)">
+            <button type="submit" class="btn btn-ghost db-btn-sm">Add video</button>
+          </form>
+
+          <div class="db-mgr-list">
+            ${(creator.videos || []).length ? creator.videos.map((v, idx) => {
+              const linkedSvc = v.linkedServiceId ? (creator.services || []).find((s) => s.id === v.linkedServiceId) : null;
+              return `
+              <div class="db-mgr-row ${v.active === false ? 'is-hidden' : ''}">
+                <div class="db-mgr-thumb is-wide">
+                  <img src="${esc(S.youTubeThumb(v.videoId))}" alt="${esc(v.title)}" referrerpolicy="no-referrer">
+                </div>
+                <div class="db-mgr-main">
+                  <div class="db-mgr-title">
+                    <span class="tabular db-muted-cell">${String(idx + 1).padStart(2, '0')}.</span>
+                    <b>${esc(v.title)}</b>
+                    <span class="db-mgr-meta">${v.featured ? 'Featured in hero · ' : ''}${esc(v.category || 'Walkthrough')}${v.duration ? ' · ' + esc(v.duration) : ''}${linkedSvc ? ' · Linked: ' + esc(linkedSvc.title) : ''}${v.active === false ? ' · Hidden' : ''}</span>
+                  </div>
+                  ${v.description ? `<p>${esc(v.description)}</p>` : ''}
+                </div>
+                <div class="db-mgr-actions">
+                  <button type="button" class="db-row-act" data-vid-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="db-row-act" data-vid-dn="${idx}" ${idx === creator.videos.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button type="button" class="db-row-act" data-vid-feat="${esc(v.id)}">${v.featured ? 'Hero featured ✓' : 'Feature in hero'}</button>
+                  <button type="button" class="db-row-act" data-vid-toggle="${esc(v.id)}">${v.active === false ? 'Show' : 'Hide'}</button>
+                  <button type="button" class="db-row-act" data-vid-edit="${esc(v.id)}">Edit</button>
+                  <button type="button" class="db-row-act is-danger" data-vid-del="${esc(v.id)}">Delete</button>
+                </div>
+              </div>`;
+            }).join('') : `<div class="db-empty"><p>No YouTube videos yet. Paste a link above or click <b>+ Add YouTube video</b> to bring your portfolio to life.</p></div>`}
+          </div>
+        </div>
+
+        <!-- 4C. Portfolio Case Studies Manager -->
         <div class="panel db-card" style="margin-top:18px">
           <div class="db-toolbar">
             <div>
               <h3>Portfolio &amp; case studies (${(creator.portfolioItems || []).length})</h3>
-              <p class="db-muted">Showcase past projects, client transformations, and measurable outcomes in your portfolio bento grid.</p>
+              <p class="db-muted">Upload project photos or showcase metrics in your Selected Work bento grid.</p>
             </div>
             <button type="button" class="btn btn-clay db-btn-sm" id="dbAddWorkBtn">+ Add case study</button>
           </div>
           <div class="db-mgr-list">
-            ${(creator.portfolioItems || []).length ? creator.portfolioItems.map((it) => `
+            ${(creator.portfolioItems || []).length ? creator.portfolioItems.map((it, idx) => `
               <div class="db-mgr-row">
+                <div class="db-mgr-thumb">
+                  <img src="${esc(it.imageUrl ? safeHttpUrl(it.imageUrl) : makeArtDataUri(idx, it.category || 'Work', it.title))}" alt="${esc(it.title)}" referrerpolicy="no-referrer">
+                </div>
                 <div class="db-mgr-main">
                   <div class="db-mgr-title">
                     <b>${esc(it.title)}</b>
@@ -1535,15 +2547,19 @@
           </div>
         </div>
 
-        <!-- Credentials, Availability & Guarantees -->
+        <!-- 4D. Profile Photo, Availability, Credentials & Process Roadmap -->
         <div class="panel db-card" style="margin-top:18px">
           <div class="db-toolbar">
             <div>
-              <h3>Availability, credentials &amp; guarantees</h3>
-              <p class="db-muted">Displayed in your portfolio hero, credentials bar, and FAQ commitment column.</p>
+              <h3>Profile photo, availability, credentials &amp; process</h3>
+              <p class="db-muted">Update your portrait photo, hero quick-facts, credentials strip, and how-we-work roadmap steps.</p>
             </div>
           </div>
           <form id="dbProfileMetaForm" class="db-meta-form">
+            <div class="pf-field">
+              <label>Profile photo / brand avatar</label>
+              ${renderImagePickerMarkup({ id: 'dmAvatar', value: creator.avatarUrl || '', avatar: true })}
+            </div>
             <div class="pf-form-grid2">
               <div class="pf-field">
                 <label for="dmAvail">Availability status</label>
@@ -1566,7 +2582,11 @@
             </div>
             <div class="pf-field">
               <label for="dmCreds">Credentials, awards &amp; featured-in (one per line: Label | Optional detail)</label>
-              <textarea id="dmCreds" rows="3" placeholder="Certified Coach | ICF Accredited&#10;Featured in YourStory | 2025&#10;5+ Years Experience | 140+ projects">${esc((creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n'))}</textarea>
+              <textarea id="dmCreds" rows="3" placeholder="Certified Coach | Accredited&#10;Featured in Industry Press | 2025&#10;5+ Years Experience | 140+ projects">${esc((creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n'))}</textarea>
+            </div>
+            <div class="pf-field">
+              <label for="dmProcess">Process roadmap steps (one step per line: Step title | Short explanation)</label>
+              <textarea id="dmProcess" rows="4">${esc((creator.processSteps || S.defaultProcessSteps()).map((st) => `${st.title} | ${st.detail}`).join('\n'))}</textarea>
             </div>
             <button type="submit" class="btn btn-clay db-btn-sm">Save portfolio details</button>
           </form>
@@ -1659,7 +2679,7 @@
           </div>
           <details class="db-dev-details">
             <summary>How to connect Firebase, Supabase, or your own backend later</summary>
-            <p>All portfolio pages, multi-services, orders, leads, and live page views already flow through <code>window.EnpageStore</code>. When you pick a database later, pass a custom async driver object into <code>EnpageStore.useDriver(driver)</code> implementing <code>getCreator</code>, <code>saveCreator</code>, <code>listOrders</code>, <code>createOrder</code>, <code>updateOrderStatus</code>, <code>listLeads</code>, <code>createLead</code>, <code>getAnalytics</code>, and <code>recordPageView</code> — zero UI code needs to change.</p>
+            <p>All portfolio pages, multi-services, YouTube videos, profile/service/case-study images, process steps, orders, leads, and live page views already flow through <code>window.EnpageStore</code>. When you pick a database later, pass a custom async driver object into <code>EnpageStore.useDriver(driver)</code> implementing <code>getCreator</code>, <code>saveCreator</code>, <code>listOrders</code>, <code>createOrder</code>, <code>updateOrderStatus</code>, <code>listLeads</code>, <code>createLead</code>, <code>getAnalytics</code>, and <code>recordPageView</code> — zero UI code needs to change.</p>
           </details>
         </div>
       </div>
@@ -1673,6 +2693,7 @@
       }
     };
     $('dbQuickAddSvc').onclick = () => openServiceEditorModal(null);
+    $('dbQuickAddVid').onclick = () => openVideoEditorModal(null);
 
     const setTab = (t) => {
       dashState.tab = t;
@@ -1808,11 +2829,19 @@
       };
     });
     ws.querySelectorAll('[data-svc-del]').forEach((b) => {
-      b.onclick = async () => {
-        const list = (creator.services || []).filter((s) => s.id !== b.dataset.svcDel).map((s, i) => Object.assign({}, s, { sortOrder: i }));
-        await S.saveCreator(username, { services: list });
-        showToast('Service deleted');
-        renderLiveWorkspace();
+      b.onclick = () => {
+        const svc = (creator.services || []).find((s) => s.id === b.dataset.svcDel);
+        openConfirmModal({
+          title: `Delete "${svc ? svc.title : 'service'}"?`,
+          message: 'This removes the service from your live portfolio immediately. Any past buyer orders stay safely preserved in your Orders & buyers tab.',
+          confirmLabel: 'Delete service',
+          async onConfirm() {
+            const list = (creator.services || []).filter((s) => s.id !== b.dataset.svcDel).map((s, i) => Object.assign({}, s, { sortOrder: i }));
+            await S.saveCreator(username, { services: list });
+            showToast('Service deleted');
+            renderLiveWorkspace();
+          },
+        });
       };
     });
     const reorderSvc = async (idx, dir) => {
@@ -1827,6 +2856,87 @@
     ws.querySelectorAll('[data-svc-up]').forEach((b) => (b.onclick = () => reorderSvc(Number(b.dataset.svcUp), -1)));
     ws.querySelectorAll('[data-svc-dn]').forEach((b) => (b.onclick = () => reorderSvc(Number(b.dataset.svcDn), 1)));
 
+    // YouTube Videos Manager actions
+    $('dbAddVideoBtn')?.addEventListener('click', () => openVideoEditorModal(null));
+    $('dbQuickVidForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = $('dbQuickVidUrl').value.trim();
+      const vidId = S.parseYouTubeId(url);
+      if (!vidId) {
+        showToast('Enter a valid YouTube link (watch, youtu.be, or Shorts)');
+        $('dbQuickVidUrl').focus();
+        return;
+      }
+      const list = (creator.videos || []).slice();
+      const title = $('dbQuickVidTitle').value.trim() || `Featured Video ${list.length + 1}`;
+      const entry = S.normalizeVideo({
+        id: S.uid('vid'),
+        youtubeUrl: url,
+        videoId: vidId,
+        title,
+        featured: list.length === 0,
+        active: true,
+        sortOrder: list.length,
+      }, list.length);
+      list.push(entry);
+      await S.saveCreator(username, { videos: list });
+      showToast('YouTube video added');
+      renderLiveWorkspace();
+    });
+    ws.querySelectorAll('[data-vid-edit]').forEach((b) => {
+      b.onclick = () => {
+        const v = (creator.videos || []).find((x) => x.id === b.dataset.vidEdit);
+        if (v) openVideoEditorModal(v);
+      };
+    });
+    ws.querySelectorAll('[data-vid-feat]').forEach((b) => {
+      b.onclick = async () => {
+        const list = (creator.videos || []).map((v) =>
+          Object.assign({}, v, { featured: v.id === b.dataset.vidFeat })
+        );
+        await S.saveCreator(username, { videos: list });
+        showToast('Featured hero video updated');
+        renderLiveWorkspace();
+      };
+    });
+    ws.querySelectorAll('[data-vid-toggle]').forEach((b) => {
+      b.onclick = async () => {
+        const list = (creator.videos || []).map((v) =>
+          v.id === b.dataset.vidToggle ? Object.assign({}, v, { active: v.active === false }) : v
+        );
+        await S.saveCreator(username, { videos: list });
+        showToast('Video visibility updated');
+        renderLiveWorkspace();
+      };
+    });
+    ws.querySelectorAll('[data-vid-del]').forEach((b) => {
+      b.onclick = () => {
+        const v = (creator.videos || []).find((x) => x.id === b.dataset.vidDel);
+        openConfirmModal({
+          title: `Remove "${v ? v.title : 'video'}"?`,
+          message: 'This removes the video from your portfolio hero and Watch & Learn gallery.',
+          confirmLabel: 'Remove video',
+          async onConfirm() {
+            const list = (creator.videos || []).filter((x) => x.id !== b.dataset.vidDel).map((x, i) => Object.assign({}, x, { sortOrder: i }));
+            await S.saveCreator(username, { videos: list });
+            showToast('Video removed');
+            renderLiveWorkspace();
+          },
+        });
+      };
+    });
+    const reorderVid = async (idx, dir) => {
+      const list = (creator.videos || []).slice();
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      list.forEach((v, i) => { v.sortOrder = i; });
+      await S.saveCreator(username, { videos: list });
+      renderLiveWorkspace();
+    };
+    ws.querySelectorAll('[data-vid-up]').forEach((b) => (b.onclick = () => reorderVid(Number(b.dataset.vidUp), -1)));
+    ws.querySelectorAll('[data-vid-dn]').forEach((b) => (b.onclick = () => reorderVid(Number(b.dataset.vidDn), 1)));
+
     // Portfolio Case Studies Manager
     $('dbAddWorkBtn')?.addEventListener('click', () => openWorkEditorModal(null));
     ws.querySelectorAll('[data-work-edit]').forEach((b) => {
@@ -1836,15 +2946,24 @@
       };
     });
     ws.querySelectorAll('[data-work-del]').forEach((b) => {
-      b.onclick = async () => {
-        const list = (creator.portfolioItems || []).filter((x) => x.id !== b.dataset.workDel);
-        await S.saveCreator(username, { portfolioItems: list });
-        showToast('Case study removed');
-        renderLiveWorkspace();
+      b.onclick = () => {
+        const item = (creator.portfolioItems || []).find((x) => x.id === b.dataset.workDel);
+        openConfirmModal({
+          title: `Remove "${item ? item.title : 'case study'}"?`,
+          message: 'This removes the case study from your Selected Work portfolio grid.',
+          confirmLabel: 'Remove case study',
+          async onConfirm() {
+            const list = (creator.portfolioItems || []).filter((x) => x.id !== b.dataset.workDel);
+            await S.saveCreator(username, { portfolioItems: list });
+            showToast('Case study removed');
+            renderLiveWorkspace();
+          },
+        });
       };
     });
 
-    // Profile Meta / Credentials form
+    // Profile Meta, Photo, Credentials & Process Roadmap form
+    bindImagePicker(ws, 'dmAvatar', 512);
     $('dbProfileMetaForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const creds = ($('dmCreds').value || '')
@@ -1855,12 +2974,22 @@
           const [label, detail] = line.split('|').map((s) => s.trim());
           return { id: S.uid('cred'), label, detail: detail || '' };
         });
+      const procs = ($('dmProcess').value || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line, i) => {
+          const [title, detail] = line.split('|').map((s) => s.trim());
+          return { id: S.uid('proc'), step: String(i + 1).padStart(2, '0'), title, detail: detail || '' };
+        });
       await S.saveCreator(username, {
+        avatarUrl: $('dmAvatar')?.value.trim() || '',
         availabilityStatus: $('dmAvail').value.trim(),
         nextOpening: $('dmNext').value.trim(),
         responseTime: $('dmResp').value.trim(),
         clientsHelped: $('dmClients').value.trim(),
         credentials: creds,
+        processSteps: procs.length ? procs : S.defaultProcessSteps(),
       });
       showToast('Portfolio details saved');
       renderLiveWorkspace();
@@ -1888,7 +3017,7 @@
         await S.importCreatorBundle(JSON.parse(text));
         showToast('Backup restored');
         renderLiveWorkspace();
-      } catch (err) {
+      } catch {
         showToast('Could not import JSON file');
       }
     });
@@ -1946,13 +3075,17 @@
       const s = existing || {
         title: '',
         category: 'Core',
+        imageUrl: '',
+        idealFor: '',
         shortDesc: '',
         deliverables: [],
         priceType: 'fixed',
         priceAmount: '',
         currency: curCode,
         duration: '',
+        timeline: '',
         spotsLabel: '',
+        note: '',
         buyLabel: 'Buy now',
         featured: false,
         active: true,
@@ -1960,8 +3093,13 @@
       openModal({
         kicker: existing ? 'Edit service' : 'New service',
         title: existing ? s.title : 'Add a service or package',
+        size: 'lg',
         bodyHtml: `
           <form id="svcEditForm" class="pf-co-form">
+            <div class="pf-field">
+              <label>Service cover image (optional)</label>
+              ${renderImagePickerMarkup({ id: 'seImg', value: s.imageUrl || '' })}
+            </div>
             <div class="pf-form-grid2">
               <div class="pf-field">
                 <label for="seTitle">Service title *</label>
@@ -1988,12 +3126,22 @@
             </div>
             <div class="pf-form-grid2">
               <div class="pf-field">
-                <label for="seDur">Duration / delivery</label>
+                <label for="seDur">Duration / format</label>
                 <input id="seDur" value="${esc(s.duration || '')}" placeholder="e.g. 4 weeks, 90 min, 7 days">
               </div>
               <div class="pf-field">
                 <label for="seSpots">Availability note</label>
                 <input id="seSpots" value="${esc(s.spotsLabel || '')}" placeholder="e.g. 3 spots left">
+              </div>
+            </div>
+            <div class="pf-form-grid2">
+              <div class="pf-field">
+                <label for="seIdeal">Who this is best for</label>
+                <input id="seIdeal" value="${esc(s.idealFor || '')}" placeholder="e.g. Founders launching a new offer">
+              </div>
+              <div class="pf-field">
+                <label for="seTime">Delivery timeline</label>
+                <input id="seTime" value="${esc(s.timeline || '')}" placeholder="e.g. Onboarding within 48h">
               </div>
             </div>
             <div class="pf-field">
@@ -2003,6 +3151,10 @@
             <div class="pf-field">
               <label for="seDel">What’s included (one deliverable per line)</label>
               <textarea id="seDel" rows="3" placeholder="Weekly strategy call&#10;Custom plan&#10;Direct support">${esc((s.deliverables || []).join('\n'))}</textarea>
+            </div>
+            <div class="pf-field">
+              <label for="seNote">Pre-checkout guarantee / FAQ note (optional)</label>
+              <input id="seNote" value="${esc(s.note || '')}" placeholder="e.g. Reschedule before kickoff at no extra cost">
             </div>
             <div class="pf-form-grid2">
               <div class="pf-field">
@@ -2019,6 +3171,7 @@
             <button type="submit" class="btn btn-clay pf-submit-btn">${existing ? 'Save service changes' : 'Add service to portfolio'}</button>
           </form>`,
         onMount(wrap, close) {
+          bindImagePicker(wrap, 'seImg', 1080);
           wrap.querySelector('#svcEditForm').onsubmit = async (e) => {
             e.preventDefault();
             const title = wrap.querySelector('#seTitle').value.trim();
@@ -2029,6 +3182,10 @@
                 id: existing ? existing.id : S.uid('svc'),
                 title,
                 category: wrap.querySelector('#seCat').value.trim() || 'Core',
+                imageUrl: wrap.querySelector('#seImg').value.trim(),
+                idealFor: wrap.querySelector('#seIdeal').value.trim(),
+                timeline: wrap.querySelector('#seTime').value.trim(),
+                note: wrap.querySelector('#seNote').value.trim(),
                 priceType,
                 priceAmount: priceType === 'fixed' ? S.parseNumericAmount(wrap.querySelector('#sePrice').value) : 0,
                 currency: s.currency || curCode,
@@ -2060,16 +3217,137 @@
       });
     }
 
+    function openVideoEditorModal(existing) {
+      const v = existing || {
+        youtubeUrl: '',
+        videoId: '',
+        title: '',
+        description: '',
+        category: 'Walkthrough',
+        duration: '',
+        linkedServiceId: '',
+        featured: (creator.videos || []).length === 0,
+        active: true,
+      };
+      openModal({
+        kicker: existing ? 'Edit YouTube video' : 'Add YouTube video',
+        title: existing ? v.title : 'Showcase a YouTube video',
+        bodyHtml: `
+          <form id="vidEditForm" class="pf-co-form">
+            <div class="pf-field">
+              <label for="veUrl">YouTube link * (watch, youtu.be, Shorts, or embed URL)</label>
+              <input id="veUrl" type="url" required value="${esc(v.youtubeUrl || S.youTubeWatchUrl(v.videoId))}" placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/...">
+            </div>
+            <div id="vePrev" class="wiz-vid-prev" ${v.videoId ? '' : 'hidden'}>
+              ${v.videoId ? `<img src="${esc(S.youTubeThumb(v.videoId))}" alt="Thumbnail" referrerpolicy="no-referrer"><span>YouTube ID: <b>${esc(v.videoId)}</b></span>` : ''}
+            </div>
+            <div class="pf-form-grid2">
+              <div class="pf-field">
+                <label for="veTitle">Video title *</label>
+                <input id="veTitle" required value="${esc(v.title)}" placeholder="e.g. How Our 8-Week Process Works">
+              </div>
+              <div class="pf-field">
+                <label for="veCat">Category</label>
+                <input id="veCat" value="${esc(v.category || 'Walkthrough')}" placeholder="e.g. Intro, Case Study, FAQ">
+              </div>
+            </div>
+            <div class="pf-form-grid2">
+              <div class="pf-field">
+                <label for="veDur">Video length</label>
+                <input id="veDur" value="${esc(v.duration || '')}" placeholder="e.g. 4:15">
+              </div>
+              <div class="pf-field">
+                <label for="veLinkSvc">Related service CTA (optional)</label>
+                <select id="veLinkSvc">
+                  <option value="">None</option>
+                  ${(creator.services || []).map((svc) => `<option value="${esc(svc.id)}" ${v.linkedServiceId === svc.id ? 'selected' : ''}>${esc(svc.title)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="pf-field">
+              <label for="veDesc">Short takeaway / summary</label>
+              <textarea id="veDesc" rows="2" placeholder="What will visitors learn from watching this video?">${esc(v.description || '')}</textarea>
+            </div>
+            <label class="wiz-toggle" style="padding:4px 0">
+              <input type="checkbox" id="veFeat" ${v.featured ? 'checked' : ''}>
+              <span>Pin as Featured Video in the Hero section</span>
+            </label>
+            <div id="veErr" class="pf-co-err" role="alert"></div>
+            <button type="submit" class="btn btn-clay pf-submit-btn">${existing ? 'Save video changes' : 'Add video to portfolio'}</button>
+          </form>`,
+        onMount(wrap, close) {
+          const urlInp = wrap.querySelector('#veUrl');
+          const prev = wrap.querySelector('#vePrev');
+          const err = wrap.querySelector('#veErr');
+          urlInp.addEventListener('input', () => {
+            err.textContent = '';
+            const id = S.parseYouTubeId(urlInp.value);
+            if (id) {
+              prev.hidden = false;
+              prev.innerHTML = `<img src="${esc(S.youTubeThumb(id))}" alt="Thumbnail" referrerpolicy="no-referrer"><span>YouTube ID parsed: <b>${esc(id)}</b></span>`;
+            } else {
+              prev.hidden = true;
+              prev.innerHTML = '';
+            }
+          });
+          wrap.querySelector('#vidEditForm').onsubmit = async (e) => {
+            e.preventDefault();
+            err.textContent = '';
+            const youtubeUrl = urlInp.value.trim();
+            const vidId = S.parseYouTubeId(youtubeUrl);
+            if (!vidId) {
+              err.textContent = 'Please paste a valid YouTube link (watch?v=..., youtu.be/..., or /shorts/...).';
+              urlInp.focus();
+              return;
+            }
+            const title = wrap.querySelector('#veTitle').value.trim();
+            if (!title) return;
+            const feat = wrap.querySelector('#veFeat').checked;
+            const entry = S.normalizeVideo({
+              id: existing ? existing.id : S.uid('vid'),
+              youtubeUrl,
+              videoId: vidId,
+              title,
+              category: wrap.querySelector('#veCat').value.trim() || 'Walkthrough',
+              duration: wrap.querySelector('#veDur').value.trim(),
+              linkedServiceId: wrap.querySelector('#veLinkSvc').value,
+              description: wrap.querySelector('#veDesc').value.trim(),
+              featured: feat,
+              active: existing ? existing.active !== false : true,
+              sortOrder: existing ? existing.sortOrder : (creator.videos || []).length,
+            }, 0);
+            let list = (creator.videos || []).slice();
+            if (feat) list = list.map((x) => Object.assign({}, x, { featured: false }));
+            if (existing) {
+              const i = list.findIndex((x) => x.id === existing.id);
+              if (i >= 0) list[i] = entry;
+            } else {
+              list.push(entry);
+            }
+            await S.saveCreator(username, { videos: list });
+            close();
+            showToast(existing ? 'Video updated' : 'YouTube video added');
+            renderLiveWorkspace();
+          };
+        },
+      });
+    }
+
     function openWorkEditorModal(existing) {
       const it = existing || {
         title: '', category: 'Case study', client: '', year: String(new Date().getFullYear()),
-        summary: '', challenge: '', outcome: '', metrics: '', coverTone: 'sand', externalUrl: '',
+        imageUrl: '', summary: '', challenge: '', outcome: '', metrics: '', coverTone: 'sand', externalUrl: '',
       };
       openModal({
         kicker: existing ? 'Edit case study' : 'New case study',
         title: existing ? it.title : 'Add portfolio project',
+        size: 'lg',
         bodyHtml: `
           <form id="wkEditForm" class="pf-co-form">
+            <div class="pf-field">
+              <label>Project cover image (optional)</label>
+              ${renderImagePickerMarkup({ id: 'wkImg', value: it.imageUrl || '' })}
+            </div>
             <div class="pf-form-grid2">
               <div class="pf-field">
                 <label for="wkTitle">Project title *</label>
@@ -2083,7 +3361,7 @@
             <div class="pf-form-grid2">
               <div class="pf-field">
                 <label for="wkClient">Client / brand</label>
-                <input id="wkClient" value="${esc(it.client)}" placeholder="e.g. Emily R., Acme Studio">
+                <input id="wkClient" value="${esc(it.client)}" placeholder="e.g. D2C Skincare Brand">
               </div>
               <div class="pf-field">
                 <label for="wkYear">Year</label>
@@ -2096,7 +3374,7 @@
                 <input id="wkMetric" value="${esc(it.metrics)}" placeholder="e.g. -9 kg in 10 weeks, +3.2× ROAS">
               </div>
               <div class="pf-field">
-                <label for="wkTone">Card tone</label>
+                <label for="wkTone">Fallback tone (when no image)</label>
                 <select id="wkTone">
                   ${[['sand', 'Warm sand'], ['clay', 'Terracotta'], ['ink', 'Espresso dark'], ['sage', 'Muted sage'], ['amber', 'Warm amber']].map(([v, l]) => `<option value="${v}" ${it.coverTone === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>
@@ -2123,6 +3401,7 @@
             <button type="submit" class="btn btn-clay pf-submit-btn">${existing ? 'Save case study' : 'Publish case study'}</button>
           </form>`,
         onMount(wrap, close) {
+          bindImagePicker(wrap, 'wkImg', 1080);
           wrap.querySelector('#wkEditForm').onsubmit = async (e) => {
             e.preventDefault();
             const title = wrap.querySelector('#wkTitle').value.trim();
@@ -2131,6 +3410,7 @@
               id: existing ? existing.id : S.uid('work'),
               title,
               category: wrap.querySelector('#wkCat').value.trim() || 'Case study',
+              imageUrl: wrap.querySelector('#wkImg').value.trim(),
               client: wrap.querySelector('#wkClient').value.trim(),
               year: wrap.querySelector('#wkYear').value.trim(),
               metrics: wrap.querySelector('#wkMetric').value.trim(),
@@ -2164,12 +3444,15 @@
     initCreatorPortfolio();
   }
 
+  if ($('demoPortfolioRoot')) {
+    initBlueprintDemo();
+  }
+
   if ($('liveWorkspace')) {
-    mountWizardMultiServiceHelper();
+    mountWizardHelpers();
     if (!$('liveWorkspace').hidden) {
       renderLiveWorkspace();
     }
-    // Live cross-tab updates when a visitor views the portfolio or buys a service!
     window.addEventListener('storage', (e) => {
       if (
         (e.key === S.KEYS.orders || e.key === S.KEYS.analytics || e.key === S.KEYS.pages) &&

@@ -16,7 +16,10 @@ function toggleChat() {
   c.classList.toggle('open');
   if (c.classList.contains('open') && !greeted) {
     greeted = true;
-    addMsg("Hi! I'm Sarah's assistant. Ask me about the price, the program, or how to join.", 'bot');
+    const greeting = typeof window.__enpageChatGreeting === 'function'
+      ? window.__enpageChatGreeting()
+      : "Hi! I'm Enpage's interactive preview assistant. Ask me about services, pricing, videos, or how booking works.";
+    addMsg(greeting, 'bot');
   }
 }
 
@@ -30,27 +33,24 @@ function addMsg(text, who) {
 }
 
 function botReply(q) {
+  if (typeof window.__enpageChatReply === 'function') {
+    return window.__enpageChatReply(q);
+  }
   q = q.toLowerCase();
   if (q.includes('price') || q.includes('cost') || q.includes('much') || q.includes('pay'))
-    return "The 12-Week Reset is $499, or 2 payments of $260. Want me to save your spot? Just fill the short form on this page.";
-  if (q.includes('long') || q.includes('duration') || q.includes('week'))
-    return "The program runs for 12 weeks, with weekly check-ins and daily message support from Sarah.";
-  if (q.includes('join') || q.includes('book') || q.includes('start') || q.includes('spot') || q.includes('sign'))
-    return "Easy — fill the form on this page with your name and number, and Sarah will message you with the next steps. Only 5 spots are left in this batch.";
-  if (q.includes('food') || q.includes('diet') || q.includes('eat') || q.includes('meal'))
-    return "No starving and no crash diet. Sarah builds a simple food plan around meals you already like.";
-  if (q.includes('result') || q.includes('lose') || q.includes('kg') || q.includes('weight'))
-    return "Most clients lose 6 to 10 kg in the 12 weeks when they follow the plan. Emily lost 9 kg in 10 weeks.";
-  if (q.includes('workout') || q.includes('gym') || q.includes('exercise') || q.includes('train'))
-    return "Workouts are 30–45 minutes, at home or in the gym — your choice. Sarah adjusts them to your level.";
+    return "Every creator page lists clear packages with transparent pricing and a direct Buy Now checkout modal right on the page.";
+  if (q.includes('video') || q.includes('youtube') || q.includes('watch'))
+    return "Creators can paste any YouTube link to showcase a featured intro video in the hero plus a full Watch & Learn video gallery.";
+  if (q.includes('join') || q.includes('book') || q.includes('start') || q.includes('spot') || q.includes('buy'))
+    return "Visitors can click View details to inspect deliverables, click Buy now for instant checkout, or submit the discovery call form at the bottom.";
   if (q.includes('hi') || q.includes('hello') || q.includes('hey'))
-    return "Hello! Ask me about the price, the program length, or how to join.";
-  return "Good question — Sarah can answer that personally. Leave your name and number in the form on this page and she will message you. Or ask me about price, duration, or joining.";
+    return "Hello! Ask me about the blueprint layout, services, YouTube videos, or booking flow.";
+  return "Good question — this interactive blueprint shows how your personal assistant answers visitor questions 24/7 based on your services, videos, and FAQs.";
 }
 
 function ask(q) {
   addMsg(q, 'me');
-  const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(botReply(q),'bot');},650);
+  const tp=addMsg('•••','bot typing'); setTimeout(()=>{tp.remove();addMsg(botReply(q),'bot');},420);
 }
 
 function sendMsg() {
@@ -75,7 +75,7 @@ if (form) {
     localStorage.setItem('enpage_leads', JSON.stringify(all));
     const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     document.getElementById('leads').innerHTML =
-      "<b style='color:var(--clay)'>Done, " + escHtml(lead.name) + ".</b> Your details are saved. Sarah will message you soon.<br><br>" +
+      "<b style='color:var(--clay)'>Done, " + escHtml(lead.name) + ".</b> Your details are saved. Your coach will message you soon.<br><br>" +
       "<b>Coach leads list (demo):</b><br>" +
       all.map((l, i) => (i + 1) + ". " + escHtml(l.name) + " · " + escHtml(l.phone) + " · " + escHtml(l.email) + " · " + escHtml(l.goal)).join("<br>");
     this.reset();

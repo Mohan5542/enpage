@@ -2254,3 +2254,171 @@ footer.has-chat .foot-legal{padding-bottom:74px}
   .db-qr-wrap{flex-direction:column;align-items:flex-start}
 }
 
+/* ==========================================================================
+   v51: Featured YouTube Video, Image-Backed Services, Detail & Video Modals,
+        Process Roadmap, Jump Bar, Blueprint Banner, Image Picker & Mobile Bar
+   ========================================================================== */
+
+/* Blueprint Top Banner (Live Demo) */
+.pf-bp-banner{background:var(--dark);color:#FAF6EF;border-bottom:1px solid #2E2620;padding:12px 0}
+.pf-bp-banner-in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pf-bp-banner-in>div{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.pf-bp-banner-in b{font-family:Fraunces,Georgia,serif;font-size:15.5px;font-weight:600;color:#FDBA74;white-space:nowrap}
+.pf-bp-banner-in span{font-size:13px;color:#C8BFB3;line-height:1.45}
+.pf-bp-cta{padding:8px 18px!important;font-size:13px!important;white-space:nowrap;flex:none}
+
+/* Hero Right Column: Identity Card + Featured YouTube Video */
+.pf-hero-grid{align-items:start}
+.pf-hero-media-col{display:grid;gap:14px;min-width:0}
+.pf-avatar-img{padding:0;overflow:hidden;border:2px solid var(--paper);box-shadow:0 6px 18px rgba(28,25,23,.12);background:#EFE8DC}
+.pf-avatar-img img{width:100%;height:100%;object-fit:cover;display:block}
+
+.pf-hero-video{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#171310;cursor:pointer;text-align:left;box-shadow:0 18px 42px rgba(28,25,23,.14);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease}
+.pf-hero-video:hover{transform:translateY(-2px);box-shadow:0 24px 52px rgba(28,25,23,.2)}
+.pf-hero-video:focus-visible{outline:2px solid var(--clay);outline-offset:3px}
+.pf-hero-video img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.pf-hero-video:hover img{transform:scale(1.03)}
+.pf-hero-video-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,19,16,.12) 0%,rgba(23,19,16,.78) 100%)}
+.pf-hero-video-ui{position:absolute;inset:auto 16px 16px 16px;display:flex;align-items:center;gap:13px;z-index:1}
+.pf-play-circle{width:46px;height:46px;border-radius:50%;background:var(--clay);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 10px 24px rgba(0,0,0,.32);transition:transform .18s ease,background .18s ease}
+.pf-play-circle svg{width:18px;height:18px;margin-left:2px}
+.pf-hero-video:hover .pf-play-circle,.pf-video-thumb:hover .pf-play-circle{transform:scale(1.06);background:var(--clay2)}
+.pf-hv-text{min-width:0;display:grid;gap:2px}
+.pf-hv-text small{font-size:11.5px;font-weight:700;letter-spacing:.03em;color:#FDBA74}
+.pf-hv-text b{font-family:Fraunces,Georgia,serif;font-size:16.5px;font-weight:600;color:#fff;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Quick Section Jump Bar (Sticky ONLY on Desktop > 860px) */
+section[id]{scroll-margin-top:148px}
+.pf-jump-bar{background:rgba(250,246,239,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media(min-width:861px){
+  .pf-jump-bar{position:sticky;top:84px;z-index:180}
+}
+.pf-jump-in{display:flex;align-items:center;gap:6px;padding-top:10px;padding-bottom:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pf-jump-in::-webkit-scrollbar{display:none}
+.pf-jump-bar a{flex:none;text-decoration:none;font-size:13.5px;font-weight:700;color:var(--muted);padding:7px 14px;border-radius:999px;white-space:nowrap;transition:background .16s,color .16s}
+.pf-jump-bar a:hover{color:var(--ink);background:rgba(231,222,210,.55)}
+.pf-jump-bar a.on{background:var(--ink);color:#fff}
+
+/* Image-Backed Multi-Service Storefront Cards */
+.pf-svc-card.has-media{padding:0;overflow:hidden}
+.pf-svc-media{display:block;width:100%;aspect-ratio:16/10;padding:0;border:0;border-bottom:1px solid var(--line);background:#EFE8DC;cursor:pointer;overflow:hidden;flex:none}
+.pf-svc-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.pf-svc-card.has-media:hover .pf-svc-media img{transform:scale(1.03)}
+.pf-svc-inner{padding:22px 26px 26px;display:flex;flex-direction:column;flex:1;min-width:0}
+.pf-svc-title-btn{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;transition:color .15s ease}
+.pf-svc-title-btn:hover{color:var(--clay)}
+.pf-svc-fit{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
+.pf-svc-fit b{color:var(--ink)}
+.pf-svc-more{padding-left:0!important}
+.pf-svc-more::before{display:none!important}
+.pf-svc-more button{background:none;border:0;padding:0;color:var(--clay);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.pf-svc-more button:hover{color:var(--clay2);text-decoration:underline}
+
+/* Service Detail Modal */
+.pf-sd-hero{border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:20px;background:#EFE8DC;aspect-ratio:16/9;max-height:280px;width:100%}
+.pf-sd-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-sd-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:24px;align-items:start}
+.pf-sd-desc{font-size:15.5px;color:var(--ink);line-height:1.65;margin:0 0 16px}
+.pf-sd-box{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.pf-sd-box b{display:block;font-size:13px;color:var(--clay);margin-bottom:4px}
+.pf-sd-box p{margin:0;font-size:14px;color:var(--ink);line-height:1.55}
+.pf-sd-deliv h4{font-size:14.5px;font-weight:700;margin:0 0 10px;color:var(--ink)}
+.pf-sd-note{margin:12px 0 0;font-size:13px;color:var(--muted);line-height:1.5;padding-top:12px;border-top:1px solid var(--line)}
+.pf-sd-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+.pf-sd-kv span{color:var(--muted)}
+.pf-sd-kv b{color:var(--ink);text-align:right}
+
+/* Watch & Learn — YouTube Video Gallery & Lightbox */
+.pf-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.pf-video-grid.is-two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-video-card{background:var(--cream);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease}
+.pf-video-card:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgba(28,25,23,.08)}
+.pf-video-thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-bottom:1px solid var(--line);background:#171310;cursor:pointer;overflow:hidden}
+.pf-video-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.pf-video-card:hover .pf-video-thumb img{transform:scale(1.03)}
+.pf-video-scrim{position:absolute;inset:0;background:rgba(23,19,16,.24);transition:background .2s ease}
+.pf-video-thumb:hover .pf-video-scrim{background:rgba(23,19,16,.12)}
+.pf-video-thumb .pf-play-circle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.pf-video-thumb:hover .pf-play-circle{transform:translate(-50%,-50%) scale(1.07)}
+.pf-video-dur{position:absolute;right:10px;bottom:10px;background:rgba(23,19,16,.84);color:#fff;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px}
+.pf-video-body{padding:20px 22px 22px;display:flex;flex-direction:column;flex:1;min-width:0}
+.pf-video-meta{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.pf-video-body h3{font-family:Fraunces,Georgia,serif;font-size:20px;line-height:1.22;margin:0 0 8px;color:var(--ink)}
+.pf-video-body p{font-size:14px;color:var(--muted);line-height:1.55;margin:0 0 16px}
+.pf-video-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pf-vid-watch-btn{background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.pf-vid-svc-btn{background:#FAF6EF;border:1px solid var(--line);color:var(--ink);font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-vid-svc-btn:hover{border-color:var(--clay);color:var(--clay)}
+
+.pf-vid-player{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#15110E;border:1px solid var(--line)}
+.pf-vid-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pf-vid-bp-stage{position:relative;width:100%;height:100%}
+.pf-vid-bp-stage img{width:100%;height:100%;object-fit:cover;display:block;opacity:.48}
+.pf-vid-bp-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;background:radial-gradient(circle,rgba(23,19,16,.52),rgba(23,19,16,.86));color:#FAF6EF}
+.pf-vid-bp-tag{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#FDBA74;margin-bottom:8px}
+.pf-vid-bp-overlay h4{font-family:Fraunces,Georgia,serif;font-size:22px;margin:0 0 8px;color:#fff}
+.pf-vid-bp-overlay p{font-size:14px;color:#D8CFC2;max-width:44ch;margin:0;line-height:1.55}
+.pf-vid-modal-desc{font-size:14.5px;color:var(--muted);line-height:1.6;margin:16px 0 0}
+
+/* Portfolio Case Study Photo Cover */
+.pf-work-photo{position:relative;aspect-ratio:16/10;background:#EFE8DC;overflow:hidden;border-bottom:1px solid var(--line)}
+.pf-work-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.pf-work-card:hover .pf-work-photo img{transform:scale(1.03)}
+.pf-work-photo-metric{position:absolute;left:12px;bottom:12px;background:rgba(23,19,16,.86);color:#FAF6EF;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:8px}
+
+/* Process Roadmap Section */
+.pf-process-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pf-proc-card{background:var(--cream);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column}
+.pf-proc-num{font-size:32px;line-height:1;font-weight:600;color:var(--clay);margin-bottom:14px}
+.pf-proc-card h3{font-family:Fraunces,Georgia,serif;font-size:20px;line-height:1.25;margin:0 0 8px;color:var(--ink)}
+.pf-proc-card p{font-size:14px;color:var(--muted);line-height:1.55;margin:0}
+
+/* Unified Image Picker (Device Upload + URL) */
+.pf-img-picker{display:flex;gap:16px;align-items:center;background:var(--cream);border:1px solid var(--line);border-radius:16px;padding:14px}
+.pf-img-preview{width:116px;height:78px;border-radius:12px;border:1px dashed #D6CBB9;background:var(--paper);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;color:var(--muted);font-size:11.5px;font-weight:700;text-align:center;padding:6px}
+.pf-img-picker.is-avatar .pf-img-preview{width:74px;height:74px;border-radius:50%;padding:0}
+.pf-img-preview.has-img{border-style:solid;border-color:var(--line);padding:0}
+.pf-img-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-img-controls{flex:1;min-width:0;display:grid;gap:7px}
+.pf-img-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* Wizard Video Preview + Dashboard Media Rows */
+.wiz-vid-prev{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;font-size:13px;color:var(--ink)}
+.wiz-vid-prev img{width:88px;height:50px;object-fit:cover;border-radius:8px;flex:none}
+.db-quick-vid-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:center;max-width:none;margin-bottom:16px;background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:12px}
+.db-quick-vid-form input{padding:10px 13px;font-size:13.5px;border-radius:10px}
+.db-mgr-thumb{width:74px;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#EFE8DC;flex:none}
+.db-mgr-thumb.is-wide{width:96px;height:54px}
+.db-mgr-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Sticky Mobile Action Bar (Portfolio & Live Demo <= 860px) */
+.pf-body .bottom-nav{display:none!important}
+.pf-mob-cta-bar{position:fixed;bottom:0;left:0;right:0;height:56px;z-index:260;background:rgba(255,253,248,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:7px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 -8px 26px rgba(28,25,23,.10);transition:transform .24s ease,opacity .2s ease}
+.pf-mob-cta-bar.is-hidden{transform:translateY(115%);opacity:0;pointer-events:none}
+.pf-mob-btn-main{flex:1.25;padding:9px 12px!important;font-size:13px!important;text-align:center;justify-content:center;white-space:nowrap}
+.pf-mob-btn-sec{flex:.95;padding:8px 10px!important;font-size:13px!important;text-align:center;justify-content:center;white-space:nowrap}
+.pf-mob-chat-btn{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+@media(min-width:861px){
+  .pf-mob-cta-bar{display:none!important}
+}
+
+@media(max-width:1080px){
+  .pf-process-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+  section[id]{scroll-margin-top:86px}
+  .pf-jump-bar{position:relative;top:auto}
+  .pf-jump-in{padding-top:8px;padding-bottom:8px}
+  .pf-jump-bar a{font-size:12.5px;padding:6px 12px}
+  .pf-svc-inner{padding:18px 18px 20px}
+  .pf-sd-grid,.pf-video-grid.is-two-col,.pf-process-grid,.db-quick-vid-form{grid-template-columns:minmax(0,1fr)}
+  .pf-img-picker{flex-direction:column;align-items:flex-start}
+  .pf-img-preview{width:100%;height:130px}
+  .pf-img-controls{width:100%}
+  .pf-bp-banner-in{gap:10px}
+  .pf-body #chatBtn{display:none!important}
+  .pf-body #chat{bottom:70px;right:12px;width:calc(100vw - 24px);height:min(490px,calc(100vh - 150px))}
+  .pf-body footer .foot-legal{padding-bottom:76px}
+}
+
+

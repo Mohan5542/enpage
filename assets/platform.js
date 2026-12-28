@@ -643,7 +643,10 @@ if ($('dashForm')) {
         });
         if (me().paid && d.username) {
           const p = pages();
-          p[d.username] = { ...d, email, leads: (p[d.username] || {}).leads || [] };
+          const prev = p[d.username] || {};
+          const draftExtra = window.__enpagePendingDraftExtra || {};
+          const merged = { ...prev, ...d, ...draftExtra, email, leads: prev.leads || [], updatedAt: new Date().toISOString() };
+          p[d.username] = window.EnpageStore ? window.EnpageStore.normalizeCreatorRecord(merged, d.username) : merged;
           store.set('enpage_pages', p);
         }
         const st = $('saveState');
@@ -779,7 +782,7 @@ if ($('dashForm')) {
           </div>
           <input data-res-k="outcome" data-ri="${i}" placeholder="e.g. Lost 9 kg without giving up home food" value="${esc(r.outcome || '')}">
           <div class="wiz-repeat-grid">
-            <input data-res-k="client" data-ri="${i}" placeholder="Client name (e.g. Emily R.)" value="${esc(r.client || '')}">
+            <input data-res-k="client" data-ri="${i}" placeholder="Client label or name (e.g. Working Professional)" value="${esc(r.client || '')}">
             <input data-res-k="timeframe" data-ri="${i}" placeholder="Timeframe (e.g. in 10 weeks)" value="${esc(r.timeframe || '')}">
           </div>
         </div>

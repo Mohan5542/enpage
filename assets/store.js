@@ -127,6 +127,38 @@
       .slice(0, 10);
   };
 
+  const parseYouTubeId = (rawUrl) => {
+    const raw = String(rawUrl || '').trim();
+    if (!raw) return '';
+    if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+    try {
+      const normalized = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+      const u = new URL(normalized);
+      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+      if (host === 'youtu.be') {
+        const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : '';
+      }
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      }
+    } catch {}
+    const fallback = raw.match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([a-zA-Z0-9_-]{11})/);
+    return fallback ? fallback[1] : '';
+  };
+
+  const youTubeThumb = (videoId) =>
+    videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '';
+
+  const youTubeWatchUrl = (videoId) =>
+    videoId ? `https://www.youtube.com/watch?v=${videoId}` : '';
+
+  const youTubeEmbedUrl = (videoId) =>
+    videoId ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0` : '';
+
   const normalizeService = (s, idx, fallbackCurrency) => {
     const pType = ['fixed', 'free', 'custom'].includes(s && s.priceType)
       ? s.priceType
@@ -136,13 +168,17 @@
       id: (s && s.id) || uid('svc'),
       title: String((s && s.title) || '').trim() || `Service ${idx + 1}`,
       category: String((s && s.category) || 'Core').trim() || 'Core',
+      imageUrl: String((s && s.imageUrl) || '').trim(),
+      idealFor: String((s && s.idealFor) || '').trim(),
       shortDesc: String((s && s.shortDesc) || '').trim(),
       deliverables: ensureDeliverables(s && s.deliverables),
       priceType: pType,
       priceAmount: pType === 'fixed' ? parseNumericAmount(rawAmount) : 0,
       currency: String((s && s.currency) || fallbackCurrency || 'USD').toUpperCase(),
       duration: String((s && s.duration) || '').trim(),
+      timeline: String((s && s.timeline) || '').trim(),
       spotsLabel: String((s && s.spotsLabel) || '').trim(),
+      note: String((s && s.note) || '').trim(),
       buyLabel: String((s && s.buyLabel) || '').trim() || (pType === 'free' ? 'Book free call' : pType === 'custom' ? 'Request quote' : 'Buy now'),
       featured: Boolean(s && s.featured),
       active: s && typeof s.active === 'boolean' ? s.active : true,
@@ -155,6 +191,7 @@
     id: (item && item.id) || uid('work'),
     title: String((item && item.title) || '').trim() || `Project ${idx + 1}`,
     category: String((item && item.category) || 'Case study').trim() || 'Case study',
+    imageUrl: String((item && item.imageUrl) || '').trim(),
     client: String((item && item.client) || '').trim(),
     year: String((item && item.year) || new Date().getFullYear()).trim(),
     summary: String((item && item.summary) || '').trim(),
@@ -168,6 +205,59 @@
     featured: Boolean(item && item.featured),
     createdAt: (item && item.createdAt) || new Date().toISOString(),
   });
+
+  const normalizeVideo = (v, idx) => {
+    const url = String((v && (v.youtubeUrl || v.url)) || '').trim();
+    const vid = parseYouTubeId((v && v.videoId) || url);
+    return {
+      id: (v && v.id) || uid('vid'),
+      youtubeUrl: url || (vid ? youTubeWatchUrl(vid) : ''),
+      videoId: vid,
+      title: String((v && v.title) || '').trim() || `Featured Video ${idx + 1}`,
+      description: String((v && v.description) || '').trim(),
+      category: String((v && v.category) || 'Walkthrough').trim() || 'Walkthrough',
+      duration: String((v && v.duration) || '').trim(),
+      linkedServiceId: String((v && v.linkedServiceId) || '').trim(),
+      featured: Boolean(v && v.featured),
+      active: v && typeof v.active === 'boolean' ? v.active : true,
+      sortOrder: typeof (v && v.sortOrder) === 'number' ? v.sortOrder : idx,
+      createdAt: (v && v.createdAt) || new Date().toISOString(),
+    };
+  };
+
+  const normalizeProcessStep = (st, idx) => ({
+    id: (st && st.id) || uid('proc'),
+    step: String((st && st.step) || String(idx + 1).padStart(2, '0')).trim(),
+    title: String((st && st.title) || '').trim(),
+    detail: String((st && st.detail) || '').trim(),
+  });
+
+  const defaultProcessSteps = () => [
+    {
+      id: 'proc_1',
+      step: '01',
+      title: 'Pick a service or discovery call',
+      detail: 'Compare transparent packages above and choose direct Buy Now checkout or book an intro chat.',
+    },
+    {
+      id: 'proc_2',
+      step: '02',
+      title: 'Share your brief in 60 seconds',
+      detail: 'Add your preferred kickoff date and goals inside the order form so onboarding starts prepared.',
+    },
+    {
+      id: 'proc_3',
+      step: '03',
+      title: 'Focused execution & check-ins',
+      detail: 'Work together through structured milestones, direct messaging, and clear progress updates.',
+    },
+    {
+      id: 'proc_4',
+      step: '04',
+      title: 'Measure outcomes & next steps',
+      detail: 'Review final deliverables cleanly with ongoing guidance whenever you need a follow-up.',
+    },
+  ];
 
   const normalizeCredential = (c) => {
     if (typeof c === 'string') {
@@ -248,9 +338,20 @@
       p.services = p.services.map((s, i) => normalizeService(s, i, p.currency));
     }
 
+    p.avatarUrl = String(p.avatarUrl || '').trim();
+
     p.portfolioItems = Array.isArray(p.portfolioItems)
       ? p.portfolioItems.map((it, i) => normalizePortfolioItem(it, i))
       : [];
+
+    p.videos = Array.isArray(p.videos)
+      ? p.videos.map((v, i) => normalizeVideo(v, i)).filter((v) => v.videoId || v.youtubeUrl)
+      : [];
+
+    p.processSteps =
+      Array.isArray(p.processSteps) && p.processSteps.length
+        ? p.processSteps.map((st, i) => normalizeProcessStep(st, i)).filter((st) => st.title)
+        : defaultProcessSteps();
 
     p.credentials = Array.isArray(p.credentials)
       ? p.credentials.map(normalizeCredential).filter((c) => c.label)
@@ -583,7 +684,7 @@
   let activeDriver = BrowserStorageDriver;
 
   const EnpageStore = {
-    SCHEMA_VERSION,
+    SCHEMA_VERSION: 3,
     KEYS,
     uid,
     todayKey,
@@ -593,12 +694,19 @@
     parseNumericAmount,
     detectCurrencyCode,
     ensureDeliverables,
+    parseYouTubeId,
+    youTubeThumb,
+    youTubeWatchUrl,
+    youTubeEmbedUrl,
     normalizeService,
     normalizePortfolioItem,
+    normalizeVideo,
+    normalizeProcessStep,
     normalizeCredential,
     normalizeGuarantee,
     normalizeCreatorRecord,
     defaultGuarantees,
+    defaultProcessSteps,
 
     // Swap in Firebase / Supabase / REST driver later with zero UI changes.
     useDriver(customDriver) {
