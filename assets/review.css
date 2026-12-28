@@ -78,3 +78,14 @@ body.pf-body #chat { z-index:100000!important; top:auto!important; bottom:1rem!i
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important }
 }
+
+.ep-skip { position:fixed; left:1rem; top:1rem; transform:translateY(-200%); padding:.8rem 1rem; background:var(--paper); color:var(--ink); z-index:120000 }
+.ep-skip:focus { transform:none }
+main .pf-svc-foot .pf-ask-btn { min-height:44px; text-underline-offset:.2em }
+main .ep-grid .card:hover,.ep-example:hover { border-color:var(--clay) }
+@media (max-width:40rem) {
+  body .pf-svc-foot,body .pf-svc-btns,body .db-toolbar-actions { align-items:stretch; flex-direction:column }
+  body .pf-svc-btns>* { width:100% }
+  body .pf-jump-in { padding-inline:1rem }
+  body .db-pv-stage.is-mobile { max-width:100% }
+}

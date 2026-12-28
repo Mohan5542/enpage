@@ -943,7 +943,7 @@
       active: true,
     };
     const isStarter = v.videoId && (String(v.videoId).startsWith('starter_') || String(v.videoId).startsWith('blueprint_'));
-    const urlVal = isStarter ? '' : (v.youtubeUrl || S.youTubeWatchUrl(v.videoId));
+    const urlVal = isStarter ? '' : (v.youtubeUrl || '');
     openModal({
       kicker: existing ? 'Edit YouTube video' : 'Add YouTube video',
       title: existing ? v.title : 'Showcase a YouTube video',
@@ -1276,7 +1276,7 @@
     const launcher = $('chatBtn');
     const isBp = Boolean(opts.isBlueprint);
     const isEmbedded = Boolean(opts.embeddedPreview);
-    const canEdit = Boolean(opts.ownerControls && !isBp);
+    const canEdit = Boolean(isEmbedded && opts.ownerControls && !isBp && window.__enpageDashboardCtx);
     const refreshOwnerView = async () => {
       if (typeof opts.onRefresh === 'function') await opts.onRefresh();
     };
@@ -1751,7 +1751,7 @@
               <div style="display:grid;gap:8px;margin-top:16px">
                 <button type="button" class="btn btn-clay pf-submit-btn" id="sdBuyBtn">${esc(!isBp ? 'Enquire' : svc.buyLabel || (svc.priceType === 'free' ? 'Book free call' : svc.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
                 <button type="button" class="btn btn-ghost" id="sdAskBtn">Ask assistant</button>
-                ${!isBp && !isEmbedded ? `<button type="button" class="pf-text-link" id="sdCopyLink" style="background:none;border:0;padding:6px 0;justify-content:center;cursor:pointer">Copy direct checkout link</button>` : ''}
+                ${!isBp && !isEmbedded ? `<button type="button" class="pf-text-link" id="sdCopyLink" style="background:none;border:0;padding:6px 0;justify-content:center;cursor:pointer">Copy service link</button>` : ''}
               </div>
             </aside>
           </div>`,
@@ -1763,6 +1763,10 @@
           };
           wrap.querySelector('#sdAskBtn').onclick = () => {
             close();
+            if(isEmbedded){
+              showToast(window.__enpagePortfolioReply('Tell me about '+svc.title,page));
+              return;
+            }
             const chat = $('chat');
             if (chat && !chat.classList.contains('open') && typeof window.toggleChat === 'function') {
               window.toggleChat();
@@ -2137,7 +2141,7 @@
             ${item.outcome ? `<div><h4>The outcome</h4><p>${esc(item.outcome)}</p></div>` : ''}
           </div>
           <div class="pf-cs-actions">
-            ${activeServices[0] ? `<button type="button" class="btn btn-clay" id="csBookBtn">Book a similar project</button>` : `<a class="btn btn-clay" href="#book" id="csJumpBook">Discuss a similar project</a>`}
+            ${activeServices[0] ? `<button type="button" class="btn btn-clay" id="csBookBtn">Enquire about a similar project</button>` : `<a class="btn btn-clay" href="#book" id="csJumpBook">Discuss a similar project</a>`}
             ${item.externalUrl ? `<a class="btn btn-ghost" href="${esc(safeHttpUrl(item.externalUrl))}" target="_blank" rel="noopener">View live project →</a>` : ''}
           </div>`,
         onMount(wrap, close) {
@@ -3213,7 +3217,7 @@
           <div class="db-pv-browser">
             <div class="db-pv-bar">
               <span class="db-pv-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="db-pv-addr">${esc(shareUrl)}</span>
+              <span class="db-pv-addr">${esc(shareUrl || 'Draft · unpublished')}</span>
               <button type="button" class="db-row-act" id="dbPvCopyBtn">Copy link</button>
             </div>
             <div class="db-pv-stage ${dashState.previewMode === 'mobile' ? 'is-mobile' : ''}">
@@ -3360,7 +3364,10 @@
     };
     $('approvePage')?.addEventListener('click',()=>publish(false));
     $('withdrawPage')?.addEventListener('click',()=>publish(true));
-    if(!shareUrl) ws.querySelectorAll('#dbPvCopyBtn,[data-svc-link]').forEach(el=>el.remove());
+    if(!shareUrl) $('dbPvCopyBtn')?.remove();
+    ws.querySelectorAll('[data-svc-link]').forEach(el=>{
+      if(!remote?.profile?.services.some(s=>s.id===el.dataset.svcLink)) el.remove();
+    });
 
     // Embedded Live Page Preview mount + toolbar
     $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, creator, renderLiveWorkspace));
@@ -3482,7 +3489,7 @@
     ws.querySelectorAll('[data-svc-link]').forEach((b) => {
       b.onclick = () => {
         const sep = shareUrl.includes('?') ? '&' : '?';
-        copyText(`${shareUrl}${sep}service=${encodeURIComponent(b.dataset.svcLink)}`, 'Direct service checkout link copied');
+        copyText(`${shareUrl}${sep}service=${encodeURIComponent(b.dataset.svcLink)}`, 'Service link copied');
       };
     });
     ws.querySelectorAll('[data-svc-toggle]').forEach((b) => {
