@@ -17,13 +17,20 @@ window.EnpageUrls = {
 const msgs = document.getElementById('msgs');
 let greeted = false;
 
+let chatTrigger;
 function toggleChat() {
   const c = document.getElementById('chat');
   if(!c) return;
+  if(!c.classList.contains('open')) chatTrigger = document.activeElement;
   c.classList.toggle('open');
-  document.getElementById('chatBtn')?.setAttribute('aria-expanded',String(c.classList.contains('open')));
+  if (c.showPopover) {
+    c.popover = 'manual';
+    if (c.classList.contains('open')) c.showPopover();
+    else c.hidePopover();
+  }
+  document.querySelectorAll('[aria-controls=chat]').forEach(btn=>btn.setAttribute('aria-expanded',String(c.classList.contains('open'))));
   if(c.classList.contains('open')) document.getElementById('cin')?.focus();
-  else document.getElementById('chatBtn')?.focus();
+  else chatTrigger?.focus({preventScroll:true});
   if (c.classList.contains('open') && !greeted) {
     greeted = true;
     const greeting = typeof window.__enpageChatGreeting === 'function'
@@ -48,11 +55,11 @@ function botReply(q) {
   }
   q = q.toLowerCase();
   if (q.includes('price') || q.includes('cost') || q.includes('much') || q.includes('pay'))
-    return "Every creator page lists clear packages with transparent pricing and a direct Buy Now checkout modal right on the page.";
+    return "See Services for the prices provided by the creator.";
   if (q.includes('video') || q.includes('youtube') || q.includes('watch'))
     return "Creators can paste any YouTube link to showcase a featured intro video in the hero plus a full Watch & Learn video gallery.";
   if (q.includes('join') || q.includes('book') || q.includes('start') || q.includes('spot') || q.includes('buy'))
-    return "Visitors can click View details to inspect deliverables, click Buy now for instant checkout, or submit the discovery call form at the bottom.";
+    return "Open View details to review what is included. Demo checkout is a preview only.";
   if (q.includes('hi') || q.includes('hello') || q.includes('hey'))
     return "Hello! Ask me about the blueprint layout, services, YouTube videos, or booking flow.";
   return "Good question — this interactive blueprint shows how your personal assistant answers visitor questions 24/7 based on your services, videos, and FAQs.";

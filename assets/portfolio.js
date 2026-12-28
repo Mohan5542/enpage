@@ -496,6 +496,10 @@
       if (parts.length) return `This page highlights ${parts.join(', ')}. Click any case study card to inspect the full brief and measurable outcome.`;
     }
 
+    if (p.sharedCopy) {
+      return [p.availabilityStatus,p.nextOpening,p.responseTime,
+        'Check Contact for links provided by the creator. This copy cannot send enquiries.'].filter(Boolean).join(' · ');
+    }
     // 7. Availability / booking
     if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
       return [p.availabilityStatus,p.nextOpening,p.responseTime,'Use Request a call to suggest a time.'].filter(Boolean).join(' · ');
@@ -1453,7 +1457,7 @@
                   ${avatarHtml}
                   <div>
                     <h2 class="serif">${esc(page.name)}</h2>
-                    <p>${esc(page.role || 'Independent specialist')}${loc ? ' · ' + esc(loc) : ''}</p>
+                    <p>${esc(page.role || '')}${loc ? ' · ' + esc(loc) : ''}</p>
                   </div>
                 </div>
                 <dl class="pf-id-facts">
@@ -1732,9 +1736,33 @@
       <div class="pf-mob-cta-bar" id="pfMobBar" aria-label="Quick actions">
         <a href="#services" class="btn btn-clay pf-mob-btn-main">Explore services</a>
         <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Request a call</a>
-        <button type="button" class="pf-mob-chat-btn" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
+        <button type="button" class="pf-mob-chat-btn" aria-controls="chat" aria-expanded="false" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
       </div>` : ''}
     `;
+
+    if (opts.shared) {
+      r$('.pf-meta-line').insertAdjacentHTML('afterbegin','<span>Shared copy · unverified</span>');
+      const book = r$('#book .wrap');
+      book.innerHTML = '<div class="kicker">Contact</div><h2>Get in touch</h2>';
+      const contacts = document.createElement('div');
+      contacts.className = 'ep-actions';
+      for (const [label,url] of [['WhatsApp',waUrl(page.whatsapp)],['Calendar',safeHttpUrl(page.calendar)],
+          ['Website',safeSocialUrl(page.website,'web')],['Instagram',safeSocialUrl(page.instagram,'ig')],
+          ['LinkedIn',safeSocialUrl(page.linkedin,'li')],['YouTube',safeSocialUrl(page.youtube,'yt')]]) {
+        if (!/^https?:\/\//i.test(url)) continue;
+        const a = document.createElement('a');
+        Object.assign(a,{href:url,textContent:label,target:'_blank',rel:'noopener noreferrer',className:'btn btn-ghost'});
+        contacts.append(a);
+      }
+      book.append(contacts);
+      if (!contacts.children.length) contacts.textContent='No contact links provided.';
+      root.querySelectorAll('a[href="#book"]').forEach(a=>a.textContent='Contact');
+      if (!activeServices.length) {
+        root.querySelectorAll('a[href="#services"]').forEach(a=>a.remove());
+        r$('#services').hidden=true;
+        r$('.pf-hero-actions a')?.classList.replace('btn-ghost','btn-clay');
+      }
+    }
 
     // Wire Sticky Mobile Chat button & hide near booking/footer
     const mobChatBtn = r$('#pfMobChatBtn');
@@ -1745,7 +1773,7 @@
     }
     const mobBar = r$('#pfMobBar');
     const bookEl = r$('#book');
-    if (!isEmbedded && mobBar && bookEl && 'IntersectionObserver' in window) {
+    if (!isEmbedded && !opts.shared && mobBar && bookEl && 'IntersectionObserver' in window) {
       new IntersectionObserver((entries) => {
         const hide = entries.some((e) => e.isIntersecting);
         mobBar.classList.toggle('is-hidden', hide);
@@ -1783,7 +1811,7 @@
       const price = S.formatServicePrice(svc);
       const coverSrc = svc.imageUrl ? safeHttpUrl(svc.imageUrl) : makeArtDataUri(svc.sortOrder || 0, svc.category || 'Service', svc.title);
       const metaParts = [svc.category, svc.duration, svc.spotsLabel].filter(Boolean);
-      const shareHref = isBp ? siteUrl('demo/') : siteUrl(`creator/?u=${page.username}&service=${encodeURIComponent(svc.id)}`);
+      const shareHref = opts.shared ? siteUrl('creator/?u='+encodeURIComponent(page.username)+'&service='+encodeURIComponent(svc.id))+location.hash : isBp ? siteUrl('demo/') : siteUrl(`creator/?u=${page.username}&service=${encodeURIComponent(svc.id)}`);
 
       openModal({
         kicker: metaParts.join(' · ') || 'Service details',
@@ -1890,7 +1918,7 @@
         : activeServices;
 
       if (!list.length) {
-        grid.innerHTML = `<div class="pf-empty-card"><p>No services published yet. Check back soon or send an enquiry below.</p></div>`;
+        grid.innerHTML = `<div class="pf-empty-card"><p>No services listed yet.</p></div>`;
         return;
       }
       grid.classList.toggle('is-two-col', list.length === 2 || list.length === 4);
@@ -2231,6 +2259,10 @@
 
     // On-Page Buy Now Checkout Modal (Live Order Capture OR Interactive Blueprint Preview)
     const openCheckoutModal = (svc, presetNote) => {
+      if (opts.shared) {
+        r$('#book').scrollIntoView();
+        return;
+      }
       if (!isBp) {
         const select = r$('#pfLservice');
         if(select && svc) select.value = svc.title;
@@ -2436,7 +2468,16 @@
     root.textContent = 'Loading portfolio…';
     let page;
     try {
-      if(slug) page = await epRequest('public/'+slug);
+      if (location.hash.startsWith('#p1.')) {
+        try {
+          page = await PortfolioShare.read(location.hash);
+          page.username = slug;
+          page.sharedCopy = true;
+        } catch {
+          root.textContent = 'Unable to open this copy. Use the full link including #p1. or request a new QR code.';
+          return;
+        }
+      } else if(slug) page = await epRequest('public/'+slug);
     } catch(error) {
       if(error.status!==404){
         root.textContent = 'Unable to load this page. Please retry.';
@@ -2444,7 +2485,7 @@
       }
     }
     if(!page){
-      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Check the link with the creator.</p></section>';
+      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Ask the creator for a new link from Share &amp; QR. A draft saved on another device cannot open here.</p></section>';
       return;
     }
     document.title = page.name + ' · Enpage';
@@ -2452,7 +2493,19 @@
     $('chatBtn').hidden = false;
     window.__enpageChatGreeting = ()=>page.botGreeting || 'What would you like to know?';
     window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,page);
-    await renderPortfolioInto(root,page,{deepServiceId:params.get('service')});
+    const shared = location.hash.startsWith('#p1.');
+    await renderPortfolioInto(root,page,{shared,deepServiceId:params.get('service')});
+    if (shared) {
+      const original = location.hash;
+      document.addEventListener('click',event=>{
+        const link = event.target.closest('a[href^="#"]');
+        if (!link) return;
+        event.preventDefault();
+        document.getElementById(link.hash.slice(1))?.scrollIntoView();
+      });
+      window.addEventListener('hashchange',()=>{ if(location.hash!==original) location.reload(); });
+      return;
+    }
     epRequest('public/'+slug+'/visit','POST',{source:S.detectSource(),device:S.detectDevice()}).catch(()=>{});
   }
 
@@ -2829,6 +2882,18 @@
     });
 
     ws.innerHTML = `
+      <section class="ep-profile">
+        <div class="ep-photo">${snapshot.avatarUrl ? '<img alt="" src="'+esc(snapshot.avatarUrl)+'">' : esc((snapshot.name||username).split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</div>
+        <div>
+          <div class="kicker">${shareUrl?'Published · editing draft':remote?'Unpublished draft':'On this device'}</div>
+          <h2>${esc(snapshot.name || username)}</h2>
+          <p>${esc(snapshot.role || snapshot.headline || 'Add your role and a short introduction')}</p>
+        </div>
+        <div class="ep-actions">
+          <button class="btn btn-ghost" id="dbPvEditProfile">Edit profile</button>
+          <button class="btn btn-clay" id="epShare"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM10 11h3v3h3M11 16h-1M16 10v2"/></svg> ${remote&&!shareUrl?'Publish &amp; share':'Share &amp; QR'}</button>
+        </div>
+      </section>
       <!-- Segmented Workspace Tabs (My profile loads first after login) -->
       <nav class="db-tabs" role="tablist" aria-label="Workspace views">
         <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">My profile</button>
@@ -2853,7 +2918,7 @@
               <span>${activeVidsCount ? activeVidsCount + " videos" : "No videos"}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>Save edits here, review the visitor preview, then approve a public version in Overview.</p>
+          <p>${remote ? 'Approve your changes in Overview after checking the visitor preview.' : 'Review changes in My profile, then use Share &amp; QR to create a new copy.'}</p>
         </div>
         <div class="db-hero-actions">
           ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
@@ -2898,13 +2963,13 @@
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>${shareUrl ? 'Published page' : 'Draft portfolio'}</h3>
-            <p class="db-muted">Drafts stay in this browser. Only the last approved version is visible to visitors.</p>
+            <p class="db-muted">Drafts stay in this browser. Review your details before sharing.</p>
             ${remote ? `
               <p>Address: ${esc(remote.slug || username)}</p>
               <label><input id="approveContent" type="checkbox"> I reviewed the visitor preview and confirm these details, prices, claims and results are mine to publish.</label>
               <button class="btn btn-clay" type="button" id="approvePage">${shareUrl?'Update public page':'Publish page'}</button>
               ${shareUrl ? '<button type="button" class="db-row-act" id="withdrawPage">Unpublish</button>' : ''}
-            ` : '<p>Local preview only. Publishing requires the Enpage server and a server account.</p>'}
+            ` : '<p>Use Share &amp; QR above to send a copy. A permanent address requires a connected server.</p>'}
             <p id="publicationStatus" role="status"></p>
             ${shareUrl ? `
             <div class="share-box">
@@ -2950,7 +3015,7 @@
                       <span>${esc(statusLabels[o.fulfillmentStatus] || 'New')}</span>
                     </div>
                   </button>`).join('')}
-              </div>` : `<div class="db-empty"><p>No orders yet. The demo checkout does not create orders.</p><a class="btn btn-ghost" href="${esc(shareUrl)}" target="_blank" rel="noopener">Preview your portfolio</a></div>`}
+              </div>` : `<div class="db-empty"><p>No orders yet. The demo checkout does not create orders.</p><button type="button" class="btn btn-ghost" id="dbViewDraft">Preview your portfolio</button></div>`}
           </div>
 
           <div class="panel db-card">
@@ -3270,11 +3335,11 @@
         <div class="panel db-card db-pv-panel">
           <div class="db-toolbar">
             <div>
-              <h3>My profile</h3>
-              <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : 'Edit your draft here. Approve changes separately in Overview.'}</p>
+              <h3>Portfolio preview</h3>
+              <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : remote ? 'Edit here and approve updates in Overview.' : 'Check your visitor preview before sharing a copy.'}</p>
             </div>
             <div class="db-toolbar-actions">
-              <button type="button" class="db-row-act" id="dbPvEditProfile">Edit profile &amp; photo</button>
+
               <button type="button" class="db-row-act" id="dbPvAddSvc">+ Add service</button>
               <button type="button" class="db-row-act" id="dbPvAddVid">+ Add video</button>
               <button type="button" class="db-row-act ${dashState.visitorPreview ? 'on' : ''}" id="dbPvVisitorToggle">${dashState.visitorPreview ? 'Back to edit mode' : 'Visitor preview'}</button>
@@ -3300,6 +3365,7 @@
 
       <!-- TAB 6: ANALYTICS & DATABASE-READY DATA -->
       <div class="db-panel-view" ${dashState.tab !== 'analytics' ? 'hidden' : ''}>
+        ${remote ? `
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>14-day live page views</h3>
@@ -3372,6 +3438,8 @@
             </div>` : `<div class="db-empty"><p>No visits recorded yet.</p></div>`}
         </div>
 
+        ` : '<div class="panel db-card"><h3>Analytics unavailable</h3><p class="db-muted">Shared copies do not track visits. Analytics requires a published page on a connected server.</p></div>'}
+
         <div class="panel db-card" style="margin-top:18px">
           <div class="db-toolbar">
             <div>
@@ -3435,6 +3503,11 @@
     };
     $('approvePage')?.addEventListener('click',()=>publish(false));
     $('withdrawPage')?.addEventListener('click',()=>publish(true));
+    $('dbViewDraft')?.addEventListener('click',()=>ws.querySelector('[data-db-tab="preview"]').click());
+    $('epShare').onclick = () => {
+      if (remote && !shareUrl) return ws.querySelector('[data-db-tab="overview"]').click();
+      PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl);
+    };
     if(!shareUrl) $('dbPvCopyBtn')?.remove();
     ws.querySelectorAll('[data-svc-link]').forEach(el=>{
       if(!remote?.profile?.services.some(s=>s.id===el.dataset.svcLink)) el.remove();

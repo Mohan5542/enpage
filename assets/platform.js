@@ -1157,6 +1157,7 @@ if ($('dashForm')) {
 
     const showWorkspace = mode => {
       const isLive = mode === 'live';
+      $("hello").textContent = isLive ? "Creator workspace" : "Hello, " + (me().name || "Creator");
       $('liveWorkspace').hidden = !isLive;
       $('wizardWorkspace').hidden = isLive;
       $('modeLiveBtn').classList.toggle('on', isLive);

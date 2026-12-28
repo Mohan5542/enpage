@@ -1,6 +1,6 @@
 # Enpage review checklist
 
-This branch is a release candidate for inspection. The existing GitHub Pages deployment cannot run the account and publication API. No existing public link has been migrated.
+GitHub Pages uses static sharing. The existing GitHub Pages deployment cannot run the account and publication API. No existing public link has been migrated.
 
 ## What changed and how to check it
 
@@ -13,7 +13,7 @@ This branch is a release candidate for inspection. The existing GitHub Pages dep
 | 5 | The services question reads active offers before matching checkout FAQ keywords. | Demo and filtered creator replies checked in isolation. |
 | 6 | Signed-in plan links route to dashboard step 5. | Starter step rendered ₹16,720 setup and ₹2,440 care in isolation. Check the full sign-in redirect in a browser. |
 | 7 | The home and features dashboard illustrations carry sample labels. | Checked HTML. |
-| 8 | Express and SQLite store a separate approved snapshot. Share controls require a published record. Static mode is local only. | Clean-browser and persistent-host checks pending. |
+| 8 | Express and SQLite store a separate approved snapshot. Server links require publication. Static mode shares an approved, unsigned copy by URL and QR. Old slug-only links require a server record. | Clean-browser and persistent-host checks pending. |
 | 9 | Removed automatic starter content. The preview and API use the same allowlist. | Ran the original starter fixture through the migration. Only the supplied name and empty collections remained. Check edited legacy records individually before approval. |
 | 10 | Public profiles have no owner mode. The dashboard checks the session. Server writes use the authenticated account and ownership conditions. | Two-account and anonymous regression tests added. Run before release. |
 | 11 | Signed-in owners and draft previews do not increment visits. Unique means one browser-session cookie per owner. | Test repeat visits, owner exclusion, cookie clearing and second browser. Historical local counts are separate. |
@@ -22,11 +22,11 @@ This branch is a release candidate for inspection. The existing GitHub Pages dep
 | 14 | The form requests a call. An external scheduling link appears only if supplied. | Real delivery and scheduling need staging checks. |
 | 15 | The training fill equals the displayed percentage. | Zero details produced 0% in isolation. |
 | 16 | Terms name all three plans. Estimates use the existing pricing and conversion rules. No financial credentials are requested. | Confirm fees, billing currency, renewal, refunds and cancellation with the business and counsel. |
-| 17 | Privacy describes local drafts, accounts, cookies, enquiry fields, traffic, external providers and actual storage behavior. | Confirm hosting logs, processors, retention, deletion and legal wording before use. |
-| 18 | Generic audience links were consolidated into a features link. | Checked internal static destinations and IDs across all 13 HTML documents. |
+| 17 | Privacy covers browser storage, cookies, hosting, external resources and the portability of shared copies. Revisit before enabling the API. | Confirm hosting logs, processors, retention, deletion and legal wording before use. |
+| 18 | Each audience link lands on its own coach-specific features section. | Checked internal static destinations and IDs across all 13 HTML documents. |
 
-## Design and release checks
+## Release 57 checks
 
-Shared layout rules retain the original palette, Fraunces and Inter. Marketing, pricing, support, policies, demo, creator, sign-in, onboarding and dashboard views use shorter headings, responsive layouts, keyboard focus and clearer next actions. The features page distinguishes the demo from working enquiries. Additional fixes cover stale account handling, local password storage, unverified password reset, draft link visibility, backup ownership checks, static file routing, compressed error status and page metadata.
+The browser tests cover demo pricing, service intent, signed-in plan routing, approval, public profiles and QR decoding. The API tests cover two independent accounts, lead access, public field filtering and visit deduplication. The static share test checks 320 × 568, 512 × 288, 1024 × 576 and 1920 × 1080 CSS pixels during scroll.
 
-Run the checks in README.md on a disposable Node server. No browser, SQLite integration or screen-reader results are claimed from the isolated JavaScript checks. Check keyboard focus and dismissal, contrast, long names and prices, 200% text size, narrow mobile and 1024 × 576, and real YouTube playback. Verify publishing, clean-browser access, unpublishing, analytics and a second account before deployment. Do not enter real payment details or customer data during review.
+Remaining checks include physical phone cameras and keyboards, screen readers, real playback, payment integration, legal approval and production account security. Static copies cannot guarantee identity, revocation, live edits or delivery of enquiries. Uploaded images are omitted. Long profiles may require the explicit contact card option.
