@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {PNG} from 'pngjs';
 import jsQR from 'jsqr';
-const root=process.env.ROOT || 'http://127.0.0.1:3158/enpage/';
+const root=process.env.ROOT || 'http://127.0.0.1:3159/enpage/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
 try {
   const page=await browser.newPage({viewport:{width:1024,height:576}});
@@ -13,7 +13,7 @@ try {
   const response=await page.goto(address,{timeout:90000});
   assert.equal(response.status(),200);
   await page.waitForSelector('.ep-public h1');
-  assert.equal(await page.innerText('.ep-public h1'),'Mohan');
+  assert.match(await page.innerText('.ep-public h1'),/Makeup/);
   assert.match(await page.innerText('#creatorRoot'),/Beauty & Makeup Educator/);
   assert.equal(await page.locator('#pfLeadForm,[data-owner-edit-profile]').count(),0);
   for (const width of [1024,375]) {
@@ -21,6 +21,19 @@ try {
     await page.screenshot({path:'/tmp/profile'+width+'.png'});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   }
+  assert.equal(await page.locator('[data-guide]').count(),6);
+  await page.locator('[data-guide]').first().click();
+  assert.equal(await page.locator('.guide-steps li').count(),4);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Rosewood'}).click();
+  assert.match(await page.innerText('.colour-result'),/berry shade/);
+  await page.locator('#practice input').first().check();
+  assert.match(await page.innerText('#practice output'),/1 of 6/);
+  assert.equal(await page.locator('#faq details').count(),7);
+  await page.locator('#pfMobChatBtn').click();
+  await page.locator('#chat .quick button').first().click();
+  await page.locator('#msgs').getByText(/freshly washed face/).waitFor();
+  await page.keyboard.press('Escape');
   await page.click('.pf-hero-actions button');
   assert.equal(await page.inputValue('.ep-share input[readonly]'),address);
   const src=await page.locator('.ep-share img').getAttribute('src');

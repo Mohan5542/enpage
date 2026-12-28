@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" viewBox="0 0 600 340">
+ <defs>
+  <linearGradient id="paper" x2="1" y2=".8"><stop stop-color="#fbe4cd"/><stop offset="1" stop-color="#dc956d"/></linearGradient>
+  <linearGradient id="brass"><stop stop-color="#824621"/><stop offset=".12" stop-color="#ebb377"/><stop offset=".31" stop-color="#fff1cb"/><stop offset=".56" stop-color="#d78b56"/><stop offset=".82" stop-color="#894827"/><stop offset="1" stop-color="#efb77a"/></linearGradient>
+  <linearGradient id="ink"><stop stop-color="#151210"/><stop offset=".23" stop-color="#483932"/><stop offset=".8" stop-color="#140f0c"/><stop offset="1" stop-color="#302421"/></linearGradient>
+  <linearGradient id="lip"><stop stop-color="#842a20"/><stop offset=".27" stop-color="#d55539"/><stop offset="1" stop-color="#8d231c"/></linearGradient>
+  <radialGradient id="bristle" cy="1" r="1"><stop stop-color="#352317"/><stop offset=".65" stop-color="#81503c"/><stop offset="1" stop-color="#cc9072"/></radialGradient>
+  <filter id="shadow" x="-50%" y="-50%" width="220%" height="220%"><feDropShadow dx="5" dy="12" stdDeviation="7" flood-color="#562415" flood-opacity=".34"/></filter>
+  <filter id="grain"><feTurbulence baseFrequency=".63" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <path fill="url(#paper)" d="M0 0h600v340H0z"/>
+ <path fill="#fff4dc" opacity=".3" d="M0 0h108L0 275zm152 0h141L148 340H6zM352 0h10L209 340h-10z"/>
+ <g filter="url(#shadow)">
+  <g transform="rotate(-23 174 158)">
+   <rect x="32" y="51" width="290" height="202" rx="25" fill="#261d19" stroke="#362923" stroke-width="5"/>
+   <rect x="32" y="48" width="290" height="199" rx="25" fill="#392e29" stroke="#f4bd85" stroke-width="3"/>
+   <g stroke="#1c1714" stroke-width="5">
+    <circle cx="90" cy="104" r="38" fill="#f1c8a1"/><circle cx="177" cy="104" r="38" fill="#cf8866"/><circle cx="264" cy="104" r="38" fill="#7e4636"/>
+    <circle cx="90" cy="191" r="38" fill="#d5a26a"/><circle cx="177" cy="191" r="38" fill="#bb5840"/><circle cx="264" cy="191" r="38" fill="#482720"/>
+   </g>
+   <g fill="#ffedc7" opacity=".55"><circle cx="67" cy="188" r="3"/><circle cx="98" cy="201" r="2"/><circle cx="92" cy="172" r="3"/><circle cx="79" cy="210" r="1.7"/><circle cx="112" cy="183" r="2.5"/></g>
+  </g>
+  <g transform="translate(451 -25) rotate(31)">
+   <path fill="url(#ink)" d="M-18 184h36L10 470h-20z"/>
+   <path fill="url(#bristle)" d="M-20 130Q-92 30 0 24Q92 30 20 130Z"/>
+   <path fill="url(#brass)" d="M-23 115h46l-4 83h-38z"/>
+   <path stroke="#543222" d="M-20 185h40m-40 5h40"/>
+  </g>
+  <g transform="translate(457 66) rotate(-19)">
+   <path d="M-21 7C-20 -23 22 0 22 33v75h-43z" fill="url(#lip)"/>
+   <ellipse cx="1" cy="16" rx="13" ry="27" transform="rotate(-41 1 16)" fill="#eb7256"/>
+   <rect x="-28" y="79" width="56" height="79" rx="5" fill="url(#brass)"/>
+   <rect x="-34" y="146" width="68" height="112" rx="6" fill="url(#ink)"/>
+   <rect x="-34" y="150" width="68" height="7" fill="url(#brass)"/>
+  </g>
+ </g>
+ <path filter="url(#grain)" opacity=".13" d="M0 0h600v340H0z"/>
+</svg>

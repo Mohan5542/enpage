@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
-const baseURL='http://127.0.0.1:3158';
+const baseURL='http://127.0.0.1:3159';
 const context=await browser.newContext({baseURL,viewport:{width:1024,height:576}});
 const page=await context.newPage();
 page.setDefaultTimeout(45000);
@@ -17,7 +17,18 @@ try{
   await page.fill('#pass','test-account-123');
   await page.locator('#authForm button[type=submit]').click();
   await page.waitForURL('**/dashboard/');
-  await page.waitForSelector('#epShare')
+  await page.waitForSelector('#epShare');
+  await page.click('#dbPvVisitorToggle');
+  await page.waitForSelector('#prepare');
+  await page.locator('#prepare textarea').first().fill('A private goal');
+  await page.locator('#questions input').first().check();
+  await page.click('#dbPvVisitorToggle');
+  await page.click('#dbGuides');
+  await page.fill('.guide-fields input','Planning');
+  await page.fill('.guide-fields [name=summary]','Map out your project');
+  await page.fill('.guide-fields [name=steps]','Define the goal.\nSketch the first draft.');
+  await page.click('.pf-modal form button[type=submit]');
+  await page.getByText('Edit guides',{exact:true}).waitFor();
   await page.evaluate(async()=>{
     const key = window.__enpageDashboardCtx.getUsername();
     const current = await EnpageStore.getCreator(key);
@@ -31,6 +42,8 @@ try{
   await page.click('#exportPublic');
   const data=JSON.parse(await readFile(await (await downloading).path(),'utf8'));
   assert.equal(data.username,'test-studio');
+  assert.equal(data.profile.guides[0].title,'Planning');
+  assert.ok(!JSON.stringify(data).includes('A private goal'));
   assert.equal(data.profile.services[0].title,'Design workshop');
   assert.ok(!JSON.stringify(data).includes('test@example.test'));
   await page.click('.ep-share summary');
@@ -52,6 +65,8 @@ try{
   assert.equal(await guest.innerText('.pf-hero h1'),'Design for teams');
   assert.equal(await guest.locator('[data-play-vid],.pf-owner-sec-btn,#pfLeadForm').count(),0);
   assert.doesNotMatch(await guest.innerText('body'),/test@example.test|Signature Program|3:20|Verified Specialist|4.2x ROI/);
+  assert.equal(await guest.locator('#prepare').count(),0);
+  assert.equal(await guest.locator('[data-guide]').count(),1);
   await guest.click('a[href="#services"]');
   assert.equal(guest.url(),url);
   await guest.reload();

@@ -46,6 +46,7 @@ globalThis.ProfilePolicy = (function profilePolicy(){
       })).filter(s=>['free','custom','unlisted'].includes(s.priceType) || (s.priceType==='fixed' && s.priceAmount>0 && /^[A-Z]{3}$/.test(s.currency)));
     out.videos = rows('videos','id title youtubeUrl description category duration linkedServiceId','youtubeUrl')
       .map(v=>({...v,videoId:youtube(v.youtubeUrl),featured:p.videos.some(x=>x?.id===v.id&&x.featured)})).filter(v=>v.videoId);
+    out.guides = rows('guides','title summary steps tip','title').filter(g=>g.summary && g.steps);
     out.portfolioItems = rows('portfolioItems','id title category imageUrl client year summary challenge outcome metrics externalUrl','title');
     out.credentials = rows('credentials','label detail','label');
     out.processSteps = rows('processSteps','step title detail','title');

@@ -19,7 +19,7 @@ Choose hosting, account verification and recovery, migration of existing account
 
 ## Static sharing test
 
-Serve the checkout under /enpage/ on port 3158. Install Playwright, pngjs and jsqr with npm install --no-save playwright pngjs jsqr and run node tests/share.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
+Serve the checkout under /enpage/ on port 3159. Install Playwright, pngjs and jsqr with npm install --no-save playwright pngjs jsqr and run node tests/share.mjs with Chromium installed. CHROMIUM optionally specifies the executable. Use a local test environment with no real account or API.
 
 assets/qr.js is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). QR codes are generated locally.
 
@@ -31,3 +31,7 @@ On GitHub Pages a complete profile lives in creator/USERNAME/index.html. The sha
 2. Verify identity, review the exported fields and obtain approval for public Git history. Run `node scripts/profile.mjs create USERNAME /path/to/USERNAME.public.json`. Use update only for a confirmed existing owner. The script rejects duplicate registrations. Commit the generated HTML and creator/directory.json together.
 3. Run `node scripts/profile.mjs refresh` after changing the creator template or asset versions. Test with `node tests/short.mjs` and `node tests/share.mjs` on the static server above.
 4. On the Express host, signup reserves a handle atomically in SQLite. Static directory names stay reserved. Publication and withdrawal require an authenticated account. Database users retain their handle after withdrawal.
+
+## Learning guides and visitor notes
+
+Dashboard → My profile → Add guide lets the owner write a title, introduction, one step per line and an optional tip. Review the visitor preview before publishing. Published guides include a temporary practice checklist. Beauty and makeup guides also include an interactive colour exercise. Profiles without guides, services, media, work or other detailed sections include an Enpage planning tool instead. Visitor notes and practice ticks are kept in the current document only. The planning tool copies text on request and sends no enquiries.

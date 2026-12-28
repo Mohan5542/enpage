@@ -428,6 +428,14 @@
     }
     if (!videos.length && /video|youtube|walkthrough/.test(q)) return 'No videos are listed yet.';
 
+    const directAnswer=p.customQa?.find(item=>item.q?.toLowerCase()===q.trim());
+    if (directAnswer?.a) return directAnswer.a;
+    if (p.guides?.length) {
+      const match=p.guides.find(g=>g.title.toLowerCase()===q) ||
+        p.guides.find(g=>g.title.toLowerCase().split(/[^a-z0-9]+/).some(word=>word.length>=4 && q.includes(word)));
+      if(match) return match.title+' · '+match.steps.split('\n').join(' ')+(match.tip?' '+match.tip:'');
+      if(/guide|lesson|learn|start|practice/.test(q)) return 'Choose a guide: '+p.guides.map(g=>g.title).join(' · ')+'. Ask about a title for the steps.';
+    }
     // 1. Custom creator QA
     if (Array.isArray(p.customQa)) {
       for (const item of p.customQa) {
@@ -1233,6 +1241,205 @@
     });
   }
 
+  // Guides use the same publish and preview policy as services.
+  function editGuides(username, creator, refresh) {
+    openModal({
+      title:'Learning guides', kicker:'Portfolio',size:'lg',
+      bodyHtml:`<form class="pf-co-form">
+        <p>Give visitors a useful exercise. Each complete guide appears on your page and in the assistant after publication.</p>
+        <div class="guide-fields"></div>
+        <button type="button" class="btn btn-ghost" data-add>Add a guide</button>
+        <button type="submit" class="btn btn-clay">Save guides</button>
+        <p role="status"></p>
+      </form>`,
+      onMount(wrap, close) {
+        const form = wrap.querySelector('form');
+        const fields = form.querySelector('.guide-fields');
+        function add(guide={}) {
+          const row = document.createElement('fieldset');
+          row.className='pf-field';
+          row.innerHTML=`<legend>Guide</legend>
+            <label>Title<input required name="title" value="${esc(guide.title)}"></label>
+            <label>Introduction<textarea name="summary" required rows="2">${esc(guide.summary)}</textarea></label>
+            <label>Steps, one per line<textarea required rows="5" name="steps">${esc(guide.steps)}</textarea></label>
+            <label>Practice tip<textarea name="tip" rows="2">${esc(guide.tip)}</textarea></label>
+            <button type="button" class="db-row-act">Remove guide</button>`;
+          row.querySelector('button').onclick=()=>row.remove();
+          fields.append(row);
+        }
+        (creator.guides||[]).forEach(add);
+        if (!fields.children.length) add();
+        form.querySelector('[data-add]').onclick=()=>{add();fields.lastChild.querySelector('input').focus();};
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const guides=[...fields.children].map(row=>Object.fromEntries(
+            [...row.querySelectorAll('[name]')].map(input=>[input.name,input.value.trim()])
+          ));
+          if (guides.some(g=>!g.title || !g.summary || !g.steps)) {
+            form.querySelector('[role=status]').textContent='Complete each title, introduction and steps or remove the guide.';
+            return;
+          }
+          try {
+            await S.saveCreator(username,{guides});
+            close();
+            await refresh();
+            showToast('Guides saved to your draft');
+          } catch {
+            form.querySelector('[role=status]').textContent='Could not save. Check your browser storage and try again.';
+          }
+        };
+      }
+    });
+  }
+
+  // This visitor tool never posts notes or adds offers to a creator's profile.
+  function addVisitorTools(root,page,{beauty,guides,hasOffers,hasContent}) {
+    const find = selector=>root.querySelector(selector);
+    const hero=find('.pf-hero');
+    const actions=find('.pf-hero-actions');
+    const nav=find('.pf-jump-in');
+    const mobile=find('.pf-mob-cta-bar');
+    const extra=document.createElement('div');
+    const jump=(id,label)=>{
+      const link=document.createElement('a');
+      link.href='#'+id;
+      link.textContent=label;
+      nav.append(link);
+      return link;
+    };
+    const primary=(id,label)=>{
+      const a=document.createElement('a');
+      a.className='btn btn-clay';
+      a.href='#'+id;
+      a.textContent=label;
+      actions.prepend(a);
+      if (mobile) {
+        const link=a.cloneNode(true);
+        link.classList.add('pf-mob-btn-main');
+        mobile.prepend(link);
+      }
+    };
+    const target=find('#process') || find('#results') || find('#faq') || find('#book');
+    target.before(extra);
+    if (guides.length) {
+      hero.classList.add('ep-teaching');
+      if(!hasOffers) primary('guides','Explore guides ↓');
+      jump('practice','Practice');
+      extra.innerHTML=`<section id="practice" class="pf-section practice">
+        <div class="wrap"><div><div class="kicker">Practice tracker</div>
+        <h2>Make it a <em>routine.</em></h2>
+        <p>Try one guide at a time. Tick each one as you go. Your progress lasts until you leave or reload this page.</p>
+        <progress max="${guides.length}" value="0" aria-label="Guides practised"></progress>
+        <output aria-live="polite">0 of ${guides.length} practised</output></div>
+        <div class="practice-list">${guides.map(g=>`<label><input type="checkbox"><span>${esc(g.title)}</span></label>`).join('')}</div>
+        </div></section>`;
+      extra.onchange=()=>{
+        const count=extra.querySelectorAll('input:checked').length;
+        extra.querySelector('progress').value=count;
+        extra.querySelector('output').textContent=count+' of '+guides.length+' practised';
+      };
+      if (beauty) {
+        hero.classList.add('ep-beauty');
+        const palettes=[
+          ['Soft peach','#e7b396','#dc7d58','#9b4432','Sweep a peach tone across the lids, tap apricot blush onto the cheeks and finish with a terracotta lip.'],
+          ['Rosewood','#b58281','#c45e6f','#772f45','Try a dusty rose eye, blend a pink flush across the cheeks and press a deeper berry shade into the lips.'],
+          ['Warm bronze','#ad754c','#ac5541','#783e30','Blend bronze along the lash line, warm the cheeks with burnt coral and finish with a cocoa lip.']
+        ];
+        const palette=document.createElement('section');
+        palette.id='colours';
+        palette.className='pf-section ep-colours';
+        palette.innerHTML=`<div class="wrap"><div>
+          <div class="kicker">Colour pairings</div><h2>Build a <em>look.</em></h2>
+          <p>Choose a palette to explore a combination for eyes, cheeks and lips. Adjust the depth to suit your skin tone.</p>
+          <div class="colour-buttons" role="group" aria-label="Palette">${palettes.map(([name],i)=>`<button type="button" aria-pressed="${!i}">${name}</button>`).join('')}</div></div>
+          <div class="colour-result" aria-live="polite"></div></div>`;
+        const buttons=palette.querySelectorAll('button');
+        function choose(i){
+          const [name,eyes,cheeks,lips,description]=palettes[i];
+          buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+          palette.querySelector('.colour-result').innerHTML=`<div class="colour-swatches">${[eyes,cheeks,lips].map((shade,j)=>`<div><i style="background:${shade}"></i>${['Eyes','Cheeks','Lips'][j]}</div>`).join('')}</div>
+            <p><b>${name}.</b> ${description}</p>`;
+        }
+        buttons.forEach((b,i)=>b.onclick=()=>choose(i));
+        choose(0);
+        extra.prepend(palette);
+        nav.insertBefore(jump('colours','Colour pairings'),nav.querySelector('[href="#practice"]'));
+        if (!page.avatarUrl && !page.videos?.length) {
+          const card=find('.pf-identity-card');
+          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=59'))}">`);
+        }
+      }
+    } else if (!hasContent) {
+      hero.classList.add('ep-brief');
+      nav.parentElement.hidden=false;
+      if(mobile) mobile.hidden=false;
+      jump('prepare','Prepare');
+      jump('questions','Questions');
+      if(!hasOffers) primary('prepare','Prepare a brief ↓');
+      extra.innerHTML=`<section id="prepare" class="pf-section"><div class="wrap">
+        <div class="kicker">Enpage visitor tool</div>
+        <h2>Plan a conversation with <em>${esc(page.name)}.</em></h2>
+        <p class="pf-sec-sub">Make a short brief to use when you get in touch. These notes stay on this page. Nothing is sent or saved.</p>
+        <div class="guide-grid">
+        ${[['Your goal','What would you like to achieve?'],['Your starting point','What have you tried so far?'],['Your priorities','What timing or format works for you?']].map(([title,hint],i)=>`
+          <article><div class="guide-index">0${i+1}</div><h3>${title}</h3><label>${hint}<textarea rows="3" maxlength="1500"></textarea></label></article>`).join('')}
+        </div>
+        <button type="button" class="btn btn-clay">Copy my brief</button><p role="status"></p>
+        </div></section>
+        <section id="questions" class="pf-section practice"><div class="wrap">
+        <div><div class="kicker">Enpage checklist</div><h2>Questions to <em>take along.</em></h2>
+        <p>Choose the questions that matter to you before deciding to work together.</p></div>
+        <div class="practice-list">${['What would a good first step look like for my goal?','What is included and what should I prepare?','How does scheduling work?','What are the total costs and cancellation terms?'].map(q=>`<label><input type="checkbox">${q}</label>`).join('')}</div>
+        </div></section>`;
+      extra.querySelector('button').onclick=async()=>{
+        const notes=[...extra.querySelectorAll('textarea')].filter(t=>t.value.trim()).map(t=>t.closest('article').querySelector('h3').textContent+' — '+t.value.trim());
+        const questions=[...extra.querySelectorAll('input:checked')].map(el=>el.parentElement.textContent);
+        const status=extra.querySelector('[role=status]');
+        if (!notes.length && !questions.length) { status.textContent='Add a note or select a question first.'; return; }
+        const brief=['For '+page.name,...notes,...questions].join('\n');
+        try { await navigator.clipboard.writeText(brief); status.textContent='Brief copied'; }
+        catch { status.textContent=brief; }
+      };
+    }
+    if (guides.length || !hasContent) {
+      if (mobile) mobile.classList.add('ep-tools-bar');
+      if(!hasOffers) {
+        find('#services').hidden=true;
+        root.querySelectorAll('a[href="#services"]').forEach(a=>a.remove());
+      }
+      for (const id of ['process','results','faq','book']) {
+        const a=nav.querySelector('[href="#'+id+'"]');
+        if(a) nav.append(a);
+      }
+    }
+  }
+
+  function guideSection(guides) {
+    if(!guides.length) return '';
+    return `<section id="guides" class="pf-section">
+      <div class="wrap">
+        <div class="kicker">Learning guides</div>
+        <h2>Choose a <em>technique.</em></h2>
+        <div class="guide-grid">${guides.map((g,i)=>`
+          <article>
+            <div class="guide-index"><span>Guide ${String(i+1).padStart(2,'0')}</span><span>${g.steps.split('\n').filter(Boolean).length} steps</span></div>
+            <h3>${esc(g.title)}</h3>
+            <p>${esc(g.summary)}</p>
+            <button type="button" class="btn btn-ghost" data-guide="${i}" aria-label="Read guide · ${esc(g.title)}">Read guide <span aria-hidden="true">↗</span></button>
+          </article>`).join('')}
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function openGuide(g) {
+    openModal({
+      title:g.title,kicker:'Learning guide',
+      bodyHtml:`<p>${esc(g.summary)}</p><ol class="guide-steps">${g.steps.split('\n').filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+        ${g.tip?`<div class="guide-tip"><b>Practice tip</b><p>${esc(g.tip)}</p></div>`:''}`
+    });
+  }
+
   function openProcessCredsModal(username, creator, focusSection, onSaved) {
     const credsTxt = (creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n');
     const procTxt = (creator.processSteps || []).map((st) => `${st.title} | ${st.detail}`).join('\n');
@@ -1386,6 +1593,7 @@
       page.whatsapp && `<a href="${esc(waUrl(page.whatsapp, `Hi ${firstName}, I saw your portfolio on Enpage and would love to connect.`))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.5 9.2c.2-.5.6-.6 1-.3l.8.8c.2.2.2.6 0 .8l-.5.5c.6 1 1.4 1.8 2.4 2.4l.5-.5c.2-.2.6-.2.8 0l.8.8c.3.3.2.8-.2 1-.6.4-1.5.5-2.4.1-1.6-.7-3.4-2.5-4.1-4.1-.4-.9-.3-1.8.1-2.4z"/></svg></a>`,
     ].filter(Boolean).join('');
 
+    const guides = page.guides || [];
     const faqs = [];
     if (Array.isArray(page.customQa)) {
       page.customQa.forEach((item) => {
@@ -1410,6 +1618,7 @@
     ].filter(item=>item.value);
 
     const jumpLinks = [
+      guides.length && ['#guides','Guides'],
       ['#services', 'Services'],
       activeVideos.length && ['#videos', 'Videos'],
       portfolioItems.length && ['#work', 'Selected work'],
@@ -1448,7 +1657,7 @@
               <h1>${esc(page.headline || page.name)}</h1>
               ${page.about ? `<p class="pf-lead">${esc(page.about)}</p>` : ""}
               <div class="pf-hero-actions">
-                <a class="btn btn-clay" href="#services">Explore services</a>
+                ${activeServices.length || canEdit ? '<a class="btn btn-clay" href="#services">Explore services</a>' : ""}
                 <a class="btn btn-ghost" href="${page.calendar ? esc(safeHttpUrl(page.calendar)) : '#book'}" ${page.calendar ? 'target="_blank" rel="noopener"' : ''}>Request a call</a>
               </div>
               ${socialLinks ? `<div class="creator-links pf-socials">${socialLinks}</div>` : ''}
@@ -1539,6 +1748,8 @@
           </div>
         </div>
       </section>` : ''}
+
+      ${guideSection(guides)}
 
       <!-- 4. Image-Backed Multi-Service Storefront -->
       <section id="services" class="pf-section">
@@ -1743,6 +1954,9 @@
       </div>` : ''}
     `;
 
+    root.querySelectorAll('[data-guide]').forEach(btn=>{
+      btn.onclick=()=>openGuide(guides[Number(btn.dataset.guide)]);
+    });
     if (opts.shared) {
       if (opts.portable) r$('.pf-meta-line').insertAdjacentHTML('afterbegin','<span>Shared copy · unverified</span>');
       const book = r$('#book .wrap');
@@ -1792,22 +2006,28 @@
         copy.onclick=()=>PortfolioShare.show(page,url,true);
         r$('.pf-hero-actions').append(copy);
       }
-      const sparse = opts.shared && !activeServices.length && !featuredVideo && !portfolioItems.length &&
-        !resList.length && !credentials.length && !processSteps.length && !faqs.length && !guarantees.length && !details.length;
-      if (sparse) {
+      const beauty=/make[ -]?up|beauty/i.test(page.role || '');
+      const hasContent=!!(activeServices.length || featuredVideo || portfolioItems.length || resList.length ||
+        credentials.length || processSteps.length || faqs.length || guarantees.length || details.length);
+      addVisitorTools(root,page,{beauty,guides,hasOffers:activeServices.length,hasContent});
+      const sparse = opts.shared && !guides.length && !hasContent;
+      if (sparse || guides.length) {
         if (!opts.portable && !isEmbedded) {
           const clean = value=>String(value||'').replace(/[\r\n]/g,' ').replace(/[\\,;]/g,'\\$&');
           const fields = ['BEGIN:VCARD','VERSION:3.0','FN:'+clean(page.name),
             page.role && 'TITLE:'+clean(page.role),'URL:'+siteUrl('creator/'+page.username),'END:VCARD'];
           const save=document.createElement('a');
-          save.className='btn btn-clay';
+          save.className='btn btn-ghost';
           save.download=page.username+'.vcf';
           save.href='data:text/vcard;charset=utf-8,'+encodeURIComponent(fields.filter(Boolean).join('\r\n')+'\r\n');
           save.textContent='Save contact';
-          r$('.pf-hero-actions').prepend(save);
+          if (sparse) r$('.pf-hero-actions').append(save);
+          else {
+            save.className='pf-text-link';
+            r$('.pf-id-cta')?.append(save);
+          }
         }
-        hero.classList.add('ep-card-only');
-        if (!socialLinks && !page.calendar) r$('.pf-mob-cta-bar')?.setAttribute('hidden','');
+        if (sparse) hero.classList.add('ep-card-only');
       }
       if (!opts.portable && !isEmbedded) {
         const tag=document.createElement('span');
@@ -1815,7 +2035,7 @@
         tag.className='ep-handle';
         r$('.pf-hero-copy').prepend(tag);
       }
-      if (!activeServices.length && opts.shared && !socialLinks && !page.calendar && !page.botGreeting &&
+      if (!activeServices.length && !guides.length && opts.shared && !socialLinks && !page.calendar && !page.botGreeting &&
           !details.length && !faqs.length && !featuredVideo && !page.about) {
         if (launcher) launcher.hidden = true;
         r$('#pfMobChatBtn')?.remove();
@@ -2566,6 +2786,19 @@
     }
     document.title = page.name + ' · Enpage';
     $('chatHeadName').textContent = page.name;
+    if (page.guides?.length && !page.services.length) {
+      const quick=document.querySelector('#chat .quick');
+      quick.replaceChildren();
+      for(const guide of page.guides.slice(0,4)){
+        const btn=document.createElement('button');
+        btn.textContent=guide.title;
+        btn.onclick=()=>window.ask(guide.title);
+        quick.append(btn);
+      }
+      document.querySelector('#chat .chat-head small').textContent='Guides and questions';
+      $('cin').placeholder='Ask about a technique…';
+      $('chatBtn').textContent='Ask a question';
+    }
     $('chatBtn').hidden = false;
     window.__enpageChatGreeting = ()=>page.botGreeting || 'What would you like to know?';
     window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,page);
@@ -3420,6 +3653,7 @@
             <div class="db-toolbar-actions">
 
               <button type="button" class="db-row-act" id="dbPvAddSvc">+ Add service</button>
+              <button type="button" class="db-row-act" id="dbGuides">${snapshot.guides.length ? "Edit guides" : "+ Add guide"}</button>
               <button type="button" class="db-row-act" id="dbPvAddVid">+ Add video</button>
               <button type="button" class="db-row-act ${dashState.visitorPreview ? 'on' : ''}" id="dbPvVisitorToggle">${dashState.visitorPreview ? 'Back to edit mode' : 'Visitor preview'}</button>
               <div class="db-pv-mode" role="group" aria-label="Preview viewport width">
@@ -3596,6 +3830,7 @@
     // Embedded Live Page Preview mount + toolbar
     $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, creator, renderLiveWorkspace));
     $('dbPvAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
+    $('dbGuides')?.addEventListener('click',()=>editGuides(username,creator,renderLiveWorkspace));
     $('dbPvAddVid')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
     $('dbPvVisitorToggle')?.addEventListener('click', () => {
       dashState.visitorPreview = !dashState.visitorPreview;
