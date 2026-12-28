@@ -1,3 +1,4 @@
+import { createApi } from './api.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,15 +12,9 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
+app.disable('x-powered-by');
 app.set('etag', 'weak');
-
-const BLOCKED_FILES = new Set([
-  '/server.js',
-  '/package.json',
-  '/package-lock.json',
-  '/metadata.json',
-  '/README.md',
-]);
+app.use('/api', createApi(process.env.ENPAGE_DB || path.join(__dirname,'.enpage.sqlite')));
 
 const KNOWN_PAGES = new Set([
   'how-it-works',
@@ -51,6 +46,8 @@ function sendFastFile(req, res, filePath, isVersionedAsset) {
   const ext = path.extname(filePath).toLowerCase();
   const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   res.setHeader('ETag', etag);
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Last-Modified', stat.mtime.toUTCString());
   if (isVersionedAsset) {
     res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
@@ -99,9 +96,9 @@ function sendFastFile(req, res, filePath, isVersionedAsset) {
       res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('Content-Length', String(buf.length));
       if (req.method === 'HEAD') {
-        res.status(200).end();
+        res.end();
       } else {
-        res.status(200).end(buf);
+        res.end(buf);
       }
       return true;
     }
@@ -109,7 +106,7 @@ function sendFastFile(req, res, filePath, isVersionedAsset) {
 
   res.setHeader('Content-Length', String(stat.size));
   if (req.method === 'HEAD') {
-    res.status(200).end();
+    res.end();
   } else {
     fs.createReadStream(filePath).pipe(res);
   }
@@ -132,7 +129,7 @@ app.use((req, res, next) => {
   }
   const segments = cleanPath.split('/').filter(Boolean);
   if (
-    BLOCKED_FILES.has(cleanPath) ||
+    cleanPath.includes('\\') || cleanPath.includes('\0') ||
     segments.some((seg) => seg.startsWith('.') || seg === 'node_modules')
   ) {
     return res.status(404).sendFile(path.join(__dirname, '404.html'));
@@ -157,7 +154,8 @@ app.use((req, res, next) => {
   // Fast gzipped static file serving with smart cache headers.
   const rel = cleanPath.replace(/^\/+/, '');
   const direct = path.join(__dirname, rel);
-  const isAsset = segments[0] === 'assets';
+  const isAsset = segments[0] === 'assets' && Boolean(req.query.v);
+  if (segments[0] !== 'assets' && !/^(?:[a-z0-9-]+\/)?(?:[a-z0-9-]+\.html|robots\.txt|sitemap\.xml)$/i.test(rel)) return next();
   if (direct.startsWith(__dirname) && fs.existsSync(direct)) {
     const st = fs.statSync(direct);
     if (st.isFile() && sendFastFile(req, res, direct, isAsset)) return;

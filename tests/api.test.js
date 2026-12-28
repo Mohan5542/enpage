@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import {createApi} from '../api.js';
+
+test('published snapshots exclude private, inactive and unconfigured content',()=>{
+  const page = ProfilePolicy.project({
+    name:'Studio',email:'private@example.test',leads:[{}],password:'private',
+    services:[{title:'Hidden',active:false},{title:'Example',isSample:true},{title:'Call',priceType:'free'}],
+    videos:[{videoId:'starter_v1',duration:'3:20'}],
+    customQa:[{q:'Videos?',a:'Watch the video'}],
+    noResults:true,resultsList:[{outcome:'Hidden'}]
+  });
+  assert.deepEqual(page.services.map(s=>s.title),['Call']);
+  for(const key of ['email','leads','password']) assert.ok(!(key in page));
+  for(const key of ['videos','customQa','resultsList','guarantees','processSteps']) assert.deepEqual(page[key],[]);
+  assert.equal(ProfilePolicy.youtube('https://example.org/?v=abcdefghijk'),'');
+  assert.equal(ProfilePolicy.youtube('https://youtu.be/abcdefghijk?t=1'),'abcdefghijk');
+});
+
+test('two accounts, anonymous page, lead ownership and visit deduplication',async t=>{
+  const app=express();
+  app.use('/api',createApi(':memory:'));
+  const server=app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+  function browser(){
+    const jar=new Map();
+    return async(path,method='GET',body={},status=200)=>{
+      const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+        method,headers:{'X-Enpage':'1','content-type':'application/json',cookie:[...jar.values()].join('; ')},
+        body:method==='GET'?undefined:JSON.stringify(body)
+      });
+      for(const line of res.headers.getSetCookie()) jar.set(line.split('=')[0],line.split(';')[0]);
+      assert.equal(res.status,status,method+' '+path);
+      return status===200?res.json():null;
+    };
+  }
+  const a=browser(),b=browser(),guest=browser();
+  const content={approved:true,profile:{name:'Studio',email:'private@example.test',leads:[{}]}};
+  await guest('owner','GET',{},401);
+  await guest('owner/studio','PUT',content,401);
+  for(const [request,email] of [[a,'a@example.test'],[b,'b@example.test']]){
+    await request('account','POST',{register:true,email,password:'test-account-123'});
+  }
+  await a('owner/studio','PUT',{...content,approved:false},400);
+  await a('owner/studio','PUT',content);
+  await b('owner/studio','PUT',content,409);
+  await b('owner/studio','DELETE',{},404);
+  const page=await guest('public/studio');
+  assert.equal(page.name,'Studio');
+  assert.equal(page.email,undefined);
+  await a('public/studio/visit','POST');
+  await guest('public/studio/visit','POST');
+  await guest('public/studio/visit','POST');
+  await guest('public/studio/lead','POST',{name:'Test',email:'visit@example.test',phone:'000000000'});
+  const {analytics,leads}=await a('owner');
+  assert.equal(analytics.totalViews,2);
+  assert.equal(analytics.uniqueSessionViews,1);
+  assert.equal((await b('owner')).leads.length,0);
+  await b('owner/lead/'+leads[0].id,'POST',{status:'contacted'},404);
+  await a('owner/lead/'+leads[0].id,'POST',{status:'contacted'});
+  await a('owner/studio','DELETE');
+  await guest('public/studio','GET',{},404);
+  await a('logout','POST');
+  await a('owner/studio','PUT',content,401);
+});

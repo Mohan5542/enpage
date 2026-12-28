@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=52">
+<link rel="stylesheet" href="../assets/styles.css?v=53">
+<link rel="stylesheet" href="../assets/review.css?v=53">
 <meta property="og:title" content="Live Portfolio Blueprint — Enpage">
 <meta property="og:description" content="Interactive creator portfolio layout with YouTube videos, multiple services, direct checkout, and 24/7 assistant.">
 <meta property="og:type" content="website">
@@ -48,11 +49,7 @@
         <a href="../demo/">Live demo</a>
       </div>
       <div>
-        <h4>For coaches</h4>
-        <a href="../features/#fitness">Fitness coaches</a>
-        <a href="../features/#business">Business coaches</a>
-        <a href="../features/#life">Life coaches</a>
-        <a href="../features/#nutrition">Nutrition coaches</a>
+        <h4>Resources</h4><a href="../features/">Features for coaches</a><a href="../contact/">Support</a>
       </div>
       <div>
         <h4>Company</h4>
@@ -63,28 +60,29 @@
     </div>
     <div class="foot-bottom">
       <div>© 2026 Enpage — A BrandiQue Venture</div>
-      <div>Every enquiry answered. Every client captured.</div>
+      <div>One link for your coaching services.</div>
     </div>
   </div>
 <div class="foot-legal"><a href="../contact/">Contact</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="mailto:info@brandique.in">info@brandique.in</a></div></footer>
 
-<button id="chatBtn" onclick="toggleChat()">Chat with us</button>
+<button id="chatBtn" aria-controls="chat" aria-expanded="false" onclick="toggleChat()">Chat with us</button>
 <div id="chat">
-  <div class="chat-head"><div><b>Blueprint assistant</b><small>Replies instantly · 24/7</small></div><button class="chat-close" aria-label="Close chat" onclick="toggleChat()">×</button></div>
-  <div id="msgs"></div>
+  <div class="chat-head"><div><b>Blueprint assistant</b><small>Service and FAQ assistant</small></div><button class="chat-close" aria-label="Close chat" onclick="toggleChat()">×</button></div>
+  <div id="msgs" role="log" aria-live="polite"></div>
   <div class="quick">
     <button onclick="ask('What services are included in this layout?')">Services?</button>
     <button onclick="ask('How do YouTube videos work?')">Videos?</button>
     <button onclick="ask('How does this blueprint work?')">Blueprint?</button>
   </div>
   <div class="chat-in">
-    <input id="cin" placeholder="Ask about this blueprint..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <input id="cin" aria-label="Message" placeholder="Ask about this blueprint..." onkeydown="if(event.key==='Enter')sendMsg()">
     <button onclick="sendMsg()">Send</button>
   </div>
 </div>
 
-<script src="../assets/store.js?v=52"></script>
-<script src="../assets/app.js?v=52"></script>
-<script src="../assets/portfolio.js?v=52"></script>
+<script src="../assets/profile.js?v=53"></script>
+<script src="../assets/store.js?v=53"></script>
+<script src="../assets/app.js?v=53"></script>
+<script src="../assets/portfolio.js?v=53"></script>
 </body>
 </html>

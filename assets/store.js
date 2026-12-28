@@ -308,7 +308,7 @@
     p.currency = detectCurrencyCode(p);
 
     if (!Array.isArray(p.services) || (p.services.length === 0 && (!p.schemaVersion || p.schemaVersion < 2))) {
-      if (p.program || p.price || p.priceAmount) {
+      if (p.program) {
         const legacyType = ['fixed', 'free', 'custom'].includes(p.priceType)
           ? p.priceType
           : /free/i.test(String(p.price || ''))
@@ -357,7 +357,7 @@
     p.processSteps =
       Array.isArray(p.processSteps) && p.processSteps.length
         ? p.processSteps.map((st, i) => normalizeProcessStep(st, i)).filter((st) => st.title)
-        : defaultProcessSteps();
+        : [];
 
     p.credentials = Array.isArray(p.credentials)
       ? p.credentials.map(normalizeCredential).filter((c) => c.label)
@@ -366,11 +366,11 @@
     p.guarantees =
       Array.isArray(p.guarantees) && p.guarantees.length
         ? p.guarantees.map(normalizeGuarantee).filter((g) => g.title)
-        : defaultGuarantees();
+        : [];
 
-    p.availabilityStatus = String(p.availabilityStatus || 'Open for new clients').trim();
-    p.responseTime = String(p.responseTime || 'Replies within 2 hours').trim();
-    p.nextOpening = String(p.nextOpening || 'This week').trim();
+    p.availabilityStatus = String(p.availabilityStatus || '').trim();
+    p.responseTime = String(p.responseTime || '').trim();
+    p.nextOpening = String(p.nextOpening || '').trim();
     p.clientsHelped = String(p.clientsHelped || '').trim();
     p.yearsExp = String(p.yearsExp || '').trim();
     p.samplesCleared = Boolean(p.samplesCleared);
@@ -433,7 +433,7 @@
       const key = slugify(username);
       if (!key) return null;
       const raw = readLS(KEYS.pages, {});
-      if (!raw[key]) return null;
+      if (!Object.hasOwn(raw, key)) return null;
       return normalizeCreatorRecord(raw[key], key);
     },
 
@@ -456,6 +456,7 @@
       const newKey = slugify(newUsername);
       if (!oldKey || !newKey || oldKey === newKey) return false;
       const pagesMap = readLS(KEYS.pages, {});
+      if (Object.hasOwn(pagesMap, newKey)) return false;
       if (pagesMap[oldKey]) {
         const moved = Object.assign({}, pagesMap[oldKey], { username: newKey, updatedAt: new Date().toISOString() });
         pagesMap[newKey] = normalizeCreatorRecord(Object.assign({}, pagesMap[newKey] || {}, moved), newKey);
@@ -1010,81 +1011,6 @@
     },
 
     // Non-destructively upgrade any existing or legacy account to full Live Demo parity while keeping user edits.
-    async upgradeToLiveDemoParity(username, fallbackOpts) {
-      const key = slugify(username);
-      if (!key) return null;
-      const existing = await this.getCreator(key);
-      if (existing && existing.samplesCleared) return existing;
-
-      const opts = Object.assign({}, fallbackOpts || {}, {
-        username: key,
-        name: (existing && existing.name) || (fallbackOpts && fallbackOpts.name) || 'Your Studio',
-        email: (existing && existing.email) || (fallbackOpts && fallbackOpts.email) || '',
-        currency: (existing && existing.currency) || (fallbackOpts && fallbackOpts.currency) || 'USD',
-        country: (existing && existing.country) || (fallbackOpts && fallbackOpts.country) || '',
-        countryName: (existing && existing.countryName) || (fallbackOpts && fallbackOpts.countryName) || '',
-        phoneCode: (existing && existing.phoneCode) || (fallbackOpts && fallbackOpts.phoneCode) || '',
-        phoneNumber: (existing && existing.phoneNumber) || (fallbackOpts && fallbackOpts.phoneNumber) || '',
-        role: (existing && existing.role) || (fallbackOpts && fallbackOpts.role) || '',
-      });
-      const starter = this.buildStarterCreatorRecord(opts);
-      if (!existing) {
-        await this.saveCreator(key, starter);
-        return starter;
-      }
-
-      let changed = false;
-      const patch = {};
-
-      // Merge services if fewer than 2 services exist (preserve user's custom offer first)
-      const curSvcs = Array.isArray(existing.services) ? existing.services.slice() : [];
-      if (curSvcs.length < 2) {
-        const curTitles = new Set(curSvcs.map((s) => String(s.title || '').toLowerCase()));
-        const additions = (starter.services || []).filter(
-          (s, i) => !(curSvcs.length === 1 && i === 0) && !curTitles.has(String(s.title || '').toLowerCase())
-        );
-        if (additions.length) {
-          patch.services = curSvcs
-            .concat(additions)
-            .map((s, idx) => Object.assign({}, s, { sortOrder: idx }));
-          patch.isStarterSeed = true;
-          changed = true;
-        }
-      }
-
-      if (!Array.isArray(existing.videos) || existing.videos.length === 0) {
-        patch.videos = starter.videos;
-        patch.isStarterSeed = true;
-        changed = true;
-      }
-      if (!Array.isArray(existing.portfolioItems) || existing.portfolioItems.length === 0) {
-        patch.portfolioItems = starter.portfolioItems;
-        patch.isStarterSeed = true;
-        changed = true;
-      }
-      if (!Array.isArray(existing.credentials) || existing.credentials.length === 0) {
-        patch.credentials = starter.credentials;
-        changed = true;
-      }
-      if (!existing.noResults && (!Array.isArray(existing.resultsList) || existing.resultsList.length === 0) && !existing.results) {
-        patch.resultsList = starter.resultsList;
-        changed = true;
-      }
-      if (!Array.isArray(existing.customQa) || existing.customQa.length === 0) {
-        patch.customQa = starter.customQa;
-        changed = true;
-      }
-      if (!existing.headline) { patch.headline = starter.headline; changed = true; }
-      if (!existing.about) { patch.about = starter.about; changed = true; }
-      if (!existing.availabilityStatus) { patch.availabilityStatus = starter.availabilityStatus; changed = true; }
-      if (!existing.responseTime) { patch.responseTime = starter.responseTime; changed = true; }
-      if (!existing.nextOpening) { patch.nextOpening = starter.nextOpening; changed = true; }
-
-      if (!changed) return existing;
-      return await this.saveCreator(key, patch);
-    },
-
-    // Swap in Firebase / Supabase / REST driver later with zero UI changes.
     useDriver(customDriver) {
       if (!customDriver || typeof customDriver.getCreator !== 'function') {
         throw new Error('Custom driver must implement EnpageStore repository methods.');
@@ -1142,7 +1068,7 @@
     },
 
     exportCsv(filename, headers, rows) {
-      const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/^(?=\s*[=+@-]|[\t\r])/, "'").replace(/"/g, '""')}"`;
       const lines = [headers.map(csvEsc).join(',')].concat(
         rows.map((r) => r.map(csvEsc).join(','))
       );

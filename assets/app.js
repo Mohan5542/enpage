@@ -20,6 +20,9 @@ let greeted = false;
 function toggleChat() {
   const c = document.getElementById('chat');
   c.classList.toggle('open');
+  document.getElementById('chatBtn')?.setAttribute('aria-expanded',String(c.classList.contains('open')));
+  if(c.classList.contains('open')) document.getElementById('cin')?.focus();
+  else document.getElementById('chatBtn')?.focus();
   if (c.classList.contains('open') && !greeted) {
     greeted = true;
     const greeting = typeof window.__enpageChatGreeting === 'function'
@@ -155,7 +158,14 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     return sym + v.toLocaleString('en-US');
   };
   function applyCurrency(code) {
+    if (!CUR[code]) code = 'USD';
     localStorage.setItem('enpage_currency', code);
+    const dial = {USD:'+1',INR:'+91',EUR:'+33',GBP:'+44',AUD:'+61',CAD:'+1',AED:'+971',SGD:'+65',JPY:'+81',BRL:'+55',ZAR:'+27',NZD:'+64',CHF:'+41',KRW:'+82',MXN:'+52'};
+    window.demoCurrency = {code, dial:dial[code], amount(usd){
+      const value = usd * Number(CUR[code][1]);
+      return value>=1000 ? Math.round(value/10)*10 : Math.round(value);
+    }};
+    window.dispatchEvent(new Event('enpage-currency'));
     document.querySelectorAll('[data-usd]').forEach(el => {
       el.textContent = fmt(parseFloat(String(el.dataset.usd).replace(/,/g, '')), code) + (el.dataset.suffix || '');
     });

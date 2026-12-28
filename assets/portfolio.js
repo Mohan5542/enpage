@@ -348,6 +348,7 @@
   let activeModalClose = null;
   function openModal({ title, kicker, bodyHtml, size, onMount }) {
     closeModal();
+    const returnFocus = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'pf-modal-backdrop';
     wrap.setAttribute('role', 'dialog');
@@ -368,8 +369,17 @@
     document.body.classList.add('pf-no-scroll');
     requestAnimationFrame(() => wrap.classList.add('is-open'));
 
+    wrap.querySelector('.pf-modal-close').focus();
     const onKey = (e) => {
       if (e.key === 'Escape') closeModal();
+      if (e.key === 'Tab') {
+        const controls = [...wrap.querySelectorAll('button,input,select,textarea,a[href],iframe,[tabindex="0"]')].filter(el=>!el.disabled && el.getClientRects().length);
+        const first=controls[0], last=controls.at(-1);
+        if (document.activeElement===(e.shiftKey?first:last)) {
+          e.preventDefault();
+          (e.shiftKey?last:first)?.focus();
+        }
+      }
     };
     document.addEventListener('keydown', onKey);
     wrap.addEventListener('click', (e) => {
@@ -381,6 +391,7 @@
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('pf-no-scroll');
       wrap.classList.remove('is-open');
+      returnFocus?.focus({preventScroll:true});
       setTimeout(() => wrap.remove(), 180);
       activeModalClose = null;
     };
@@ -479,13 +490,14 @@
     const q = String(question || '').toLowerCase();
     const p = creator || {};
     const services = Array.isArray(p.services) ? p.services.filter((s) => s.active !== false) : [];
-    const videos = Array.isArray(p.videos) ? p.videos.filter((v) => v.active !== false) : [];
+    const videos = (p.videos || []).filter(v=>v.active!==false && ProfilePolicy.youtube(v.youtubeUrl));
     const isBp = Boolean(p.isBlueprint);
     const first = isBp ? 'the creator' : String(p.name || 'the creator').split(' ')[0];
 
-    if (isBp && /blueprint|demo|how this works|template|structure/.test(q)) {
-      return 'This Live Demo shows the exact portfolio structure every creator gets: featured YouTube hero video, image-backed services with detail modals, instant Buy Now checkout, video gallery, case studies, process roadmap, and a live order dashboard — with zero hardcoded personal names.';
+    if (/\b(services?|packages?|offers?)\b/.test(q) && !/buy|book|checkout/.test(q)) {
+      return services.length ? 'Current offers: ' + services.map(s=>s.title+' ('+S.formatServicePrice(s)+')').join(' · ') : 'No services are listed yet.';
     }
+    if (!videos.length && /video|youtube|walkthrough/.test(q)) return 'No videos are listed yet.';
 
     // 1. Custom creator QA
     if (Array.isArray(p.customQa)) {
@@ -513,7 +525,7 @@
         const price = S.formatServicePrice(s);
         const del = s.deliverables && s.deliverables.length ? ` Includes: ${s.deliverables.slice(0, 3).join(', ')}.` : '';
         const dur = s.duration ? ` Duration: ${s.duration}.` : '';
-        return `${s.title} is ${price}.${dur}${del} Click "View details" for full deliverables or "${s.buyLabel || 'Buy now'}" to reserve it right away.`;
+        return `${s.title} is ${price}.${dur}${del}`;
       }
     }
 
@@ -524,7 +536,7 @@
           .slice(0, 5)
           .map((s) => `${s.title} (${S.formatServicePrice(s)}${s.duration ? ', ' + s.duration : ''})`)
           .join(' · ');
-        return `Current offers: ${summary}. Tap "View details" on any service card to inspect everything included, or "Buy now" for instant checkout.`;
+        return `Current offers: ${summary}.`;
       }
     }
 
@@ -534,7 +546,7 @@
         const intro = services.find((s) => s.priceType === 'free') || services.slice().sort((a, b) => a.priceAmount - b.priceAmount)[0];
         const flag = services.find((s) => s.featured) || services[0];
         if (intro && flag && intro.id !== flag.id) {
-          return `New visitors typically start with "${intro.title}" (${S.formatServicePrice(intro)}), while clients ready for complete implementation pick "${flag.title}" (${S.formatServicePrice(flag)}).`;
+          return `Compare "${intro.title}" (${S.formatServicePrice(intro)}) with "${flag.title}" (${S.formatServicePrice(flag)}).`;
         }
       }
       if (services.length === 1) {
@@ -557,18 +569,15 @@
 
     // 7. Availability / booking
     if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
-      return `${p.availabilityStatus || 'Accepting new projects'} (next opening: ${p.nextOpening || 'this week'}). ${p.responseTime || 'Fast direct response'}. Click "Buy now" on any service or use the discovery call form below.`;
+      return [p.availabilityStatus,p.nextOpening,p.responseTime,'Use Request a call to suggest a time.'].filter(Boolean).join(' · ');
     }
 
-    if (typeof window.smartCreatorReply === 'function' && !isBp) {
-      return window.smartCreatorReply(question, p);
-    }
-    return `You can inspect any service via "View details", watch any YouTube walkthrough on-page, or message ${first} using the booking form at the bottom.`;
+    return 'Use the enquiry form below to ask '+first+' directly.';
   };
 
   /* ---------------- Blueprint Live Demo Builder (Zero Personal Names) ---------------- */
   function buildBlueprintDemoCreator() {
-    const processSteps = S.defaultProcessSteps();
+
     const svc1Img = makeArtDataUri(0, 'Service Package 01', 'Flagship 1:1 Program · Hero Cover');
     const svc2Img = makeArtDataUri(1, 'Service Package 02', 'Focused Audit & Strategy Roadmap');
     const svc3Img = makeArtDataUri(2, 'Service Package 03', 'Live Cohort & Practical Toolkit');
@@ -577,26 +586,11 @@
     return {
       isBlueprint: true,
       username: 'live-demo-blueprint',
-      name: '[Your Name / Studio]',
-      role: '[Your Role / Specialty]',
-      location: '[City, Country]',
-      currency: 'USD',
-      phoneCode: '+1',
-      availabilityStatus: 'Availability Badge · e.g. Open for 3 clients',
-      nextOpening: 'Next Opening Slot',
-      responseTime: 'Reply Speed (e.g. Under 2 hrs)',
-      botLanguages: '[Your Spoken Languages]',
-      clientsHelped: '120+',
-      yearsExp: '6+ yrs',
-      headline: 'Your clear value headline goes here, explaining the outcome you deliver.',
-      about: 'This interactive layout shows how your creator storefront looks to every visitor: intro video in the hero, image-backed services, case studies, clear workflow, client outcomes, and direct checkout.',
+      name: 'Sample coaching studio',
+      role: 'Interactive demo',
+      headline: 'Help clients choose the right coaching service.',
+      about: 'Compare sample packages, explore what’s included and try an enquiry. No payment or booking is made.',
       whatsapp: '',
-      instagram: 'https://instagram.com',
-      youtube: 'https://youtube.com',
-      linkedin: 'https://linkedin.com',
-      website: 'https://example.com',
-      calendar: '',
-      avatarUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#B45309"/></linearGradient></defs><rect width="120" height="120" fill="url(#av)"/><circle cx="60" cy="44" r="19" fill="#FAF6EF" fill-opacity="0.92"/><path d="M24 108 C28 79 44 70 60 70 C76 70 92 79 96 108 Z" fill="#FAF6EF" fill-opacity="0.92"/></svg>`),
       services: [
         {
           id: 'bp_svc_1',
@@ -696,107 +690,10 @@
           sortOrder: 3,
         },
       ],
-      videos: [
-        {
-          id: 'bp_vid_1',
-          videoId: 'blueprint_v1',
-          youtubeUrl: '',
-          thumbUrl: makeArtDataUri(1, 'Featured Video 01', 'Paste Any YouTube URL in Dashboard'),
-          title: 'Featured Intro Video · How This Methodology Works',
-          description: 'Paste any YouTube watch, Shorts, or share link in your dashboard to pin your intro video directly inside the hero.',
-          category: 'Introduction',
-          duration: '3:20',
-          linkedServiceId: 'bp_svc_1',
-          featured: true,
-          active: true,
-          sortOrder: 0,
-        },
-        {
-          id: 'bp_vid_2',
-          videoId: 'blueprint_v2',
-          thumbUrl: makeArtDataUri(0, 'Video Gallery Slot 02', 'Case Walkthrough & Visual Proof'),
-          title: 'Video 02 · Inside a Real Project Deliverable',
-          description: 'Link any gallery video straight to its matching service so viewers can move from watching to buying in one tap.',
-          category: 'Walkthrough',
-          duration: '5:45',
-          linkedServiceId: 'bp_svc_2',
-          featured: false,
-          active: true,
-          sortOrder: 1,
-        },
-        {
-          id: 'bp_vid_3',
-          videoId: 'blueprint_v3',
-          thumbUrl: makeArtDataUri(2, 'Video Gallery Slot 03', 'Client Answers & Onboarding Preview'),
-          title: 'Video 03 · What Happens After You Book',
-          description: 'Build immediate trust by showing new visitors your process, communication style, and studio setup on video.',
-          category: 'Overview',
-          duration: '4:10',
-          linkedServiceId: 'bp_svc_4',
-          featured: false,
-          active: true,
-          sortOrder: 2,
-        },
-      ],
-      portfolioItems: [
-        {
-          id: 'bp_work_1',
-          title: 'Case Study Slot 01 · Measurable Client Transformation',
-          category: 'Transformation',
-          client: 'Client Industry Sector',
-          year: '2026',
-          imageUrl: makeArtDataUri(1, 'Case Study 01', 'Upload Cover Photo or Use Metric Card'),
-          metrics: '+180% Outcome Metric',
-          coverTone: 'ink',
-          summary: 'Showcase project covers, before-and-after metrics, and a clickable modal with challenge & outcome details.',
-          challenge: 'Explain the client bottleneck before starting — unclear positioning, inconsistent workflow, or stalled growth.',
-          outcome: 'Detail concrete deliverables shipped and the measurable result achieved within the agreed timeline.',
-          externalUrl: '',
-        },
-        {
-          id: 'bp_work_2',
-          title: 'Case Study Slot 02 · Strategy & Delivery System',
-          category: 'Consulting',
-          client: 'Growth Team Sector',
-          year: '2026',
-          imageUrl: makeArtDataUri(0, 'Case Study 02', 'Click to Open Full Case Modal'),
-          metrics: '10 Weeks · Live Launch',
-          coverTone: 'sand',
-          summary: 'Every portfolio item opens in a structured lightbox with a direct button to book a similar engagement.',
-          challenge: 'Summarize constraints, timeline targets, and what needed restructuring first.',
-          outcome: 'Highlight lasting improvements the client continues to benefit from after handoff.',
-          externalUrl: '',
-        },
-        {
-          id: 'bp_work_3',
-          title: 'Case Study Slot 03 · Creative Portfolio Showcase',
-          category: 'Execution',
-          client: 'Independent Brand',
-          year: '2026',
-          imageUrl: makeArtDataUri(3, 'Case Study 03', 'Filterable by Project Category'),
-          metrics: '4.8x ROI Achieved',
-          coverTone: 'amber',
-          summary: 'Filterable work categories keep multi-disciplinary portfolios organized without visual clutter.',
-          challenge: 'Describe the initial baseline and key technical or creative hurdles.',
-          outcome: 'Present verified metrics and tangible business impact clearly.',
-          externalUrl: '',
-        },
-      ],
-      credentials: [
-        { id: 'c1', label: 'Credential Slot 01', detail: 'Certification or Accreditation' },
-        { id: 'c2', label: 'Track Record 02', detail: 'Years of Practice & Clients Served' },
-        { id: 'c3', label: 'Featured In 03', detail: 'Publication, Podcast, or Award' },
-        { id: 'c4', label: 'Specialty Focus 04', detail: 'Core Method or Niche Expertise' },
-      ],
-      processSteps,
-      resultsList: [
-        { outcome: 'Testimonial Quote 01 — Replace with a verified client review describing their before state, your process, and the outcome achieved.', client: 'Client Role · Industry Sector', timeframe: '8 weeks' },
-        { outcome: 'Testimonial Quote 02 — Visitors see social proof immediately after reviewing your services, videos, and step-by-step workflow.', client: 'Founder Role · Advisory Client', timeframe: '90-day sprint' },
-        { outcome: 'Testimonial Quote 03 — Concise outcome-driven quotes build confidence right before visitors reach the FAQ and booking section.', client: 'Client Category · Program 01', timeframe: '6 weeks' },
-      ],
-      guarantees: S.defaultGuarantees(),
+      videos: [],
+      portfolioItems: [], credentials: [], processSteps: [], resultsList: [], guarantees: [],
       customQa: [
-        { q: 'How does a visitor buy a service on this page?', a: 'Clicking Buy Now on any service opens the on-page checkout modal. Orders record buyer contact details, service purchased, amount, and payment method straight into your dashboard.' },
+        {q:'Can I make a payment here?',a:'This is a sample checkout. No payment or booking is made.'},
         { q: 'Can a creator add, edit, or delete services and images anytime?', a: 'Yes — inside your dashboard Services & portfolio tab, you can upload device photos or paste URLs, add unlimited services, reorder, hide, edit, or safely delete any offer.' },
         { q: 'How do YouTube videos get added to the portfolio?', a: 'Paste any YouTube watch, Shorts, or share link inside the YouTube Videos manager. Enpage extracts the thumbnail automatically, plays the video cleanly in a lightbox, and can pin one featured video in the hero.' },
         { q: 'Does this blueprint contain real personal names?', a: 'No — the Live Demo uses clean structural labels only so you can inspect the exact layout, hierarchy, and interactive flows clearly.' },
@@ -1170,7 +1067,7 @@
         const err = wrap.querySelector('#veErr');
         urlInp.addEventListener('input', () => {
           err.textContent = '';
-          const id = S.parseYouTubeId(urlInp.value);
+          const id = ProfilePolicy.youtube(urlInp.value);
           if (id) {
             prev.hidden = false;
             prev.innerHTML = `<img src="${esc(S.youTubeThumb(id))}" alt="Thumbnail" referrerpolicy="no-referrer"><span>YouTube ID parsed: <b>${esc(id)}</b></span>`;
@@ -1183,7 +1080,7 @@
           e.preventDefault();
           err.textContent = '';
           const youtubeUrl = urlInp.value.trim();
-          const vidId = S.parseYouTubeId(youtubeUrl);
+          const vidId = ProfilePolicy.youtube(youtubeUrl);
           if (!vidId) {
             err.textContent = 'Please paste a valid YouTube link (watch?v=..., youtu.be/..., or /shorts/...).';
             urlInp.focus();
@@ -1331,8 +1228,8 @@
 
   function openProcessCredsModal(username, creator, focusSection, onSaved) {
     const credsTxt = (creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n');
-    const procTxt = (creator.processSteps || S.defaultProcessSteps()).map((st) => `${st.title} | ${st.detail}`).join('\n');
-    const guarTxt = (creator.guarantees || S.defaultGuarantees()).map((g) => `${g.title} | ${g.detail}`).join('\n');
+    const procTxt = (creator.processSteps || []).map((st) => `${st.title} | ${st.detail}`).join('\n');
+    const guarTxt = (creator.guarantees || []).map((g) => `${g.title} | ${g.detail}`).join('\n');
     openModal({
       kicker: focusSection === 'creds' ? 'Credentials & recognition' : 'Workflow & commitments',
       title: focusSection === 'creds' ? 'Edit credentials strip' : 'Edit process roadmap & commitments',
@@ -1370,8 +1267,8 @@
           const guars = parsePairs(wrap.querySelector('#pcGuar').value, 'guar').map((x) => ({ id: x.id, title: x.title, detail: x.detail }));
           const saved = await S.saveCreator(username, {
             credentials: creds,
-            processSteps: procs.length ? procs : S.defaultProcessSteps(),
-            guarantees: guars.length ? guars : S.defaultGuarantees(),
+            processSteps: procs,
+            guarantees: guars,
           });
           close();
           showToast('Saved changes');
@@ -1447,6 +1344,7 @@
   async function renderPortfolioInto(root, rawPage, options) {
     if (!root || !rawPage) return;
     const opts = options || {};
+    const launcher = $('chatBtn');
     const isBp = Boolean(opts.isBlueprint);
     const isEmbedded = Boolean(opts.embeddedPreview);
     const canEdit = Boolean(opts.ownerControls && !isBp);
@@ -1461,13 +1359,13 @@
       .filter((s) => s.active !== false)
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     const activeVideos = (page.videos || [])
-      .filter((v) => v.active !== false)
+      .filter(v=>v.active!==false && !v.isSample && ProfilePolicy.youtube(v.youtubeUrl))
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     const featuredVideo = activeVideos.find((v) => v.featured) || activeVideos[0] || null;
     const portfolioItems = Array.isArray(page.portfolioItems) ? page.portfolioItems : [];
     const credentials = Array.isArray(page.credentials) ? page.credentials : [];
-    const guarantees = Array.isArray(page.guarantees) ? page.guarantees : S.defaultGuarantees();
-    const processSteps = Array.isArray(page.processSteps) && page.processSteps.length ? page.processSteps : S.defaultProcessSteps();
+    const guarantees = page.guarantees || [];
+    const processSteps = page.processSteps || [];
     const resList = !page.noResults && Array.isArray(page.resultsList) ? page.resultsList.filter((r) => r && r.outcome) : [];
     const firstName = isBp ? 'the creator' : (page.name.split(/\s+/)[0] || 'Creator');
     const initials = isBp ? 'EP' : (page.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'E');
@@ -1490,34 +1388,28 @@
     if (page.botPaymentInfo) faqs.push({ q: 'How do payments, installments, or refunds work?', a: page.botPaymentInfo });
     if (page.botSchedule) faqs.push({ q: 'What does the schedule and communication look like?', a: page.botSchedule });
     if (page.botPrereq) faqs.push({ q: 'Who is this best suited for and what do I need to start?', a: page.botPrereq });
-    if (faqs.length === 0) {
-      faqs.push(
-        { q: 'How do I book or buy a service?', a: 'Select any service above and click Buy now to enter your details and confirm your spot. You will receive an order reference right away.' },
-        { q: 'What happens after I place an order?', a: `${firstName} receives your order details immediately and follows up (${page.responseTime || 'promptly'}) with kickoff steps and schedule.` },
-        { q: 'Not sure which option is right for me?', a: 'Click View details on any service card, or send a quick note using the discovery call form below.' }
-      );
-    }
+    if (activeVideos.length) faqs.push({q:'Where can I watch the videos?',a:'Open Videos and choose a walkthrough.'});
 
     const svcCategories = ['All', ...new Set(activeServices.map((s) => s.category || 'Core'))];
     const vidCategories = ['All', ...new Set(activeVideos.map((v) => v.category || 'Walkthrough'))];
     const workCategories = ['All', ...new Set(portfolioItems.map((it) => it.category || 'Case study'))];
 
-    const ordersCount = isBp ? 0 : (await S.listOrders(page.username)).length;
     const statsItems = [
-      { value: String(activeServices.length || 0), label: isBp ? 'Service packages' : 'Active services' },
-      { value: String(activeVideos.length || portfolioItems.length || 0), label: activeVideos.length ? 'Video walkthroughs' : portfolioItems.length ? 'Case studies' : 'Featured offers' },
-      { value: page.clientsHelped || (ordersCount > 0 ? String(ordersCount) : page.yearsExp || '1:1'), label: page.clientsHelped ? 'Clients served' : ordersCount > 0 ? 'Orders completed' : page.yearsExp ? 'Experience' : 'Personal attention' },
-      { value: page.nextOpening || 'This week', label: 'Next availability' },
-    ];
+      { value:activeServices.length, label:'Services' },
+      { value:activeVideos.length, label:'Videos' },
+      { value:portfolioItems.length, label:'Selected projects' },
+      { value:page.yearsExp, label:'Experience' },
+      { value:page.clientsHelped, label:'Clients served' }
+    ].filter(item=>item.value);
 
     const jumpLinks = [
       ['#services', 'Services'],
       activeVideos.length && ['#videos', 'Videos'],
       portfolioItems.length && ['#work', 'Selected work'],
-      ['#process', 'Process'],
+      processSteps.length && ['#process','Process'],
       (resList.length || page.results) && ['#results', 'Results'],
-      ['#faq', 'FAQ'],
-      ['#book', 'Book call'],
+      (faqs.length || guarantees.length) && ['#faq', 'FAQ'],
+      ['#book', 'Request a call'],
     ].filter(Boolean);
 
     const avatarHtml = page.avatarUrl
@@ -1530,7 +1422,7 @@
         <div class="wrap pf-bp-banner-in">
           <div>
             <b>Interactive Portfolio Blueprint</b>
-            <span>Full creator page structure with nameless labels — explore video playback, service details, and Buy Now checkout.</span>
+            <span>Sample content and prices · Try a service or preview checkout without paying.</span>
           </div>
           <a class="btn btn-clay pf-bp-cta" href="${esc(siteUrl('signin/#up'))}">Create yours →</a>
         </div>
@@ -1547,10 +1439,10 @@
                 ${page.availabilityStatus ? `<span class="pf-meta-sep-avail" aria-hidden="true">·</span><span class="pf-avail-text">${esc(page.availabilityStatus)}</span>` : ''}
               </div>
               <h1>${esc(page.headline || page.name)}</h1>
-              <p class="pf-lead">${esc(page.about || `Explore services, videos, past work, and book directly with ${page.name}.`)}</p>
+              ${page.about ? `<p class="pf-lead">${esc(page.about)}</p>` : ""}
               <div class="pf-hero-actions">
                 <a class="btn btn-clay" href="#services">Explore services</a>
-                <a class="btn btn-ghost" href="${page.calendar ? esc(safeHttpUrl(page.calendar)) : '#book'}" ${page.calendar ? 'target="_blank" rel="noopener"' : ''}>Book a discovery call</a>
+                <a class="btn btn-ghost" href="${page.calendar ? esc(safeHttpUrl(page.calendar)) : '#book'}" ${page.calendar ? 'target="_blank" rel="noopener"' : ''}>Request a call</a>
               </div>
               ${socialLinks ? `<div class="creator-links pf-socials">${socialLinks}</div>` : ''}
             </div>
@@ -1565,9 +1457,9 @@
                   </div>
                 </div>
                 <dl class="pf-id-facts">
-                  <div><dt>Availability</dt><dd>${esc(page.availabilityStatus || 'Open for clients')}</dd></div>
-                  <div><dt>Next opening</dt><dd>${esc(page.nextOpening || 'This week')}</dd></div>
-                  <div><dt>Response time</dt><dd>${esc(page.responseTime || 'Within 2 hours')}</dd></div>
+                  ${page.availabilityStatus ? `<div><dt>Availability</dt><dd>${esc(page.availabilityStatus)}</dd></div>` : ""}
+                  ${page.nextOpening ? `<div><dt>Next opening</dt><dd>${esc(page.nextOpening)}</dd></div>` : ""}
+                  ${page.responseTime ? `<div><dt>Response time</dt><dd>${esc(page.responseTime)}</dd></div>` : ""}
                   ${page.botLanguages ? `<div><dt>Languages</dt><dd>${esc(page.botLanguages)}</dd></div>` : ''}
                 </dl>
                 <div class="pf-id-cta pf-id-cta-row">
@@ -1601,7 +1493,7 @@
                   <span>Show visitors a quick intro right inside your hero section.</span>
                 </div>
                 <button type="button" class="pf-owner-sec-btn" data-owner-add-vid>+ Add YouTube video</button>
-              </div>` : '')}
+              </div>` : '<p class="ep-no-video">No videos</p>')}
             </div>
           </div>
 
@@ -1648,7 +1540,7 @@
             <div>
               <div class="kicker">Services &amp; packages</div>
               <h2>Ways we can <em>work together.</em></h2>
-              <p class="pf-sec-sub">Inspect what’s included in each offer, compare timelines, and check out directly on this page.</p>
+              <p class="pf-sec-sub">Compare what’s included, timing and prices.</p>
             </div>
             <div class="pf-sec-head-tools">
               ${svcCategories.length > 2 ? `
@@ -1707,6 +1599,7 @@
       </section>` : ''}
 
       <!-- 7. Process Roadmap ("How we work together") -->
+      ${processSteps.length || canEdit ? `
       <section id="process" class="pf-section pf-section-alt">
         <div class="wrap">
           <div class="pf-sec-head">
@@ -1726,7 +1619,7 @@
               </div>`).join('')}
           </div>
         </div>
-      </section>
+      </section>` : ""}
 
       <!-- 8. Dark Editorial Client Results & Testimonials -->
       ${(resList.length || page.results || canEdit) ? `
@@ -1744,7 +1637,7 @@
                 ${resList.map((r) => `
                   <figure class="pf-quote-card">
                     <blockquote>“${esc(r.outcome)}”</blockquote>
-                    <figcaption>${esc([r.client || 'Verified client', r.timeframe].filter(Boolean).join(' · '))}</figcaption>
+                    <figcaption>${esc([r.client, r.timeframe].filter(Boolean).join(' · '))}</figcaption>
                   </figure>`).join('')}
               </div>`
             : (page.results ? `<p class="big-quote" style="text-align:left;margin:18px 0 0">${esc(page.results)}</p>` : `<p style="color:#C8BFB3;margin:8px 0 0">Client testimonials are hidden or empty. Click "Edit results" to manage them.</p>`)}
@@ -1752,6 +1645,7 @@
       </section>` : ''}
 
       <!-- 9. FAQs & Trust Guarantees -->
+      ${faqs.length || guarantees.length ? `
       <section id="faq" class="pf-section">
         <div class="wrap">
           <div class="pf-faq-layout">
@@ -1766,6 +1660,7 @@
                   </details>`).join('')}
               </div>
             </div>
+      ${guarantees.length ? `
             <aside class="pf-guarantees">
               <div class="kicker">Our commitment</div>
               <h3 class="serif">Transparent from day one.</h3>
@@ -1779,10 +1674,10 @@
                     </div>
                   </div>`).join('')}
               </div>
-            </aside>
+            </aside>` : ""}
           </div>
         </div>
-      </section>
+      </section>` : ""}
 
       <!-- 10. Quick Discovery Call & Enquiry -->
       <section id="book" class="pf-section pf-section-alt">
@@ -1791,10 +1686,9 @@
             <div>
               <div class="kicker">Discovery call</div>
               <h2>Prefer to talk <em>first?</em></h2>
-              <p class="pf-sec-sub">${isBp ? 'Visitors who prefer a quick conversation before paying can pick a service interest and send their enquiry directly to your Leads list.' : `Share a quick note about your goals and ${esc(firstName)} will reach out with the best fit and available times.`}</p>
+              <p class="pf-sec-sub">${isBp ? "Try the form with sample details. Nothing is sent." : "Suggest a time and describe your goals. This sends a request, without reserving a time."}</p>
               <div class="pf-book-facts">
-                <div><b>Response:</b> ${esc(page.responseTime || 'Within 2 hours')}</div>
-                <div><b>Next opening:</b> ${esc(page.nextOpening || 'This week')}</div>
+
                 ${page.calendar ? `<div><a class="pf-text-link" href="${esc(safeHttpUrl(page.calendar))}" target="_blank" rel="noopener">Open external booking calendar →</a></div>` : ''}
               </div>
             </div>
@@ -1837,7 +1731,7 @@
       ${!isEmbedded ? `
       <div class="pf-mob-cta-bar" id="pfMobBar" aria-label="Quick actions">
         <a href="#services" class="btn btn-clay pf-mob-btn-main">Explore services</a>
-        <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Book call</a>
+        <a href="#book" class="btn btn-ghost pf-mob-btn-sec">Request a call</a>
         <button type="button" class="pf-mob-chat-btn" id="pfMobChatBtn" aria-label="Open assistant chat">Chat</button>
       </div>` : ''}
     `;
@@ -1926,16 +1820,16 @@
               ${svc.timeline ? `<div class="pf-sd-kv"><span>Timeline</span><b>${esc(svc.timeline)}</b></div>` : ''}
               ${svc.spotsLabel ? `<div class="pf-sd-kv"><span>Availability</span><b>${esc(svc.spotsLabel)}</b></div>` : ''}
               <div style="display:grid;gap:8px;margin-top:16px">
-                <button type="button" class="btn btn-clay pf-submit-btn" id="sdBuyBtn">${esc(svc.buyLabel || (svc.priceType === 'free' ? 'Book free call' : svc.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
+                <button type="button" class="btn btn-clay pf-submit-btn" id="sdBuyBtn">${esc(!isBp ? 'Enquire' : svc.buyLabel || (svc.priceType === 'free' ? 'Book free call' : svc.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
                 <button type="button" class="btn btn-ghost" id="sdAskBtn">Ask assistant</button>
-                ${!isBp ? `<button type="button" class="pf-text-link" id="sdCopyLink" style="background:none;border:0;padding:6px 0;justify-content:center;cursor:pointer">Copy direct checkout link</button>` : ''}
+                ${!isBp && !isEmbedded ? `<button type="button" class="pf-text-link" id="sdCopyLink" style="background:none;border:0;padding:6px 0;justify-content:center;cursor:pointer">Copy direct checkout link</button>` : ''}
               </div>
             </aside>
           </div>`,
         onMount(wrap, close) {
           wrap.querySelector('#sdBuyBtn').onclick = () => {
             close();
-            if (!isBp) S.recordServiceInterest(page.username, svc.id);
+            
             openCheckoutModal(svc);
           };
           wrap.querySelector('#sdAskBtn').onclick = () => {
@@ -1957,10 +1851,8 @@
 
     // Open YouTube Video Lightbox Modal
     const openVideoLightboxModal = (vid) => {
-      const vidStr = vid.videoId ? String(vid.videoId) : '';
-      const isStarterSlot = vidStr.startsWith('starter_');
-      const isBlueprintSlot = vidStr.startsWith('blueprint_');
-      const isRealYt = vidStr && !isStarterSlot && !isBlueprintSlot;
+      const isRealYt = ProfilePolicy.youtube(vid.youtubeUrl);
+      if (!isRealYt) return;
       const linkedSvc = vid.linkedServiceId ? activeServices.find((s) => s.id === vid.linkedServiceId) : null;
 
       openModal({
@@ -1969,18 +1861,7 @@
         size: 'lg',
         bodyHtml: `
           <div class="pf-vid-player">
-            ${isRealYt
-              ? `<iframe src="${esc(S.youTubeEmbedUrl(vid.videoId))}" title="${esc(vid.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
-              : `<div class="pf-vid-bp-stage">
-                  <img src="${esc(videoThumbSrc(vid))}" alt="${esc(vid.title)}">
-                  <div class="pf-vid-bp-overlay">
-                    <span class="pf-vid-bp-tag">${isStarterSlot ? 'Starter Video Slot' : 'YouTube Player Slot'}</span>
-                    <h4>${esc(vid.title)}</h4>
-                    <p>${isStarterSlot
-                      ? 'Open "Services, videos & portfolio" in your dashboard and paste your real YouTube watch, Shorts, or share link to replace this starter video slot.'
-                      : 'When a creator pastes any YouTube watch, Shorts, or share link in their dashboard, the live YouTube video plays right inside this 16:9 lightbox.'}</p>
-                  </div>
-                </div>`}
+            <iframe src="${esc(S.youTubeEmbedUrl(vid.videoId))}" title="${esc(vid.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
           </div>
           ${vid.description ? `<p class="pf-vid-modal-desc">${esc(vid.description)}</p>` : ''}
           <div class="pf-cs-actions" style="margin-top:16px">
@@ -2037,7 +1918,7 @@
                   ${s.priceType === 'fixed' && s.duration ? `<span>/ ${esc(s.duration)}</span>` : ''}
                 </div>
                 <div class="pf-svc-btns">
-                  <button type="button" class="btn btn-clay pf-buy-btn" data-buy-id="${esc(s.id)}">${esc(s.buyLabel || (s.priceType === 'free' ? 'Book free call' : s.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
+                  <button type="button" class="btn btn-clay pf-buy-btn" data-buy-id="${esc(s.id)}">${esc(!isBp ? 'Enquire' : s.buyLabel || (s.priceType === 'free' ? 'Book free call' : s.priceType === 'custom' ? 'Request quote' : 'Buy now'))}</button>
                   <button type="button" class="pf-ask-btn" data-detail-id="${esc(s.id)}">View details</button>
                 </div>
                 ${canEdit ? `
@@ -2058,7 +1939,7 @@
         btn.onclick = () => {
           const svc = activeServices.find((x) => x.id === btn.dataset.buyId);
           if (svc) {
-            if (!isBp) S.recordServiceInterest(page.username, svc.id);
+            
             openCheckoutModal(svc);
           }
         };
@@ -2067,7 +1948,7 @@
         btn.onclick = () => {
           const svc = activeServices.find((x) => x.id === btn.dataset.detailId);
           if (svc) {
-            if (!isBp) S.recordServiceInterest(page.username, svc.id);
+            
             openServiceDetailModal(svc);
           }
         };
@@ -2346,6 +2227,13 @@
 
     // On-Page Buy Now Checkout Modal (Live Order Capture OR Interactive Blueprint Preview)
     const openCheckoutModal = (svc, presetNote) => {
+      if (!isBp) {
+        const select = r$('#pfLservice');
+        if(select && svc) select.value = svc.title;
+        if(presetNote) r$('#pfLmsg').value = presetNote;
+        r$('#pfLname')?.focus();
+        return;
+      }
       const priceLabel = S.formatServicePrice(svc);
       const isFixed = svc.priceType === 'fixed';
       const defaultDial = page.phoneCode || '+91';
@@ -2390,38 +2278,11 @@
                 </div>
               </div>
 
-              ${isFixed ? `
-                <div class="pf-co-pay-block">
-                  <label class="pf-pay-label">Payment method</label>
-                  <div class="pf-pay-tabs" id="coPayTabs">
-                    <button type="button" data-pm="card" class="on">Card</button>
-                    <button type="button" data-pm="upi">UPI</button>
-                    <button type="button" data-pm="bank">Bank transfer</button>
-                  </div>
-                  <div id="coPayFields" class="pf-pay-fields">
-                    <div data-pm-panel="card">
-                      <input id="coCardName" placeholder="Name on card" value="">
-                      <div class="pf-form-grid2" style="margin-top:8px">
-                        <input id="coCardNum" inputmode="numeric" placeholder="4242 4242 4242 4242" maxlength="19">
-                        <div class="pf-form-grid2" style="gap:8px">
-                          <input id="coCardExp" placeholder="MM / YY" maxlength="7">
-                          <input id="coCardCvc" placeholder="CVC" maxlength="4">
-                        </div>
-                      </div>
-                    </div>
-                    <div data-pm-panel="upi" hidden>
-                      <input id="coUpiId" placeholder="yourname@okhdfcbank">
-                    </div>
-                    <div data-pm-panel="bank" hidden>
-                      <p class="pf-muted-sm">Bank transfer instructions and invoice will be sent directly to your email after confirmation.</p>
-                    </div>
-                  </div>
-                  <p class="pf-co-notice">${isBp ? 'Blueprint checkout preview — card numbers are never stored and no fake demo orders pollute real dashboards.' : `Preview checkout — card numbers are never stored. Your order details are recorded immediately in ${esc(firstName)}’s dashboard.`}</p>
-                </div>` : ''}
+              <p class="pf-co-notice">Sample checkout. Use fictional details. No payment is taken.</p>
 
               <div id="coErr" class="pf-co-err" role="alert"></div>
               <button type="submit" class="btn btn-clay pf-submit-btn" id="coSubmitBtn">
-                ${isFixed ? `Confirm & pay ${esc(priceLabel)}` : svc.priceType === 'free' ? 'Confirm free booking' : 'Send quote request'}
+                Preview receipt
               </button>
             </form>
 
@@ -2466,14 +2327,7 @@
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) return (errEl.textContent = 'Please enter a valid email address.');
             if (rawPhone.replace(/\D/g, '').length < 6) return (errEl.textContent = 'Please enter a valid mobile or WhatsApp number.');
 
-            if (isFixed && pm === 'card') {
-              const num = (wrap.querySelector('#coCardNum')?.value || '').replace(/\s/g, '');
-              if (num.length > 0 && num.length < 12) return (errEl.textContent = 'Enter a valid card number (e.g. 4242 4242 4242 4242).');
-            }
-            if (isFixed && pm === 'upi') {
-              const upi = (wrap.querySelector('#coUpiId')?.value || '').trim();
-              if (!upi.includes('@')) return (errEl.textContent = 'Please enter a valid UPI ID (e.g. name@okhdfcbank).');
-            }
+
 
             const btn = wrap.querySelector('#coSubmitBtn');
             btn.disabled = true;
@@ -2569,25 +2423,25 @@
       const lsvc = r$('#pfLservice').value;
       const lmsg = r$('#pfLmsg').value.trim();
 
-      if (isBp) {
-        r$('#pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Preview captured for ${esc(lname)}.</b> On a live creator page, this enquiry goes straight into the Dashboard Leads tab.`;
+      if (isBp || isEmbedded) {
+        r$('#pfLeadStatus').textContent = 'Preview only. Nothing was sent.';
         e.target.reset();
         showToast('Preview enquiry shown');
         return;
       }
 
-      const lead = await S.createLead(page.username, {
-        name: lname,
-        phone: lphone,
-        email: lemail,
-        serviceInterest: lsvc,
-        message: lmsg,
-      });
-      r$('#pfLeadStatus').innerHTML = `<b style="color:var(--clay)">Received, ${esc(lead.name)}.</b> ${esc(firstName)} will reach out shortly with next steps.`;
+      try {
+        await epRequest('public/'+page.username+'/lead','POST',{name:lname,phone:lphone,email:lemail,serviceInterest:lsvc,message:lmsg});
+        r$('#pfLeadStatus').textContent = 'Request sent. No time has been reserved.';
+      } catch {
+        r$('#pfLeadStatus').textContent = 'We could not send your request. Please try again.';
+        return;
+      }
       e.target.reset();
       showToast('Enquiry sent');
     });
 
+    if(!isEmbedded && launcher) r$('.pf-jump-in')?.prepend(launcher);
     renderServices('All');
     renderVideos('All');
     renderWork('All');
@@ -2602,126 +2456,51 @@
 
   async function initCreatorPortfolio() {
     const root = $('creatorRoot');
-    if (!root) return;
-
     const params = new URLSearchParams(location.search);
-    let u = S.slugify(params.get('u') || '');
-    if (!u && location.hash && location.hash.length > 1) {
-      u = S.slugify(location.hash.replace(/^#/, ''));
-    }
-    let sessEmail = '';
-    let sessUser = null;
+    const slug = S.slugify(params.get('u') || '');
+    $('chatBtn').hidden = true;
+    root.textContent = 'Loading portfolio…';
+    let page;
     try {
-      const sess = JSON.parse(localStorage.getItem('enpage_session') || 'null');
-      sessEmail = typeof sess === 'string' ? sess : (sess && sess.email) || '';
-      if (sessEmail) {
-        const usersMap = JSON.parse(localStorage.getItem('enpage_users') || '{}');
-        sessUser = usersMap[sessEmail] || null;
-        if (!u) {
-          const rawSlug = sessUser?.details?.username || sessUser?.username || '';
-          if (rawSlug) u = S.slugify(rawSlug);
-          if (!u) {
-            const pgMap = JSON.parse(localStorage.getItem('enpage_pages') || '{}');
-            const hit = Object.keys(pgMap).find((k) => (pgMap[k]?.email || '').toLowerCase() === sessEmail.toLowerCase());
-            if (hit) u = S.slugify(hit);
-          }
-        }
-      }
-    } catch {}
-
-    const deepServiceId = params.get('service') || '';
-    let page = u ? await S.getCreator(u) : null;
-
-    if (!page) {
-      document.querySelector('footer')?.remove();
-      const btn = $('chatBtn');
-      if (btn) btn.style.display = 'none';
-      root.innerHTML = `
-        <section class="pf-empty-wrap">
-          <div class="wrap">
-            <div class="logo" style="font-size:30px;margin-bottom:14px">En<span style="color:#C2410C">page</span></div>
-            <h1 class="serif">This portfolio isn’t live yet.</h1>
-            <p class="lead" style="margin:14px auto 26px">Check the link you received, or head back to Enpage to create your own portfolio page.</p>
-            <a class="btn btn-clay" href="${esc(siteUrl('signin/'))}">Create your Enpage</a>
-          </div>
-        </section>`;
-      return;
-    }
-
-    const isOwner = Boolean(
-      sessEmail && (
-        (page.email && page.email.toLowerCase() === sessEmail.toLowerCase()) ||
-        (sessUser?.details?.username && S.slugify(sessUser.details.username) === page.username)
-      )
-    );
-    if (isOwner && !page.samplesCleared && typeof S.upgradeToLiveDemoParity === 'function') {
-      page = (await S.upgradeToLiveDemoParity(page.username, { email: sessEmail, name: page.name })) || page;
-    }
-
-    await S.recordPageView(page.username, { serviceId: deepServiceId });
-
-    let visitorView = false;
-    const renderView = async (useDeepSvc) => {
-      const fresh = (await S.getCreator(page.username)) || page;
-      window.__creator = fresh;
-      document.title = `${fresh.name} — ${fresh.role || 'Portfolio'}`;
-      if ($('chatHeadName')) {
-        $('chatHeadName').textContent = `${fresh.name.split(' ')[0]}'s assistant`;
-      }
-
-      if (!isOwner) {
-        await renderPortfolioInto(root, fresh, { isBlueprint: false, deepServiceId: useDeepSvc ? deepServiceId : '' });
+      if(slug) page = await epRequest('public/'+slug);
+    } catch(error) {
+      if(error.status!==404){
+        root.textContent = 'Unable to load this page. Please retry.';
         return;
       }
-
-      root.innerHTML = `<div id="pfOwnerBarMount"></div><div id="pfOwnerPortfolioMount"></div>`;
-      const barMount = root.querySelector('#pfOwnerBarMount');
-      const portMount = root.querySelector('#pfOwnerPortfolioMount');
-      barMount.innerHTML = `
-        <div class="pf-owner-bar">
-          <div class="wrap pf-owner-bar-in">
-            <div class="pf-owner-bar-meta">
-              <b>${visitorView ? 'Visitor preview mode' : 'Your live profile'}</b>
-              <span>${visitorView ? 'Edit buttons hidden to match what visitors see.' : 'Edit any profile photo, service, YouTube video, or case study right here.'}</span>
-            </div>
-            <div class="pf-owner-bar-actions">
-              ${!visitorView ? `<button type="button" class="db-row-act" id="pfTopEditProf">Edit profile</button>` : ''}
-              ${!visitorView ? `<button type="button" class="db-row-act" id="pfTopAddSvc">+ Add service</button>` : ''}
-              <button type="button" class="db-row-act" id="pfTopToggleVisitor">${visitorView ? 'Back to edit mode' : 'Visitor view'}</button>
-              <a class="btn btn-clay db-btn-sm" href="${esc(siteUrl('dashboard/#orders'))}">Dashboard &amp; orders →</a>
-            </div>
-          </div>
-        </div>`;
-
-      barMount.querySelector('#pfTopEditProf')?.addEventListener('click', () => openProfileEditorModal(fresh.username, fresh, () => renderView(false)));
-      barMount.querySelector('#pfTopAddSvc')?.addEventListener('click', () => openServiceEditorModal(fresh.username, fresh, null, () => renderView(false)));
-      barMount.querySelector('#pfTopToggleVisitor')?.addEventListener('click', () => {
-        visitorView = !visitorView;
-        renderView(false);
-      });
-
-      await renderPortfolioInto(portMount, fresh, {
-        isBlueprint: false,
-        deepServiceId: useDeepSvc ? deepServiceId : '',
-        ownerControls: !visitorView,
-        onRefresh: () => renderView(false),
-      });
-    };
-
-    await renderView(true);
+    }
+    if(!page){
+      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Check the link with the creator.</p></section>';
+      return;
+    }
+    document.title = page.name + ' · Enpage';
+    $('chatHeadName').textContent = page.name;
+    $('chatBtn').hidden = false;
+    window.__enpageChatGreeting = ()=>page.botGreeting || 'What would you like to know?';
+    window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,page);
+    await renderPortfolioInto(root,page,{deepServiceId:params.get('service')});
+    epRequest('public/'+slug+'/visit','POST',{source:S.detectSource(),device:S.detectDevice()}).catch(()=>{});
   }
 
-  async function initBlueprintDemo() {
+  function initBlueprintDemo() {
     const root = $('demoPortfolioRoot');
-    if (!root) return;
-
-    const bp = buildBlueprintDemoCreator();
-    window.__creator = bp;
-    window.__enpageChatGreeting = () =>
-      'Hi! Welcome to the interactive Live Portfolio Blueprint. Ask about any service slot, YouTube video showcase, or how checkout & buyer orders work.';
-    window.__enpageChatReply = (q) => window.__enpagePortfolioReply(q, bp);
-
-    await renderPortfolioInto(root, bp, { isBlueprint: true });
+    const render = () => {
+      closeModal();
+      const bp = buildBlueprintDemoCreator();
+      const {code,amount,dial} = window.demoCurrency;
+      bp.currency = code;
+      bp.phoneCode = dial;
+      for(const service of bp.services){
+        service.currency = code;
+        service.priceAmount = amount(service.priceAmount);
+      }
+      window.__creator = bp;
+      window.__enpageChatGreeting = ()=>'Ask about the sample services, prices or enquiry form.';
+      window.__enpageChatReply = q=>window.__enpagePortfolioReply(q,bp);
+      return renderPortfolioInto(root,bp,{isBlueprint:true});
+    };
+    window.addEventListener('enpage-currency',render);
+    render();
   }
 
   /* ==========================================================================
@@ -2805,7 +2584,7 @@
         const cleanExtras = extraServices.map((s, idx) =>
           S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
         );
-        window.__enpagePendingDraftExtra.services = [primary, ...cleanExtras];
+        window.__enpagePendingDraftExtra.services = $('program')?.value.trim() ? [primary, ...cleanExtras] : cleanExtras;
       };
 
       const renderExtraList = () => {
@@ -2925,7 +2704,7 @@
 
       const syncFeatVid = () => {
         const url = $('wizFeatVidUrl').value.trim();
-        const vidId = S.parseYouTubeId(url);
+        const vidId = ProfilePolicy.youtube(url);
         const prev = $('wizFeatVidPrev');
         if (vidId) {
           prev.hidden = false;
@@ -2978,7 +2757,7 @@
   let dashState = {
     tab: 'preview',
     previewMode: 'desktop',
-    visitorPreview: false,
+    visitorPreview: true,
     orderSearch: '',
     orderFilter: 'all',
     leadSearch: '',
@@ -2998,12 +2777,24 @@
     if (!username) return;
 
     const creator = await S.getCreator(username);
-    if (!creator) return;
+    if (!creator || creator.email !== ctx.getEmail()) {
+      ws.textContent='Choose a different page address in Setup.';
+      return;
+    }
+    const account = ctx.getUser();
+    let remote;
+    if (account.serverId) {
+      try { remote = await epRequest('owner'); } catch {}
+      if(!remote || remote.id!==account.serverId || creator.serverId!==remote.id){
+        ws.innerHTML='<p role="alert">Session unavailable. <a href="'+esc(siteUrl('signin/'))+'">Sign in again</a>.</p>';
+        return;
+      }
+    }
+    const snapshot = ProfilePolicy.project(creator);
     const orders = await S.listOrders(username);
-    const leads = await S.listLeads(username);
-    const analytics = await S.getAnalytics(username);
-
-    const shareUrl = ctx ? ctx.shareUrl() : siteUrl(`creator/?u=${creator.username}`);
+    const leads = remote?.leads || await S.listLeads(username);
+    const analytics = remote?.analytics || {};
+    const shareUrl = remote?.profile ? siteUrl('creator/?u='+encodeURIComponent(remote.slug)) : '';
     const todayStr = S.todayKey();
     const viewsTotal = analytics.totalViews || 0;
     const viewsToday = Number((analytics.dailyViews && analytics.dailyViews[todayStr]) || 0);
@@ -3012,15 +2803,9 @@
     const totalRevenue = validOrders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
     const convRate = viewsTotal > 0 ? ((validOrders.length / viewsTotal) * 100).toFixed(1) : '0.0';
     const curCode = creator.currency || 'USD';
-    const activeSvcsCount = (creator.services || []).filter((s) => s.active !== false).length;
-    const activeVidsCount = (creator.videos || []).filter((v) => v.active !== false).length;
-    const activePlan = Boolean(ctx && ctx.getUser && ctx.getUser().paid);
-    const hasSampleItems = Boolean(
-      creator.isStarterSeed ||
-      (creator.services || []).some((s) => s.isSample) ||
-      (creator.videos || []).some((v) => v.isSample) ||
-      (creator.portfolioItems || []).some((p) => p.isSample)
-    );
+    const activeSvcsCount = snapshot.services.length;
+    const activeVidsCount = snapshot.videos.length;
+    const activePlan = Boolean(shareUrl);
     const showWorkspaceSummary = dashState.tab !== 'preview';
 
     const statusLabels = {
@@ -3090,22 +2875,22 @@
       <div class="db-hero">
         <div class="db-hero-copy">
           <div class="db-live-meta">
-            <span>${activePlan ? 'Live portfolio' : 'Portfolio builder · Ready'}</span>
+          <span>${activePlan ? 'Published · edits remain in draft' : 'Unpublished draft'}</span>
             <span aria-hidden="true">·</span>
             <span>${esc(creator.name)}</span>
             <span aria-hidden="true">·</span>
             <span>${esc(activeSvcsCount)} service${activeSvcsCount === 1 ? '' : 's'}</span>
             <span aria-hidden="true">·</span>
-            <span>${esc(activeVidsCount)} YouTube video${activeVidsCount === 1 ? '' : 's'}</span>
+              <span>${activeVidsCount ? activeVidsCount + " videos" : "No videos"}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>Share your portfolio link, manage every service, photo, and YouTube video, inspect the live preview, and track every buyer order in one place.</p>
+          <p>Save edits here, review the visitor preview, then approve a public version in Overview.</p>
         </div>
         <div class="db-hero-actions">
-          <a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>
+          ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
           <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service</button>
           <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video</button>
-          ${!activePlan ? `<button type="button" class="btn btn-ghost" id="dbGoCheckoutBtn">Activate plan →</button>` : ''}
+          ${!activePlan ? `<button type="button" class="btn btn-ghost" id="dbGoCheckoutBtn">Review plans →</button>` : ''}
           <button type="button" class="btn btn-ghost" id="dbEditStepsBtn">Edit setup steps</button>
         </div>
       </div>
@@ -3143,8 +2928,16 @@
       <div class="db-panel-view" ${dashState.tab !== 'overview' ? 'hidden' : ''}>
         <div class="db-ov-grid">
           <div class="panel db-card">
-            <h3>Your portfolio link</h3>
-            <p class="db-muted">Share everywhere or use tracked links to see which channel brings buyers.</p>
+            <h3>${shareUrl ? 'Published page' : 'Draft portfolio'}</h3>
+            <p class="db-muted">Drafts stay in this browser. Only the last approved version is visible to visitors.</p>
+            ${remote ? `
+              <p>Address: ${esc(remote.slug || username)}</p>
+              <label><input id="approveContent" type="checkbox"> I reviewed the visitor preview and confirm these details, prices, claims and results are mine to publish.</label>
+              <button class="btn btn-clay" type="button" id="approvePage">${shareUrl?'Update public page':'Publish page'}</button>
+              ${shareUrl ? '<button type="button" class="db-row-act" id="withdrawPage">Unpublish</button>' : ''}
+            ` : '<p>Local preview only. Publishing requires the Enpage server and a server account.</p>'}
+            <p id="publicationStatus" role="status"></p>
+            ${shareUrl ? `
             <div class="share-box">
               <input id="dbShareInput" readonly value="${esc(shareUrl)}" aria-label="Portfolio share link">
               <button type="button" id="dbCopyShareBtn">Copy</button>
@@ -3154,13 +2947,7 @@
               <button type="button" class="db-mini-btn" data-copy-src="wa">Copy WhatsApp link</button>
               <button type="button" class="db-mini-btn" data-copy-src="yt">Copy YouTube link</button>
             </div>
-            <div class="db-qr-wrap">
-              <img alt="QR code for portfolio link" width="128" height="128" src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(shareUrl)}">
-              <div>
-                <b>Scan to open your portfolio</b>
-                <p class="db-muted">Use on flyers, YouTube end-screens, reels, or client presentations.</p>
-              </div>
-            </div>
+            ` : ""}
           </div>
 
           <div class="panel db-card">
@@ -3194,7 +2981,7 @@
                       <span>${esc(statusLabels[o.fulfillmentStatus] || 'New')}</span>
                     </div>
                   </button>`).join('')}
-              </div>` : `<div class="db-empty"><p>No orders yet. Share your link — every Buy Now purchase appears here with buyer name, email, phone, service, and amount paid.</p><a class="btn btn-ghost" href="${esc(shareUrl)}" target="_blank" rel="noopener">Preview your portfolio</a></div>`}
+              </div>` : `<div class="db-empty"><p>No orders yet. The demo checkout does not create orders.</p><a class="btn btn-ghost" href="${esc(shareUrl)}" target="_blank" rel="noopener">Preview your portfolio</a></div>`}
           </div>
 
           <div class="panel db-card">
@@ -3337,33 +3124,14 @@
               </table>
             </div>` : `
             <div class="db-empty">
-              <p>${leads.length ? 'No leads match your filter.' : 'No enquiries yet. Share your link to start collecting discovery call requests.'}</p>
+              <p>${leads.length ? 'No leads match your filter.' : 'No enquiries yet. Requests from your published page will appear here.'}</p>
             </div>`}
         </div>
       </div>
 
       <!-- TAB 4: SERVICES, VIDEOS & PORTFOLIO MANAGER -->
       <div class="db-panel-view" ${dashState.tab !== 'services' ? 'hidden' : ''}>
-        ${hasSampleItems ? `
-        <div class="db-starter-banner">
-          <div>
-            <b>Starter Live Demo layout loaded</b>
-            <span>Your account starts with sample services, video slots, and case studies so your portfolio looks complete right away. Edit any item, clear samples to start blank, or reset anytime.</span>
-          </div>
-          <div class="db-starter-actions">
-            <button type="button" class="db-row-act" id="dbClearSampleBtn">Clear sample items</button>
-            <button type="button" class="db-row-act" id="dbResetStarterBtn">Reset starter layout</button>
-          </div>
-        </div>` : `
-        <div class="db-starter-banner is-subtle">
-          <div>
-            <b>Want the starter showcase back?</b>
-            <span>Restore the editable Live Demo starter services, video slots, process roadmap, and case studies anytime.</span>
-          </div>
-          <div class="db-starter-actions">
-            <button type="button" class="db-row-act" id="dbResetStarterBtn">Restore starter layout</button>
-          </div>
-        </div>`}
+        <p class="db-muted">Manage your draft here. Inactive services and videos stay private.</p>
         <!-- 4A. Services Manager with Images, Edit & Safe Delete -->
         <div class="panel db-card">
           <div class="db-toolbar">
@@ -3528,7 +3296,7 @@
             </div>
             <div class="pf-field">
               <label for="dmProcess">Process roadmap steps (one step per line: Step title | Short explanation)</label>
-              <textarea id="dmProcess" rows="4">${esc((creator.processSteps || S.defaultProcessSteps()).map((st) => `${st.title} | ${st.detail}`).join('\n'))}</textarea>
+              <textarea id="dmProcess" rows="4">${esc((creator.processSteps || []).map((st) => `${st.title} | ${st.detail}`).join('\n'))}</textarea>
             </div>
             <button type="submit" class="btn btn-clay db-btn-sm">Save portfolio details</button>
           </form>
@@ -3552,7 +3320,7 @@
                 <button type="button" class="${dashState.previewMode !== 'mobile' ? 'on' : ''}" data-pv-mode="desktop">Desktop</button>
                 <button type="button" class="${dashState.previewMode === 'mobile' ? 'on' : ''}" data-pv-mode="mobile">Mobile</button>
               </div>
-              <a class="btn btn-clay db-btn-sm" href="${esc(shareUrl)}" target="_blank" rel="noopener">Open full page ↗</a>
+          ${shareUrl ? `<a class="btn btn-clay db-btn-sm" href="${esc(shareUrl)}" target="_blank" rel="noopener">Open full page ↗</a>` : ""}
             </div>
           </div>
           <div class="db-pv-browser">
@@ -3573,6 +3341,7 @@
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>14-day live page views</h3>
+            <p>One unique session per browser session cookie. Repeat views count toward total views. Signed-in owner visits and previews are excluded.</p>
             <p class="db-muted">Every visit from your public portfolio link, aggregated daily.</p>
             ${buildDailyChartSVG(analytics.dailyViews, 14)}
           </div>
@@ -3654,7 +3423,7 @@
           </div>
           <details class="db-dev-details">
             <summary>How to connect Firebase, Supabase, or your own backend later</summary>
-            <p>All portfolio pages, multi-services, YouTube videos, profile/service/case-study images, process steps, orders, leads, and live page views already flow through <code>window.EnpageStore</code>. When you pick a database later, pass a custom async driver object into <code>EnpageStore.useDriver(driver)</code> implementing <code>getCreator</code>, <code>saveCreator</code>, <code>listOrders</code>, <code>createOrder</code>, <code>updateOrderStatus</code>, <code>listLeads</code>, <code>createLead</code>, <code>getAnalytics</code>, and <code>recordPageView</code> — zero UI code needs to change.</p>
+            <p>Draft changes stay on this device until you approve a public version. Do not enter real payment information.</p>
           </details>
         </div>
       </div>
@@ -3684,72 +3453,26 @@
     ws.querySelectorAll('[data-db-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.dbTab)));
     ws.querySelectorAll('[data-jump-tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.jumpTab)));
 
-    // Starter Template Banner handlers
-    $('dbClearSampleBtn')?.addEventListener('click', () => {
-      openConfirmModal({
-        title: 'Clear sample starter items?',
-        message: 'Removes pre-filled sample services, starter video slots, and sample case studies so you can build completely from scratch. Your custom items and real orders stay untouched.',
-        confirmLabel: 'Clear sample items',
-        async onConfirm() {
-          const fresh = await S.getCreator(username);
-          const services = (fresh.services || []).filter((s) => !s.isSample);
-          const videos = (fresh.videos || []).filter((v) => !v.isSample);
-          const portfolioItems = (fresh.portfolioItems || []).filter((p) => !p.isSample);
-          const credentials = (fresh.credentials || []).filter((c) => !c.isSample);
-          await S.saveCreator(username, {
-            isStarterSeed: false,
-            samplesCleared: true,
-            services,
-            videos,
-            portfolioItems,
-            credentials,
-          });
-          showToast('Sample items cleared');
-          renderLiveWorkspace();
-        },
-      });
-    });
-
-    $('dbResetStarterBtn')?.addEventListener('click', () => {
-      openConfirmModal({
-        title: 'Load Starter Live Demo layout?',
-        message: 'Loads the editable starter showcase (4 services, 3 video slots, 3 case studies, credentials & 4-step process) matched to your currency.',
-        confirmLabel: 'Load starter layout',
-        async onConfirm() {
-          const starter = S.buildStarterCreatorRecord({
-            username,
-            name: creator.name,
-            email: creator.email,
-            currency: curCode,
-            country: creator.country,
-            countryName: creator.countryName,
-            phoneCode: creator.phoneCode,
-            phoneNumber: creator.phoneNumber,
-          });
-          await S.saveCreator(username, {
-            isStarterSeed: true,
-            samplesCleared: false,
-            headline: starter.headline,
-            about: starter.about,
-            program: starter.program,
-            services: starter.services,
-            videos: starter.videos,
-            portfolioItems: starter.portfolioItems,
-            credentials: starter.credentials,
-            processSteps: starter.processSteps,
-            guarantees: starter.guarantees,
-            resultsList: starter.resultsList,
-            customQa: starter.customQa,
-            availabilityStatus: starter.availabilityStatus,
-            nextOpening: starter.nextOpening,
-            responseTime: starter.responseTime,
-            clientsHelped: starter.clientsHelped,
-          });
-          showToast('Starter layout restored');
-          renderLiveWorkspace();
-        },
-      });
-    });
+    const publish = async (withdraw) => {
+      const status = $('publicationStatus');
+      if (!withdraw && !$('approveContent').checked) {
+        status.textContent = 'Review the visitor preview and confirm your content first.';
+        return;
+      }
+      status.textContent = 'Saving…';
+      try {
+        const owner = await epRequest('owner');
+        if (owner.id !== account.serverId) throw new Error();
+        await epRequest('owner/'+(remote.slug || username),withdraw?'DELETE':'PUT',{approved:true,profile:snapshot});
+        await renderLiveWorkspace();
+        showToast(withdraw?'Unpublished':'Public page saved');
+      } catch(error){
+        status.textContent=error.status===409?'Address already taken. Choose another in Setup.':'Unable to save. Check your session and try again.';
+      }
+    };
+    $('approvePage')?.addEventListener('click',()=>publish(false));
+    $('withdrawPage')?.addEventListener('click',()=>publish(true));
+    if(!shareUrl) ws.querySelectorAll('#dbPvCopyBtn,[data-svc-link]').forEach(el=>el.remove());
 
     // Embedded Live Page Preview mount + toolbar
     $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, creator, renderLiveWorkspace));
@@ -3771,7 +3494,7 @@
     if (dashState.tab === 'preview') {
       const mountEl = $('dbLivePreviewMount');
       if (mountEl) {
-        renderPortfolioInto(mountEl, creator, {
+        renderPortfolioInto(mountEl, dashState.visitorPreview ? snapshot : creator, {
           isBlueprint: false,
           embeddedPreview: true,
           ownerControls: !dashState.visitorPreview,
@@ -3841,7 +3564,8 @@
     });
     ws.querySelectorAll('[data-lead-st]').forEach((sel) => {
       sel.onchange = async () => {
-        await S.updateLeadStatus(username, sel.dataset.leadSt, sel.value);
+        if(remote) await epRequest('owner/lead/'+encodeURIComponent(sel.dataset.leadSt),'POST',{status:sel.value});
+        else await S.updateLeadStatus(username, sel.dataset.leadSt, sel.value);
         showToast('Lead status updated');
         renderLiveWorkspace();
       };
@@ -3938,7 +3662,7 @@
     $('dbQuickVidForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const url = $('dbQuickVidUrl').value.trim();
-      const vidId = S.parseYouTubeId(url);
+      const vidId = ProfilePolicy.youtube(url);
       if (!vidId) {
         showToast('Enter a valid YouTube link (watch, youtu.be, or Shorts)');
         $('dbQuickVidUrl').focus();
@@ -4066,7 +3790,7 @@
         responseTime: $('dmResp').value.trim(),
         clientsHelped: $('dmClients').value.trim(),
         credentials: creds,
-        processSteps: procs.length ? procs : S.defaultProcessSteps(),
+        processSteps: procs,
       });
       showToast('Portfolio details saved');
       renderLiveWorkspace();

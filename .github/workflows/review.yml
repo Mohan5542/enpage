@@ -1,0 +1,26 @@
+name: Review checks
+on:
+  push:
+    branches: ['review/enpage-portfolio-a200f4f']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts
+      - run: npm run build && npm test
+      - run: npm install --no-save --ignore-scripts playwright && npx playwright install chromium
+      - run: |
+          node server.js &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 6 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/api/status
+          node tests/browser.mjs
