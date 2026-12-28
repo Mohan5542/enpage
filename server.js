@@ -113,6 +113,10 @@ function sendFastFile(req, res, filePath, isVersionedAsset) {
   return true;
 }
 
+app.get('/sw.js', (req,res) => {
+  res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'sw.js'));
+});
+
 app.get('/favicon.ico', (_req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.status(204).end();

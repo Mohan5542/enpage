@@ -1,91 +1,16 @@
-/* Enpage layout refinements. The palette and typefaces come from styles.css. */
-:root { --gutter:clamp(1rem,4vw,3rem); --space:clamp(2.75rem,7vw,6.25rem); scroll-padding-top:9rem }
-body { overflow-wrap:anywhere }
-body [hidden] { display:none!important }
-:focus-visible { outline:3px solid var(--clay); outline-offset:4px; box-shadow:0 0 0 4px var(--paper) }
-button, input, select, textarea { font:inherit; max-width:100% }
-button, summary, .btn, .nav-links a, .db-row-act { min-height:44px }
-button:disabled { opacity:.62; cursor:wait }
-.btn { white-space:normal; text-align:center; line-height:1.35 }
-body .nav .nav-in { min-height:56px; padding-block:8px!important }
-.nav-links a { align-content:center }
-main :is(h1,h2,h3),.ep-example h2 { text-wrap:balance; line-height:1.09; letter-spacing:-.035em }
-main :is(.page-hero,.hero,.pf-hero) h1, .ep-document h1 { font-size:clamp(2.3rem,5vw,4.65rem); max-width:20ch }
-main .page-hero :is(h1,.lead) { margin-inline:auto }
-main :is(.page-hero,.hero,.pf-hero), main>section:not(.wiz-live-ws,#wizardWorkspace,.pf-cred-band) { padding-block:var(--space) }
-main .page-hero .hero-cta { justify-content:center }
-main .hero-cta { align-items:center; gap:1.35rem; flex-wrap:wrap }
-main .hero-cta a:not(.btn), .ep-document a:not(.btn), .ep-example>a { text-underline-offset:.28em; font-weight:600 }
-main .lead,main .pf-lead,.ep-document p { font-size:clamp(1rem,1.4vw,1.18rem); line-height:1.75; max-width:62ch; margin-block:1rem }
-main :is(.grid3,.hero-grid,.ep-grid,.pf-services-grid,.pf-hero-grid,.db-ov-grid)>* { min-width:0 }
-.ep-grid,.ep-fee { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:1.25rem }
-.ep-grid .card h2 { margin:1.3rem 0 .85rem; font-size:1.65rem }
-.ep-grid .card,.ep-example,.pf-svc-card,.db-card,.price-card,.ep-document details {
-  border:1px solid var(--line); border-radius:var(--radius); background:var(--paper); box-shadow:0 12px 32px -27px var(--muted)
+/* Keep the desktop chat action inside the section bar, clear of service cards.
+   Phones retain the original bottom action bar. */
+@media(min-width:861px){
+  .pf-body .pf-jump-in #chatBtn{position:static!important;flex:none;transform:none!important;white-space:nowrap}
 }
-.price-card.featured { background:var(--ink); color:var(--paper) }
-.ep-example { padding:clamp(1.4rem,4vw,3.25rem); border-top:5px solid var(--clay); box-shadow:0 22px 65px -44px var(--muted) }
-.ep-example h2 { font-size:clamp(2rem,3vw,3rem); margin-block:1rem }
-.ep-example dl { display:grid; grid-template-columns:auto 1fr; margin:1.6rem 0 }
-.ep-example :is(dt,dd) { padding:.8rem 0; border-top:1px solid var(--line) }
-.ep-example dd { text-align:end; font-weight:600 }
-.ep-document { max-width:54rem; margin:auto; padding:var(--space) var(--gutter) }
-.ep-document nav { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; margin-block:2rem }
-.ep-document section { padding:2rem 0; border-top:1px solid var(--line) }
-.ep-document h2 { font-size:clamp(1.45rem,3vw,2rem); margin:0 0 1rem }
-.ep-document details { margin-block:1rem; padding:1.2rem }
-.ep-document summary { display:list-item; font-weight:700; cursor:pointer; align-content:center }
-.ep-fee { grid-template-columns:1.3fr 1fr 1fr; padding:1rem; background:var(--paper); margin:.25rem 0 }
-.ep-no-video { color:var(--muted); text-align:center; padding:.65rem; border-block:1px solid var(--line) }
-.pf-stats-strip { display:flex; flex-wrap:wrap }
-.pf-stat-cell { flex:1 1 10rem }
-.pf-stats-strip:not(:has(.pf-stat-cell)),.pf-id-facts:not(:has(dd)),.pf-mob-cta-bar { display:none!important }
-.pf-faq-layout:not(:has(.pf-guarantees)) { grid-template-columns:1fr }
-.pf-jump-bar { top:64px }
-.pf-body .pf-jump-in { display:flex; overflow:auto; align-items:center; gap:.85rem; padding-block:.45rem }
-.pf-jump-in>* { flex:none }
-body.pf-body .pf-jump-in #chatBtn { display:inline-flex!important; align-items:center; position:static!important; transform:none!important; margin:0; min-height:44px; box-shadow:none; white-space:nowrap }
-body.pf-body> #chatBtn { display:none!important }
-body.pf-body #chat { z-index:100000!important; top:auto!important; bottom:1rem!important; max-height:calc(100dvh - 6rem)!important; width:min(24rem,calc(100vw - 2rem)); overflow:auto }
-#chat #msgs { min-height:4rem; flex:1; overflow-y:auto }
-#chat .chat-head { flex-shrink:0 }
-.pf-svc-foot, .pf-svc-btns, .db-toolbar, .db-pv-toolbar { flex-wrap:wrap; gap:.75rem }
-.pf-svc-foot { margin-top:auto }
-.pf-svc-price b { font-variant-numeric:tabular-nums }
-.pf-modal-backdrop { z-index:110000!important }
-#trainScoreFill { min-width:0!important; transition:none }
-.db-card label:has(#approveContent) { display:flex; gap:.8rem; align-items:flex-start; margin-block:1.25rem }
-#approveContent { width:1.25rem; height:1.25rem; flex:none; accent-color:var(--clay) }
-#publicationStatus { margin-block:.85rem; color:var(--clay); font-weight:600 }
-.db-tabs,.db-panel-view,.db-card { min-width:0; max-width:100% }
-.db-tabs { overflow:auto }
-.db-card { overflow-x:auto }
-@media (max-height:650px) {
-  :root { --space:2.25rem }
-  main :is(.hero,.page-hero,.pf-hero) h1 { font-size:clamp(2rem,4vw,3.1rem) }
-  .pf-jump-bar { position:relative; top:auto }
-  .pf-modal { max-height:94dvh }
+.pf-body #chat{z-index:10000;max-height:calc(100dvh - 180px);overflow-y:auto}
+.pf-body #chat .chat-head{flex-shrink:0}
+.pf-body #msgs{min-height:0}
+@media(max-height:420px){
+  .pf-body #chat{bottom:8px!important;max-height:calc(100dvh - 16px)}
 }
-@media (max-width:48rem) {
-  .ep-fee,.ep-grid,.hero-grid,.pf-services-grid,.pf-hero-grid,.db-ov-grid,.price-grid { grid-template-columns:minmax(0,1fr)!important }
-  .ep-fee { gap:.3rem }
-  .pf-jump-bar { top:auto }
-  .pf-jump-in { scrollbar-width:thin }
-  body.pf-body #chat { left:1rem!important; right:1rem!important }
-  .db-card,.ep-grid .card { padding:1.15rem }
-  .nav-in { flex-wrap:wrap }
-}
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important }
-}
-
-.ep-skip { position:fixed; left:1rem; top:1rem; transform:translateY(-200%); padding:.8rem 1rem; background:var(--paper); color:var(--ink); z-index:120000 }
-.ep-skip:focus { transform:none }
-main .pf-svc-foot .pf-ask-btn { min-height:44px; text-underline-offset:.2em }
-main .ep-grid .card:hover,.ep-example:hover { border-color:var(--clay) }
-@media (max-width:40rem) {
-  body .pf-svc-foot,body .pf-svc-btns,body .db-toolbar-actions { align-items:stretch; flex-direction:column }
-  body .pf-svc-btns>* { width:100% }
-  body .pf-jump-in { padding-inline:1rem }
-  body .db-pv-stage.is-mobile { max-width:100% }
-}
+#trainScoreFill{min-width:0!important}
+.ep-no-video{color:var(--muted);text-align:center}
+.pf-stats-strip:empty,.pf-stats-strip:not(:has(.pf-stat-cell)),.pf-id-facts:not(:has(dd)){display:none}
+.pf-faq-layout:not(:has(.pf-guarantees)){grid-template-columns:1fr}
+#approveContent{width:auto}

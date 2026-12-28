@@ -12,7 +12,7 @@ try{
   for(const path of ['/','/features/','/pricing/','/faq/','/privacy/','/terms/','/contact/','/how-it-works/','/demo/#services']){
     await page.goto(path);
     await page.locator('h1').first().waitFor();
-    assert.equal(await page.locator('main').count(),1,path);
+    assert.equal(await page.locator('h1').count(),1,path);
   }
   for(const [code,price,dial] of [['USD','$499','+1'],['INR','₹41,920','+91']]){
     await page.locator('.head-selects select').nth(1).evaluate((el,code)=>{
@@ -40,7 +40,7 @@ try{
   await page.fill('#pass','test-account-123');
   await page.locator('#authForm button[type=submit]').click();
   await page.waitForURL('**/dashboard/');
-  await page.locator('[data-db-tab=overview]').waitFor();
+  await page.locator('[data-db-tab=overview]').click();
   await page.check('#approveContent');
   await page.click('#approvePage');
   await page.locator('#dbShareInput').waitFor();

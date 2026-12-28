@@ -515,11 +515,26 @@
     return {
       isBlueprint: true,
       username: 'live-demo-blueprint',
-      name: 'Sample coaching studio',
-      role: 'Interactive demo',
-      headline: 'Help clients choose the right coaching service.',
-      about: 'Compare sample packages, explore what’s included and try an enquiry. No payment or booking is made.',
+      name: '[Your Name / Studio]',
+      role: '[Your Role / Specialty]',
+      location: '[City, Country]',
+      currency: 'USD',
+      phoneCode: '+1',
+      availabilityStatus: 'Availability Badge · e.g. Open for 3 clients',
+      nextOpening: 'Next Opening Slot',
+      responseTime: 'Reply Speed (e.g. Under 2 hrs)',
+      botLanguages: '[Your Spoken Languages]',
+      clientsHelped: '',
+      yearsExp: '',
+      headline: 'Your clear value headline goes here, explaining the outcome you deliver.',
+      about: 'This interactive layout shows how your creator storefront looks to every visitor: image-backed services, case studies, clear workflow, client outcomes, and a checkout preview.',
       whatsapp: '',
+      instagram: 'https://instagram.com',
+      youtube: 'https://youtube.com',
+      linkedin: 'https://linkedin.com',
+      website: 'https://example.com',
+      calendar: '',
+      avatarUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#B45309"/></linearGradient></defs><rect width="120" height="120" fill="url(#av)"/><circle cx="60" cy="44" r="19" fill="#FAF6EF" fill-opacity="0.92"/><path d="M24 108 C28 79 44 70 60 70 C76 70 92 79 96 108 Z" fill="#FAF6EF" fill-opacity="0.92"/></svg>`),
       services: [
         {
           id: 'bp_svc_1',
@@ -620,7 +635,63 @@
         },
       ],
       videos: [],
-      portfolioItems: [], credentials: [], processSteps: [], resultsList: [], guarantees: [],
+      portfolioItems: [
+        {
+          id: 'bp_work_1',
+          title: 'Case Study Slot 01 · Measurable Client Transformation',
+          category: 'Transformation',
+          client: 'Client Industry Sector',
+          year: '2026',
+          imageUrl: makeArtDataUri(1, 'Case Study 01', 'Upload Cover Photo or Use Metric Card'),
+          metrics: '',
+          coverTone: 'ink',
+          summary: 'Showcase project covers, before-and-after metrics, and a clickable modal with challenge & outcome details.',
+          challenge: 'Explain the client bottleneck before starting — unclear positioning, inconsistent workflow, or stalled growth.',
+          outcome: 'Detail concrete deliverables shipped and the measurable result achieved within the agreed timeline.',
+          externalUrl: '',
+        },
+        {
+          id: 'bp_work_2',
+          title: 'Case Study Slot 02 · Strategy & Delivery System',
+          category: 'Consulting',
+          client: 'Growth Team Sector',
+          year: '2026',
+          imageUrl: makeArtDataUri(0, 'Case Study 02', 'Click to Open Full Case Modal'),
+          metrics: '',
+          coverTone: 'sand',
+          summary: 'Every portfolio item opens in a structured lightbox with a direct button to book a similar engagement.',
+          challenge: 'Summarize constraints, timeline targets, and what needed restructuring first.',
+          outcome: 'Highlight lasting improvements the client continues to benefit from after handoff.',
+          externalUrl: '',
+        },
+        {
+          id: 'bp_work_3',
+          title: 'Case Study Slot 03 · Creative Portfolio Showcase',
+          category: 'Execution',
+          client: 'Independent Brand',
+          year: '2026',
+          imageUrl: makeArtDataUri(3, 'Case Study 03', 'Filterable by Project Category'),
+          metrics: '',
+          coverTone: 'amber',
+          summary: 'Filterable work categories keep multi-disciplinary portfolios organized without visual clutter.',
+          challenge: 'Describe the initial baseline and key technical or creative hurdles.',
+          outcome: 'Present verified metrics and tangible business impact clearly.',
+          externalUrl: '',
+        },
+      ],
+      credentials: [
+        { id: 'c1', label: 'Credential Slot 01', detail: 'Certification or Accreditation' },
+        { id: 'c2', label: 'Track Record 02', detail: 'Years of Practice & Clients Served' },
+        { id: 'c3', label: 'Featured In 03', detail: 'Publication, Podcast, or Award' },
+        { id: 'c4', label: 'Specialty Focus 04', detail: 'Core Method or Niche Expertise' },
+      ],
+      processSteps: S.defaultProcessSteps(),
+      resultsList: [
+        { outcome: 'Testimonial Quote 01 — Replace with a verified client review describing their before state, your process, and the outcome achieved.', client: 'Client Role · Industry Sector', timeframe: '8 weeks' },
+        { outcome: 'Testimonial Quote 02 — Visitors see social proof immediately after reviewing your services, videos, and step-by-step workflow.', client: 'Founder Role · Advisory Client', timeframe: '90-day sprint' },
+        { outcome: 'Testimonial Quote 03 — Concise outcome-driven quotes build confidence right before visitors reach the FAQ and booking section.', client: 'Client Category · Program 01', timeframe: '6 weeks' },
+      ],
+      guarantees: [],
       customQa: [
         {q:'Can I make a payment here?',a:'This is a sample checkout. No payment or booking is made.'},
         { q: 'Can a creator add, edit, or delete services and images anytime?', a: 'Yes — inside your dashboard Services & portfolio tab, you can upload device photos or paste URLs, add unlimited services, reorder, hide, edit, or safely delete any offer.' },
@@ -1351,7 +1422,7 @@
         <div class="wrap pf-bp-banner-in">
           <div>
             <b>Interactive Portfolio Blueprint</b>
-            <span>Sample content and prices · Try a service or preview checkout without paying.</span>
+            <span>Demo only · Sample services, work and testimonials. No payments or orders are processed.</span>
           </div>
           <a class="btn btn-clay pf-bp-cta" href="${esc(siteUrl('signin/#up'))}">Create yours →</a>
         </div>
@@ -2649,9 +2720,9 @@
      PART 3: UPGRADED CREATOR DASHBOARD LIVE WORKSPACE
      ========================================================================== */
   let dashState = {
-    tab: 'overview',
+    tab: 'preview',
     previewMode: 'desktop',
-    visitorPreview: true,
+    visitorPreview: false,
     orderSearch: '',
     orderFilter: 'all',
     leadSearch: '',
@@ -2758,9 +2829,9 @@
     });
 
     ws.innerHTML = `
-      <!-- Segmented Workspace Tabs (Draft preview loads first after login) -->
+      <!-- Segmented Workspace Tabs (My profile loads first after login) -->
       <nav class="db-tabs" role="tablist" aria-label="Workspace views">
-        <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">Draft preview</button>
+        <button type="button" role="tab" data-db-tab="preview" class="${dashState.tab === 'preview' ? 'on' : ''}">My profile</button>
         <button type="button" role="tab" data-db-tab="overview" class="${dashState.tab === 'overview' ? 'on' : ''}">Overview &amp; links</button>
         <button type="button" role="tab" data-db-tab="orders" class="${dashState.tab === 'orders' ? 'on' : ''}">Orders &amp; buyers <span class="tabular">${orders.length}</span></button>
         <button type="button" role="tab" data-db-tab="leads" class="${dashState.tab === 'leads' ? 'on' : ''}">Leads <span class="tabular">${leads.length}</span></button>
@@ -3199,7 +3270,7 @@
         <div class="panel db-card db-pv-panel">
           <div class="db-toolbar">
             <div>
-              <h3>Draft preview</h3>
+              <h3>My profile</h3>
               <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : 'Edit your draft here. Approve changes separately in Overview.'}</p>
             </div>
             <div class="db-toolbar-actions">
