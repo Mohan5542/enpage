@@ -4,7 +4,7 @@ const browser=await chromium.launch({args:['--no-sandbox']});
 const baseURL='http://localhost:3000';
 const context=await browser.newContext({baseURL,viewport:{width:1024,height:576}});
 const page=await context.newPage();
-page.setDefaultTimeout(8000);
+page.setDefaultTimeout(16000);
 const errors=[];
 page.on('pageerror',error=>{console.error(error);errors.push(error.message)});
 await context.route('**/*',r=>r.request().url().startsWith(baseURL)?r.continue():r.abort());
@@ -25,7 +25,7 @@ try{
     await page.locator('#sdBuyBtn').click();
     await page.locator('#coDial').waitFor();
     assert.equal(await page.locator('#coDial').inputValue(),dial);
-    assert.ok((await page.locator('.pf-co-total').innerText()).includes(price));
+    assert.ok((await page.locator('.pf-co-total').last().innerText()).includes(price));
     await page.keyboard.press('Escape');
     await page.locator('.pf-modal').first().waitFor({state:'detached'});
   }

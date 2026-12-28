@@ -309,7 +309,6 @@ textarea{resize:vertical;min-height:84px}
 }
 
 /* ===== UI/UX v3 — premium + fast ===== */
-@view-transition{navigation:auto}
 ::view-transition-old(root){animation:vt-out .16s ease both}
 ::view-transition-new(root){animation:vt-in .22s ease both}
 @keyframes vt-out{to{opacity:0;transform:translateY(-6px)}}
@@ -1885,7 +1884,6 @@ footer.has-chat .foot-legal{padding-bottom:74px}
 
 /* ===== v49: Fast cross-page transitions & desktop Sign in pill button ===== */
 @media (prefers-reduced-motion: no-preference){
-  @view-transition{navigation:auto}
   ::view-transition-old(root){animation:epFadeOut .12s ease both}
   ::view-transition-new(root){animation:epFadeIn .16s ease both}
 }

@@ -40,7 +40,7 @@
         <span id="sessionEmail">Continue where you left off.</span>
       </div>
       <div class="ep-session-actions">
-        <a class="btn btn-clay" href="../dashboard/">Open profile</a>
+        <a class="btn btn-clay" href="../dashboard/">Open dashboard</a>
         <button type="button" class="ep-link-btn" id="switchAccountBtn">Switch account</button>
       </div>
     </div>
@@ -56,6 +56,8 @@
     </div>
 
     <form id="authForm" class="ep-auth-form" novalidate>
+      <p id="localInfo" class="ep-info-note" hidden>Browser preview only. Use a unique test password. Drafts stay on this device. Public profiles, lead delivery and payments are unavailable.</p>
+      <script>if(location.hostname.endsWith(".github.io")) document.getElementById("localInfo").hidden=false;</script>
       <div id="nameRow" class="ep-field" style="display:none">
         <label for="cname">Full name</label>
         <input id="cname" name="name" autocomplete="name" placeholder="Your full name">
