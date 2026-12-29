@@ -457,11 +457,9 @@ async function initEnpageFirebase() {
   function watchAdmin(change){
     let t;
     const unsubscribe=['users','manualPayments','loginActivity'].map(path=>{
-      let first=true;
-      return fsMod.onSnapshot(collection(db,path),snap=>{
-        if(snap.metadata.fromCache)return;
-        if(!first){clearTimeout(t);t=setTimeout(change,450);}
-        first=false;
+      return fsMod.onSnapshot(collection(db,path),{includeMetadataChanges:true},snap=>{
+        if(snap.metadata.fromCache || snap.metadata.hasPendingWrites)return;
+        clearTimeout(t);t=setTimeout(change,350);
       },()=>{});
     });
     return ()=>{clearTimeout(t);unsubscribe.forEach(stop=>stop());};

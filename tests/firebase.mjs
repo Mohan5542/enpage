@@ -24,7 +24,7 @@ const baseURL='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({args:['--no-sandbox']});
 async function open(){
  const p=await browser.newPage({baseURL,viewport:{width:375,height:760},serviceWorkers:'block'});
- p.setDefaultTimeout(30000);
+ p.setDefaultTimeout(14000);
  await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
  p.on('pageerror',e=>console.log(e.message));
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,300));});
@@ -58,6 +58,8 @@ try{
  for(let i=2;i<=5;i++){await p.click('#wizNextBtn');await p.waitForSelector('#step'+i);}
  await p.click('[data-plan-pick=starter]');
  await p.click('#payPublishBtn');
+ await p.waitForFunction(()=>document.querySelector('#upiQR svg') || document.querySelector('#paymentNotice').textContent.includes('could not'));
+ if(!await p.locator('#upiQR svg').count())throw Error('Quote failed');
  await p.waitForSelector('#upiQR svg');
  const uri=new URL(await p.getAttribute('#upiLink','href'));
  assert.equal(uri.searchParams.get('am'),'19160.00');
