@@ -109,64 +109,17 @@ service cloud.firestore {
         isValidSlug(data.username) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.get('role', '').matches('(?s).{0,120}') &&
-        data.get('roleSuggestion', '').matches('(?s).{0,240}') &&
-        data.get('introSuggestion', '').matches('(?s).{0,600}') &&
-        data.get('country', '').matches('(?s).{0,10}') &&
-        data.get('countryName', '').matches('(?s).{0,80}') &&
-        data.get('city', '').matches('(?s).{0,80}') &&
-        data.get('location', '').matches('(?s).{0,140}') &&
-        data.get('currency', '').matches('(?s).{0,3}') &&
-        data.get('phoneCode', '').matches('(?s).{0,10}') &&
-        data.get('phoneNumber', '').matches('(?s).{0,40}') &&
-        data.get('waCode', '').matches('(?s).{0,10}') &&
-        data.get('waNumber', '').matches('(?s).{0,40}') &&
-        data.get('whatsapp', '').matches('(?s).{0,40}') &&
-        data.get('publicEmail', '').matches('(?s).{0,160}') &&
-        data.get('publicPhone', '').matches('(?s).{0,40}') &&
         data.get('headline', '').matches('(?s).{0,240}') &&
-        (data.get('about', '') is string && data.get('about', '').size() <= 2500) &&
-        data.get('program', '').matches('(?s).{0,160}') &&
-        data.get('priceType', '').matches('(?s).{0,20}') &&
-        (!('priceAmount' in data) || data.priceAmount is number || (data.priceAmount is string && data.priceAmount.size() <= 30)) &&
-        data.get('price', '').matches('(?s).{0,60}') &&
-        data.get('duration', '').matches('(?s).{0,80}') &&
-        data.get('spots', '').matches('(?s).{0,80}') &&
-        (!('noResults' in data) || data.noResults is bool) &&
-        (!('phoneManual' in data) || data.phoneManual is bool) &&
-        (!('currencyManual' in data) || data.currencyManual is bool) &&
-        (!('waManual' in data) || data.waManual is bool) &&
-        (!('primaryRemoved' in data) || data.primaryRemoved is bool) &&
-        (!('isStarterSeed' in data) || data.isStarterSeed is bool) &&
-        (!('samplesCleared' in data) || data.samplesCleared is bool) &&
-        (!('schemaVersion' in data) || data.schemaVersion is int) &&
-        (data.get('results', '') is string && data.get('results', '').size() <= 2000) &&
-        data.get('instagram', '').matches('(?s).{0,300}') &&
-        data.get('youtube', '').matches('(?s).{0,300}') &&
-        data.get('linkedin', '').matches('(?s).{0,300}') &&
-        data.get('website', '').matches('(?s).{0,300}') &&
-        data.get('calendar', '').matches('(?s).{0,300}') &&
-        data.get('botTone', '').matches('(?s).{0,30}') &&
-        data.get('botHours', '').matches('(?s).{0,160}') &&
-        data.get('botGreeting', '').matches('(?s).{0,400}') &&
-        data.get('botIdeal', '').matches('(?s).{0,600}') &&
-        data.get('botIncluded', '').matches('(?s).{0,1000}') &&
-        data.get('botSchedule', '').matches('(?s).{0,600}') &&
-        data.get('botPaymentInfo', '').matches('(?s).{0,600}') &&
-        data.get('botPrereq', '').matches('(?s).{0,600}') &&
-        data.get('botLanguages', '').matches('(?s).{0,200}') &&
-        (data.get('extra', '') is string && data.get('extra', '').size() <= 2000) &&
-        (data.get('avatarUrl', '') is string && data.get('avatarUrl', '').size() <= 450000) &&
-        data.get('availabilityStatus', '').matches('(?s).{0,140}') &&
-        data.get('nextOpening', '').matches('(?s).{0,140}') &&
-        data.get('responseTime', '').matches('(?s).{0,140}') &&
-        data.get('clientsHelped', '').matches('(?s).{0,80}') &&
-        data.get('yearsExp', '').matches('(?s).{0,80}') &&
-        validItems(data.get('resultsList', []),20) &&
-        validItems(data.get('faqs', []),30) &&
-        validItems(data.get('customQa', []),30) &&
-        validItems(data.get('services', []),30) &&
+        data.get('country', '').matches('(?s).{0,10}') &&
+        data.get('currency', '').matches('(?s).{0,3}') &&
+        data.get('avatarUrl', '').size() <= 450000 &&
+        data.get('about', '').size() <= 2500 &&
+        validItems(data.get('services', []),20) &&
         validItems(data.get('videos', []),30) &&
         validItems(data.get('portfolioItems', []),30) &&
+        validItems(data.get('resultsList', []),20) &&
+        validItems(data.get('customQa', []),30) &&
+        validItems(data.get('faqs', []),30) &&
         validItems(data.get('credentials', []),20) &&
         validItems(data.get('processSteps', []),12) &&
         validItems(data.get('guarantees', []),12) &&

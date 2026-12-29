@@ -78,6 +78,10 @@ try{
  admin.on('dialog',d=>d.accept());
  await admin.getByText('Approve payment').click();
  await p.waitForSelector('#epShare');
+ await p.evaluate(async()=>{const fb=window.EnpageFirebase; const u=window.enpageReservedSlug;await fb.publishCreator(u,await fb.getCreatorForOwner(u));});
+ const guest=await open();
+ await guest.goto('/creator/?u=customer');
+ await guest.waitForSelector('.ep-public h1');
  console.log('Firebase admin login, private records, unpaid onboarding, UPI and approval passed');
 } catch(e){
  for(const page of [admin,p]) console.log((await page.innerText('body')).slice(0,650),await page.locator('#paymentNotice').allTextContents());
