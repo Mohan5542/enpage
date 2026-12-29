@@ -2788,8 +2788,18 @@
         return;
       }
 
+      if (lphone.length < 5) {
+        r$('#pfLeadStatus').textContent = 'Please enter a valid phone or WhatsApp number.';
+        r$('#pfLphone').focus();
+        return;
+      }
+
       try {
-        await epRequest('public/'+page.username+'/lead','POST',{name:lname,phone:lphone,email:lemail,serviceInterest:lsvc,message:lmsg});
+        if (page.firebaseBacked) {
+          await S.createLead(page.username, { name: lname, phone: lphone, email: lemail, serviceInterest: lsvc, message: lmsg });
+        } else {
+          await epRequest('public/'+page.username+'/lead','POST',{name:lname,phone:lphone,email:lemail,serviceInterest:lsvc,message:lmsg});
+        }
         r$('#pfLeadStatus').textContent = 'Request sent. No time has been reserved.';
       } catch {
         r$('#pfLeadStatus').textContent = 'We could not send your request. Please try again.';
@@ -2822,6 +2832,7 @@
     $('chatBtn').hidden = true;
     root.textContent = 'Loading portfolio…';
     let page;
+    let fb;
     try {
       if (published && handle) {
         page = ProfilePolicy.project(JSON.parse(published.textContent));
@@ -2845,7 +2856,13 @@
           location.replace(target);
           return;
         }
-        page = await epRequest('public/'+slug);
+        fb = await S.getFirebase?.();
+        if (fb && fb.available) {
+          page = await fb.getPublicCreator(slug).catch(() => null);
+        }
+        if (!page) {
+          page = await epRequest('public/'+slug);
+        }
       }
     } catch(error) {
       if(error.status!==404){
@@ -2874,7 +2891,14 @@
       window.addEventListener('hashchange',()=>{ if(location.hash!==original) location.reload(); });
       return;
     }
-    epRequest('public/'+slug+'/visit','POST',{source:S.detectSource(),device:S.detectDevice()}).catch(()=>{});
+    if (page.firebaseBacked) {
+      const curUid = fb?.currentUser?.()?.uid;
+      if (!curUid || curUid !== page.ownerUid) {
+        S.recordPageView(slug, { source: S.detectSource(), device: S.detectDevice() }).catch(() => {});
+      }
+    } else {
+      epRequest('public/'+slug+'/visit','POST',{source:S.detectSource(),device:S.detectDevice()}).catch(()=>{});
+    }
   }
 
   function initBlueprintDemo() {
@@ -3170,6 +3194,7 @@
       return;
     }
     const account = ctx.getUser();
+    const isFirebase = Boolean(window.enpageFirebaseMode && !account.serverId);
     let remote;
     if (account.serverId) {
       try { remote = await epRequest('owner'); } catch {}
@@ -3178,12 +3203,16 @@
         return;
       }
     }
+    const fbPub = isFirebase ? await window.EnpageFirebase?.getPublicCreator?.(username).catch(() => null) : null;
+    const hasBackend = Boolean(remote || isFirebase);
     const snapshot = ProfilePolicy.project(creator);
     const orders = await S.listOrders(username);
     const leads = remote?.leads || await S.listLeads(username);
-    const analytics = remote?.analytics || {};
-    const listed = !remote && (await profileDirectory().catch(()=>[])).includes(username);
-    const shareUrl = (remote?.profile || listed) ? siteUrl('creator/'+encodeURIComponent(remote?.slug || username)) : '';
+    const analytics = remote?.analytics || (isFirebase ? await S.getAnalytics(username) : {});
+    const listed = !hasBackend && (await profileDirectory().catch(()=>[])).includes(username);
+    const shareUrl = (remote?.profile || (isFirebase && fbPub?.published) || listed)
+      ? siteUrl('creator/'+encodeURIComponent(remote?.slug || username))
+      : '';
     const todayStr = new Date().toISOString().slice(0,10);
     const viewsTotal = analytics.totalViews || 0;
     const viewsToday = Number((analytics.dailyViews && analytics.dailyViews[todayStr]) || 0);
@@ -3195,7 +3224,7 @@
     const activeSvcsCount = snapshot.services.length;
     const activeVidsCount = snapshot.videos.length;
     const activePlan = Boolean(shareUrl);
-    if(remote?.slug) {
+    if(remote?.slug || isFirebase) {
       $('username').readOnly = true;
       $('username').title='This address stays fixed after publication.';
     }
@@ -3256,14 +3285,14 @@
       <section class="ep-profile">
         <div class="ep-photo">${snapshot.avatarUrl ? '<img alt="" src="'+esc(snapshot.avatarUrl)+'">' : esc((snapshot.name||username).split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</div>
         <div>
-          <div class="kicker">@${esc(remote?.slug || username)} · ${listed?'Published · local edits pending':shareUrl?'Published · editing draft':remote?'Unpublished draft':'On this device'}</div>
+          <div class="kicker">@${esc(remote?.slug || username)} · ${listed?'Published · local edits pending':shareUrl?'Published · editing draft':hasBackend?'Unpublished draft':'On this device'}</div>
           <h2>${esc(snapshot.name || username)}</h2>
           <p>${esc(snapshot.role || snapshot.headline || 'Add your role and a short introduction')}</p>
         </div>
         <div class="ep-actions">
           <button class="btn btn-ghost" id="dbPvEditProfile">Edit profile &amp; contact</button>
           <button class="btn btn-ghost" id="editAnswers">Assistant &amp; FAQs</button>
-          <button class="btn btn-clay" id="epShare"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM10 11h3v3h3M11 16h-1M16 10v2"/></svg> ${remote&&!shareUrl?'Publish &amp; share':'Share &amp; QR'}</button>
+          <button class="btn btn-clay" id="epShare"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM10 11h3v3h3M11 16h-1M16 10v2"/></svg> ${hasBackend&&!shareUrl?'Publish &amp; share':'Share &amp; QR'}</button>
         </div>
       </section>
       <!-- Segmented Workspace Tabs (My profile loads first after login) -->
@@ -3290,7 +3319,7 @@
               <span>${activeVidsCount ? activeVidsCount + " videos" : "No videos"}</span>
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
-          <p>${remote ? 'Approve your changes in Overview after checking the visitor preview.' : 'Check My profile, then export changes for site owner approval in Share &amp; QR.'}</p>
+          <p>${hasBackend ? 'Approve your changes in Overview after checking the visitor preview.' : 'Check My profile, then export changes for site owner approval in Share &amp; QR.'}</p>
         </div>
         <div class="db-hero-actions">
           ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
@@ -3333,9 +3362,9 @@
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>${shareUrl ? 'Published page' : 'Draft portfolio'}</h3>
-            <p class="db-muted">Drafts stay in this browser. Review your details before sharing.</p>
-            ${remote ? `
-              <p>Address: ${esc(remote.slug || username)}</p>
+            <p class="db-muted">${isFirebase ? 'Saved in Enpage Cloud (Firebase). Review your details before publishing.' : 'Drafts stay in this browser. Review your details before sharing.'}</p>
+            ${hasBackend ? `
+              <p>Address: ${esc(remote?.slug || username)}</p>
               <label><input id="approveContent" type="checkbox"> I reviewed the visitor preview and confirm these details, prices, claims and results are mine to publish.</label>
               <button class="btn btn-clay" type="button" id="approvePage">${shareUrl?'Update public page':'Publish page'}</button>
               ${shareUrl ? '<button type="button" class="db-row-act" id="withdrawPage">Unpublish</button>' : ''}
@@ -3346,7 +3375,7 @@
               <input id="dbShareInput" readonly value="${esc(shareUrl)}" aria-label="Portfolio share link">
               <button type="button" id="dbCopyShareBtn">Copy</button>
             </div>
-            <div class="db-tracked-row" ${remote?'':'hidden'}>
+            <div class="db-tracked-row" ${hasBackend?'':'hidden'}>
               <button type="button" class="db-mini-btn" data-copy-src="ig">Copy Instagram link</button>
               <button type="button" class="db-mini-btn" data-copy-src="wa">Copy WhatsApp link</button>
               <button type="button" class="db-mini-btn" data-copy-src="yt">Copy YouTube link</button>
@@ -3706,7 +3735,7 @@
           <div class="db-toolbar">
             <div>
               <h3>Portfolio preview</h3>
-              <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : remote ? 'Edit here and approve updates in Overview.' : 'Check your visitor preview before sharing a copy.'}</p>
+              <p class="db-muted">${dashState.visitorPreview ? 'Preview of your current draft. Forms do not submit here.' : hasBackend ? 'Edit here and approve updates in Overview.' : 'Check your visitor preview before sharing a copy.'}</p>
             </div>
             <div class="db-toolbar-actions">
 
@@ -3736,7 +3765,7 @@
 
       <!-- TAB 6: ANALYTICS & DATABASE-READY DATA -->
       <div class="db-panel-view" ${dashState.tab !== 'analytics' ? 'hidden' : ''}>
-        ${remote ? `
+        ${hasBackend ? `
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>14-day live page views</h3>
@@ -3849,9 +3878,16 @@
       }
       status.textContent = 'Saving…';
       try {
-        const owner = await epRequest('owner');
-        if (owner.id !== account.serverId) throw new Error();
-        await epRequest('owner/'+(remote.slug || username),withdraw?'DELETE':'PUT',{approved:true,profile:snapshot});
+        if (isFirebase) {
+          const fb = window.EnpageFirebase || (await S.getFirebase?.());
+          if (!fb || !fb.available) throw new Error('Firebase unavailable');
+          if (withdraw) await fb.unpublishCreator(username);
+          else await fb.publishCreator(username, creator);
+        } else {
+          const owner = await epRequest('owner');
+          if (owner.id !== account.serverId) throw new Error();
+          await epRequest('owner/'+(remote.slug || username),withdraw?'DELETE':'PUT',{approved:true,profile:snapshot});
+        }
         await renderLiveWorkspace();
         showToast(withdraw?'Unpublished':'Public page saved');
       } catch(error){
@@ -3863,12 +3899,13 @@
     $('dbViewDraft')?.addEventListener('click',()=>ws.querySelector('[data-db-tab="preview"]').click());
     $('editAnswers').onclick=()=>assistantEditor(username,creator,renderLiveWorkspace);
     $('epShare').onclick = () => {
-      if (remote && !shareUrl) return ws.querySelector('[data-db-tab="overview"]').click();
-      PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl,remote ? '' : username);
+      if (hasBackend && !shareUrl) return ws.querySelector('[data-db-tab="overview"]').click();
+      PortfolioShare.show(snapshot,shareUrl || siteUrl('creator/?u='+encodeURIComponent(username)),!!shareUrl,hasBackend ? '' : username);
     };
     if(!shareUrl) $('dbPvCopyBtn')?.remove();
+    const publishedSvcs = remote?.profile?.services || fbPub?.services || [];
     ws.querySelectorAll('[data-svc-link]').forEach(el=>{
-      if(!remote?.profile?.services.some(s=>s.id===el.dataset.svcLink)) el.remove();
+      if(!publishedSvcs.some(s=>s.id===el.dataset.svcLink)) el.remove();
     });
 
     if (listed) ws.querySelector('.db-tracked-row')?.remove();
@@ -4205,7 +4242,7 @@
         const text = await file.text();
         const bundle = JSON.parse(text);
         if(bundle.creator?.username!==username || bundle.creator.email!==ctx.getEmail()) throw new Error('Wrong account');
-        bundle.creator.serverId = account.serverId;
+        if (account.serverId) bundle.creator.serverId = account.serverId;
         await S.importCreatorBundle(bundle);
         showToast('Backup restored');
         renderLiveWorkspace();

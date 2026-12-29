@@ -1,0 +1,449 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(s) {
+      return s is string && s.size() >= 1 && s.size() <= 40 && s.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptArrayOfMaps(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxLen &&
+        (data[key].size() == 0 || data[key][0] is map)
+      );
+    }
+
+    function isCreatorDocOwner(slug) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/creators/$(slug)) &&
+        get(/databases/$(database)/documents/creators/$(slug)).data.ownerUid == request.auth.uid;
+    }
+
+    function isCreatorPublished(slug) {
+      return exists(/databases/$(database)/documents/creators/$(slug)) &&
+        get(/databases/$(database)/documents/creators/$(slug)).data.published == true;
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'username', 'selectedPlan', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'username', 'selectedPlan', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isOptString(data, 'photoURL', 1500) &&
+        isValidSlug(data.username) &&
+        data.selectedPlan in ['starter', 'complete', 'growth'] &&
+        data.role == 'creator' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorDraft(data, uid, slug) {
+      return data.keys().hasAll(['ownerUid', 'username', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'username', 'name', 'role', 'roleSuggestion', 'introSuggestion',
+          'country', 'countryName', 'city', 'location', 'currency', 'phoneCode',
+          'phoneNumber', 'phoneManual', 'currencyManual', 'waCode', 'waNumber',
+          'waManual', 'whatsapp', 'publicEmail', 'publicPhone', 'headline', 'about',
+          'program', 'priceType', 'priceAmount', 'price', 'duration', 'spots',
+          'noResults', 'resultsList', 'results', 'instagram', 'youtube', 'linkedin',
+          'website', 'calendar', 'botTone', 'botHours', 'botGreeting', 'botIdeal',
+          'botIncluded', 'botSchedule', 'botPaymentInfo', 'botPrereq', 'botLanguages',
+          'faqs', 'customQa', 'extra', 'avatarUrl', 'availabilityStatus', 'nextOpening',
+          'responseTime', 'clientsHelped', 'yearsExp', 'services', 'videos',
+          'portfolioItems', 'credentials', 'processSteps', 'guarantees', 'guides',
+          'primaryRemoved', 'isStarterSeed', 'samplesCleared', 'schemaVersion',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == uid &&
+        data.ownerUid == request.auth.uid &&
+        data.username == slug &&
+        isValidSlug(data.username) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isOptString(data, 'role', 120) &&
+        isOptString(data, 'roleSuggestion', 240) &&
+        isOptString(data, 'introSuggestion', 600) &&
+        isOptString(data, 'country', 10) &&
+        isOptString(data, 'countryName', 80) &&
+        isOptString(data, 'city', 80) &&
+        isOptString(data, 'location', 140) &&
+        isOptString(data, 'currency', 3) &&
+        isOptString(data, 'phoneCode', 10) &&
+        isOptString(data, 'phoneNumber', 40) &&
+        isOptString(data, 'waCode', 10) &&
+        isOptString(data, 'waNumber', 40) &&
+        isOptString(data, 'whatsapp', 40) &&
+        isOptString(data, 'publicEmail', 160) &&
+        isOptString(data, 'publicPhone', 40) &&
+        isOptString(data, 'headline', 240) &&
+        isOptString(data, 'about', 2500) &&
+        isOptString(data, 'program', 160) &&
+        isOptString(data, 'priceType', 20) &&
+        (!('priceAmount' in data) || data.priceAmount is number || (data.priceAmount is string && data.priceAmount.size() <= 30)) &&
+        isOptString(data, 'price', 60) &&
+        isOptString(data, 'duration', 80) &&
+        isOptString(data, 'spots', 80) &&
+        (!('noResults' in data) || data.noResults is bool) &&
+        (!('phoneManual' in data) || data.phoneManual is bool) &&
+        (!('currencyManual' in data) || data.currencyManual is bool) &&
+        (!('waManual' in data) || data.waManual is bool) &&
+        (!('primaryRemoved' in data) || data.primaryRemoved is bool) &&
+        (!('isStarterSeed' in data) || data.isStarterSeed is bool) &&
+        (!('samplesCleared' in data) || data.samplesCleared is bool) &&
+        (!('schemaVersion' in data) || data.schemaVersion is int) &&
+        isOptString(data, 'results', 2000) &&
+        isOptString(data, 'instagram', 300) &&
+        isOptString(data, 'youtube', 300) &&
+        isOptString(data, 'linkedin', 300) &&
+        isOptString(data, 'website', 300) &&
+        isOptString(data, 'calendar', 300) &&
+        isOptString(data, 'botTone', 30) &&
+        isOptString(data, 'botHours', 160) &&
+        isOptString(data, 'botGreeting', 400) &&
+        isOptString(data, 'botIdeal', 600) &&
+        isOptString(data, 'botIncluded', 1000) &&
+        isOptString(data, 'botSchedule', 600) &&
+        isOptString(data, 'botPaymentInfo', 600) &&
+        isOptString(data, 'botPrereq', 600) &&
+        isOptString(data, 'botLanguages', 200) &&
+        isOptString(data, 'extra', 2000) &&
+        isOptString(data, 'avatarUrl', 450000) &&
+        isOptString(data, 'availabilityStatus', 140) &&
+        isOptString(data, 'nextOpening', 140) &&
+        isOptString(data, 'responseTime', 140) &&
+        isOptString(data, 'clientsHelped', 80) &&
+        isOptString(data, 'yearsExp', 80) &&
+        isOptArrayOfMaps(data, 'resultsList', 20) &&
+        isOptArrayOfMaps(data, 'faqs', 30) &&
+        isOptArrayOfMaps(data, 'customQa', 30) &&
+        isOptArrayOfMaps(data, 'services', 30) &&
+        isOptArrayOfMaps(data, 'videos', 30) &&
+        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
+        isOptArrayOfMaps(data, 'credentials', 20) &&
+        isOptArrayOfMaps(data, 'processSteps', 12) &&
+        isOptArrayOfMaps(data, 'guarantees', 12) &&
+        isOptArrayOfMaps(data, 'guides', 20) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorPublic(data, slug) {
+      return data.keys().hasAll(['ownerUid', 'slug', 'published', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'slug', 'published', 'name', 'role', 'city', 'location',
+          'currency', 'phoneCode', 'botHours', 'botTone', 'avatarUrl', 'headline', 'about',
+          'instagram', 'website', 'linkedin', 'youtube', 'calendar', 'whatsapp',
+          'publicEmail', 'publicPhone', 'availabilityStatus', 'nextOpening',
+          'responseTime', 'clientsHelped', 'yearsExp', 'botLanguages',
+          'botPaymentInfo', 'botSchedule', 'botPrereq', 'botGreeting',
+          'botIncluded', 'botIdeal', 'services', 'videos', 'guides',
+          'portfolioItems', 'credentials', 'processSteps', 'guarantees',
+          'resultsList', 'customQa', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.slug == slug &&
+        isValidSlug(data.slug) &&
+        data.published is bool &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isOptString(data, 'role', 120) &&
+        isOptString(data, 'city', 80) &&
+        isOptString(data, 'location', 140) &&
+        isOptString(data, 'currency', 3) &&
+        isOptString(data, 'phoneCode', 10) &&
+        isOptString(data, 'botHours', 160) &&
+        isOptString(data, 'botTone', 30) &&
+        isOptString(data, 'avatarUrl', 450000) &&
+        isOptString(data, 'headline', 240) &&
+        isOptString(data, 'about', 2500) &&
+        isOptString(data, 'instagram', 300) &&
+        isOptString(data, 'website', 300) &&
+        isOptString(data, 'linkedin', 300) &&
+        isOptString(data, 'youtube', 300) &&
+        isOptString(data, 'calendar', 300) &&
+        isOptString(data, 'whatsapp', 40) &&
+        isOptString(data, 'publicEmail', 160) &&
+        isOptString(data, 'publicPhone', 40) &&
+        isOptString(data, 'availabilityStatus', 140) &&
+        isOptString(data, 'nextOpening', 140) &&
+        isOptString(data, 'responseTime', 140) &&
+        isOptString(data, 'clientsHelped', 80) &&
+        isOptString(data, 'yearsExp', 80) &&
+        isOptString(data, 'botLanguages', 200) &&
+        isOptString(data, 'botPaymentInfo', 600) &&
+        isOptString(data, 'botSchedule', 600) &&
+        isOptString(data, 'botPrereq', 600) &&
+        isOptString(data, 'botGreeting', 400) &&
+        isOptString(data, 'botIncluded', 1000) &&
+        isOptString(data, 'botIdeal', 600) &&
+        isOptArrayOfMaps(data, 'services', 30) &&
+        isOptArrayOfMaps(data, 'videos', 30) &&
+        isOptArrayOfMaps(data, 'guides', 20) &&
+        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
+        isOptArrayOfMaps(data, 'credentials', 20) &&
+        isOptArrayOfMaps(data, 'processSteps', 12) &&
+        isOptArrayOfMaps(data, 'guarantees', 12) &&
+        isOptArrayOfMaps(data, 'resultsList', 20) &&
+        isOptArrayOfMaps(data, 'customQa', 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data, leadId) {
+      return data.keys().hasAll(['id', 'name', 'email', 'phone', 'status', 'source', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'phone', 'serviceInterest', 'message', 'status', 'source', 'createdAt', 'updatedAt']) &&
+        data.id == leadId &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
+        isOptString(data, 'serviceInterest', 160) &&
+        isOptString(data, 'message', 2000) &&
+        data.status in ['new', 'contacted', 'converted', 'archived'] &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 30 &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidOrder(data, orderId, slug) {
+      return data.keys().hasAll([
+          'id', 'orderRef', 'creatorSlug', 'serviceId', 'serviceTitle',
+          'buyerName', 'buyerEmail', 'buyerPhone', 'amount', 'currency',
+          'priceType', 'paymentMethod', 'paymentState', 'fulfillmentStatus',
+          'source', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orderRef', 'creatorSlug', 'serviceId', 'serviceTitle',
+          'buyerName', 'buyerEmail', 'buyerPhone', 'goalNote', 'preferredStart',
+          'amount', 'currency', 'priceType', 'paymentMethod', 'paymentState',
+          'fulfillmentStatus', 'source', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == orderId &&
+        isValidId(data.id) &&
+        data.creatorSlug == slug &&
+        data.orderRef is string && data.orderRef.size() >= 4 && data.orderRef.size() <= 40 &&
+        data.serviceId is string && data.serviceId.size() <= 100 &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 160 &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120 &&
+        isValidEmail(data.buyerEmail) &&
+        data.buyerPhone is string && data.buyerPhone.size() >= 5 && data.buyerPhone.size() <= 40 &&
+        isOptString(data, 'goalNote', 2000) &&
+        isOptString(data, 'preferredStart', 40) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+        data.currency is string && data.currency.size() == 3 &&
+        data.priceType in ['fixed', 'free', 'custom', 'unlisted'] &&
+        data.paymentMethod in ['card', 'upi', 'bank', 'free', 'quote'] &&
+        data.paymentState in ['free_booking', 'quote_requested', 'preview_paid', 'refunded'] &&
+        data.fulfillmentStatus in ['new', 'in_progress', 'completed', 'refunded'] &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVisit(data, visitId) {
+      return data.keys().hasAll(['id', 'source', 'device', 'unique', 'at', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'source', 'device', 'serviceId', 'unique', 'at', 'createdAt']) &&
+        data.id == visitId &&
+        isValidId(data.id) &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 30 &&
+        data.device in ['mobile', 'desktop'] &&
+        isOptString(data, 'serviceId', 100) &&
+        data.unique is bool &&
+        data.at is string && data.at.size() >= 1 && data.at.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Match Blocks
+    // ------------------------------------------------------------------
+
+    // Startup connection check document
+    match /test/{checkId} {
+      allow get: if checkId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Private creator user accounts
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
+        );
+      allow delete: if isOwner(uid) && isValidId(uid);
+
+      // Private working draft per creator handle
+      match /drafts/{slug} {
+        allow get: if isValidId(uid) && isValidSlug(slug) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().username == existing().username &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
+              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
+              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
+              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
+              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
+              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
+              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
+              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
+              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
+              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
+              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
+              'samplesCleared', 'schemaVersion', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
+      }
+    }
+
+    // Public creator portfolio projection
+    match /creators/{slug} {
+      allow get: if isValidSlug(slug) && (
+        resource == null ||
+        existing().published == true ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().slug == existing().slug &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'name', 'role', 'city', 'location', 'currency', 'phoneCode',
+            'botHours', 'botTone', 'avatarUrl', 'headline', 'about', 'instagram',
+            'website', 'linkedin', 'youtube', 'calendar', 'whatsapp', 'publicEmail',
+            'publicPhone', 'availabilityStatus', 'nextOpening', 'responseTime',
+            'clientsHelped', 'yearsExp', 'botLanguages', 'botPaymentInfo',
+            'botSchedule', 'botPrereq', 'botGreeting', 'botIncluded', 'botIdeal',
+            'services', 'videos', 'guides', 'portfolioItems', 'credentials',
+            'processSteps', 'guarantees', 'resultsList', 'customQa', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+
+      // Private visitor leads subcollection
+      match /leads/{leadId} {
+        allow get: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          incoming().status == 'new' &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          existing().status != 'archived' &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+      }
+
+      // Private buyer orders subcollection
+      match /orders/{orderId} {
+        allow get: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          incoming().fulfillmentStatus == 'new' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isCreatorPublished(slug) || isCreatorDocOwner(slug));
+        allow update: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          existing().fulfillmentStatus != 'refunded' &&
+          incoming().id == existing().id &&
+          incoming().orderRef == existing().orderRef &&
+          incoming().creatorSlug == existing().creatorSlug &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'paymentState', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+      }
+
+      // Immutable visitor analytics events
+      match /visits/{visitId} {
+        allow get: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(visitId) &&
+          isValidVisit(incoming(), visitId) &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if false;
+        allow delete: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+      }
+    }
+  }
+}

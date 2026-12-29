@@ -1,0 +1,571 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private creator account profile and subscription plan preference, accessible only by the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (PII, never exposed publicly).",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator account display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google account avatar URL.",
+          "maxLength": 1500
+        },
+        "username": {
+          "type": "string",
+          "description": "Reserved creator portfolio handle/slug.",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "selectedPlan": {
+          "type": "string",
+          "description": "Selected Enpage plan tier.",
+          "enum": ["starter", "complete", "growth"]
+        },
+        "role": {
+          "type": "string",
+          "description": "Fixed user role enforced on create.",
+          "enum": ["creator"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "username", "selectedPlan", "role", "createdAt", "updatedAt"]
+    },
+    "CreatorDraft": {
+      "title": "CreatorDraft",
+      "description": "Private working draft of a creator's portfolio, including unpublished offers, private notes, and private phone numbers.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Creator portfolio slug.",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Creator or studio name.",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Creator specialty or role.",
+          "maxLength": 120
+        },
+        "country": {
+          "type": "string",
+          "description": "Two-letter country code or OTHER.",
+          "maxLength": 10
+        },
+        "countryName": {
+          "type": "string",
+          "description": "Display country name.",
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "description": "City or area.",
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "description": "Formatted location label.",
+          "maxLength": 140
+        },
+        "currency": {
+          "type": "string",
+          "description": "Three-letter ISO currency code.",
+          "maxLength": 3
+        },
+        "phoneCode": {
+          "type": "string",
+          "description": "Dialing prefix.",
+          "maxLength": 10
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Private owner phone number.",
+          "maxLength": 40
+        },
+        "publicEmail": {
+          "type": "string",
+          "description": "Optional public contact email.",
+          "maxLength": 160
+        },
+        "publicPhone": {
+          "type": "string",
+          "description": "Optional public contact phone.",
+          "maxLength": 40
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Public WhatsApp business number.",
+          "maxLength": 40
+        },
+        "headline": {
+          "type": "string",
+          "description": "Hero headline.",
+          "maxLength": 240
+        },
+        "about": {
+          "type": "string",
+          "description": "About summary.",
+          "maxLength": 2500
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Portrait image URL or compressed base64 data URI.",
+          "maxLength": 450000
+        },
+        "services": {
+          "type": "array",
+          "description": "List of service packages (max 30)."
+        },
+        "videos": {
+          "type": "array",
+          "description": "List of YouTube walkthrough videos (max 30)."
+        },
+        "portfolioItems": {
+          "type": "array",
+          "description": "List of portfolio case studies (max 30)."
+        },
+        "credentials": {
+          "type": "array",
+          "description": "List of credentials and awards (max 20)."
+        },
+        "processSteps": {
+          "type": "array",
+          "description": "Collaboration workflow steps (max 12)."
+        },
+        "guarantees": {
+          "type": "array",
+          "description": "Transparent client commitments (max 12)."
+        },
+        "resultsList": {
+          "type": "array",
+          "description": "Client results and testimonials (max 20)."
+        },
+        "customQa": {
+          "type": "array",
+          "description": "Assistant FAQ pairs (max 30)."
+        },
+        "guides": {
+          "type": "array",
+          "description": "Interactive practice guides (max 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": ["ownerUid", "username", "name", "createdAt", "updatedAt"]
+    },
+    "CreatorPublic": {
+      "title": "CreatorPublic",
+      "description": "Publicly projected portfolio page stored at /creators/{slug}, strictly sanitized to exclude account PII and private notes.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "description": "Public handle matching document ID.",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Controls public visibility of this portfolio."
+        },
+        "name": {
+          "type": "string",
+          "description": "Creator or studio name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Specialty label.",
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "description": "Public location.",
+          "maxLength": 140
+        },
+        "city": {
+          "type": "string",
+          "description": "Public city.",
+          "maxLength": 80
+        },
+        "headline": {
+          "type": "string",
+          "description": "Main portfolio headline.",
+          "maxLength": 240
+        },
+        "about": {
+          "type": "string",
+          "description": "Portfolio introduction.",
+          "maxLength": 2500
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Public avatar image URL or compressed image data URI.",
+          "maxLength": 450000
+        },
+        "publicEmail": {
+          "type": "string",
+          "description": "Explicitly published enquiry email.",
+          "maxLength": 160
+        },
+        "publicPhone": {
+          "type": "string",
+          "description": "Explicitly published enquiry phone.",
+          "maxLength": 40
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Explicitly published WhatsApp contact.",
+          "maxLength": 40
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "youtube": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "linkedin": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "calendar": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "services": {
+          "type": "array",
+          "description": "Projected active public services."
+        },
+        "videos": {
+          "type": "array",
+          "description": "Projected active YouTube videos."
+        },
+        "portfolioItems": {
+          "type": "array",
+          "description": "Published case studies."
+        },
+        "credentials": {
+          "type": "array",
+          "description": "Published credentials."
+        },
+        "processSteps": {
+          "type": "array",
+          "description": "Published workflow steps."
+        },
+        "guarantees": {
+          "type": "array",
+          "description": "Published guarantees."
+        },
+        "resultsList": {
+          "type": "array",
+          "description": "Published testimonials/results."
+        },
+        "customQa": {
+          "type": "array",
+          "description": "Published assistant FAQs."
+        },
+        "guides": {
+          "type": "array",
+          "description": "Published guides."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "slug", "published", "name", "createdAt", "updatedAt"]
+    },
+    "LeadEnquiry": {
+      "title": "LeadEnquiry",
+      "description": "Visitor discovery call or enquiry submission, writable by visitors on published profiles and readable only by the creator owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "serviceInterest": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "converted", "archived"]
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "email", "phone", "status", "source", "createdAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Buyer booking or service order placed on a published creator portfolio, private to the creator owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderRef": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "creatorSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "serviceTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "buyerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "buyerPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "goalNote": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "preferredStart": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "priceType": {
+          "type": "string",
+          "enum": ["fixed", "free", "custom", "unlisted"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["card", "upi", "bank", "free", "quote"]
+        },
+        "paymentState": {
+          "type": "string",
+          "enum": ["free_booking", "quote_requested", "preview_paid", "refunded"]
+        },
+        "fulfillmentStatus": {
+          "type": "string",
+          "enum": ["new", "in_progress", "completed", "refunded"]
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "orderRef", "creatorSlug", "serviceId", "serviceTitle",
+        "buyerName", "buyerEmail", "buyerPhone", "amount", "currency",
+        "priceType", "paymentMethod", "paymentState", "fulfillmentStatus",
+        "source", "createdAt", "updatedAt"
+      ]
+    },
+    "PageVisit": {
+      "title": "PageVisit",
+      "description": "Immutable analytics event logged when a visitor views a published creator page or service link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "device": {
+          "type": "string",
+          "enum": ["mobile", "desktop"]
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "source", "device", "unique", "at", "createdAt"]
+    },
+    "ConnectionCheck": {
+      "title": "ConnectionCheck",
+      "description": "Read-only health probe document used by the startup testConnection check.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": ["ok"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private creator account settings and handle ownership pointer."
+    },
+    "/users/{uid}/drafts/{slug}": {
+      "schema": { "$ref": "#/entities/CreatorDraft" },
+      "description": "Private creator portfolio working draft before public projection."
+    },
+    "/creators/{slug}": {
+      "schema": { "$ref": "#/entities/CreatorPublic" },
+      "description": "Publicly accessible portfolio projection keyed by lowercase handle slug."
+    },
+    "/creators/{slug}/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/LeadEnquiry" },
+      "description": "Private visitor enquiries belonging to the creator."
+    },
+    "/creators/{slug}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Private service bookings and buyer orders belonging to the creator."
+    },
+    "/creators/{slug}/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/PageVisit" },
+      "description": "Immutable visitor analytics events belonging to the creator."
+    },
+    "/test/{checkId}": {
+      "schema": { "$ref": "#/entities/ConnectionCheck" },
+      "description": "Startup Firestore server connectivity probe document."
+    }
+  }
+}

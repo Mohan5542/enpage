@@ -789,6 +789,20 @@
     getDriverName() {
       return activeDriver.name || 'custom_driver';
     },
+    async getFirebase() {
+      if (global.EnpageFirebase) return global.EnpageFirebase;
+      if (!global.EnpageFirebaseReady && typeof document !== 'undefined' && document.querySelector('script[src*="firebase-db.js"]')) {
+        await new Promise((resolve) => {
+          if (document.readyState !== 'loading') return resolve();
+          document.addEventListener('DOMContentLoaded', resolve, { once: true });
+          setTimeout(resolve, 1500);
+        });
+      }
+      if (global.EnpageFirebaseReady) {
+        try { return await global.EnpageFirebaseReady; } catch { return null; }
+      }
+      return null;
+    },
 
     getAllCreators: () => activeDriver.getAllCreators(),
     getCreator: (u) => activeDriver.getCreator(u),

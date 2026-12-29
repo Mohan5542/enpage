@@ -137,6 +137,11 @@ app.get('/creator/:username', (req,res,next)=>{
 app.get('/sw.js', (req,res) => {
   res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'sw.js'));
 });
+app.get('/firebase-applet-config.json', (req, res) => {
+  if (!sendFastFile(req, res, path.join(__dirname, 'firebase-applet-config.json'), false)) {
+    res.status(404).json({ error: 'Firebase configuration not found' });
+  }
+});
 
 app.get('/favicon.ico', (_req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=86400');

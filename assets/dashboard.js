@@ -14,10 +14,9 @@
     document.body.append(script);
   });
   try {
-    const email = JSON.parse(localStorage.getItem('enpage_session'));
-    const user = JSON.parse(localStorage.getItem('enpage_users') || '{}')[email];
-    if (!email || !user) return signIn();
-    if (user.serverId) {
+    let email = JSON.parse(localStorage.getItem('enpage_session'));
+    let user = JSON.parse(localStorage.getItem('enpage_users') || '{}')[email];
+    if (user?.serverId) {
       const owner = await epRequest('session');
       if (owner.id !== user.serverId) return signIn();
       window.enpageReservedSlug = owner.slug;
@@ -65,15 +64,28 @@
         setTimeout(verifyExpiry, Math.max(1000,owner.expires-owner.serverNow+1000));
       }
     } else {
-      if (Number.isSafeInteger(user.localRegistration)) {
-        window.enpageExpires=user.localRegistration+7*86400000;
-        if(Date.now()>=window.enpageExpires){window.enpageCheckExpiry?.();return signIn();}
-      }
-      try {
-        await epRequest('status');
-        return signIn();
-      } catch(error) {
-        if(error.status!==404) throw error;
+      const fb = await window.EnpageStore?.getFirebase?.();
+      const fbUser = fb?.available ? await fb.waitForAuth() : null;
+      if (fbUser) {
+        const synced = await fb.ensureUserAndCreator(fbUser);
+        email = JSON.parse(localStorage.getItem('enpage_session'));
+        user = JSON.parse(localStorage.getItem('enpage_users') || '{}')[email];
+        if (!email || !user || !synced) return signIn();
+        window.enpageFirebaseMode = true;
+        window.enpagePaid = true;
+        window.enpageReservedSlug = synced.slug;
+      } else {
+        if (!email || !user || user.firebaseUid) return signIn();
+        if (Number.isSafeInteger(user.localRegistration)) {
+          window.enpageExpires=user.localRegistration+7*86400000;
+          if(Date.now()>=window.enpageExpires){window.enpageCheckExpiry?.();return signIn();}
+        }
+        try {
+          await epRequest('status');
+          return signIn();
+        } catch(error) {
+          if(error.status!==404) throw error;
+        }
       }
     }
     window.addEventListener('storage',event=>{

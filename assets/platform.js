@@ -250,6 +250,8 @@ if ($('authForm')) {
     $('sessionEmail').textContent = existingEmail;
     $('switchAccountBtn').onclick = async () => {
       if (session() && users()[session()]?.serverId) await epRequest('logout','POST').catch(()=>{});
+      const fb = window.EnpageFirebase || (await window.EnpageStore?.getFirebase?.());
+      if (fb?.available && fb.currentUser?.()) await fb.signOut();
       localStorage.removeItem('enpage_session');
       $('alreadySignedIn').hidden = true;
     };
@@ -345,6 +347,41 @@ if ($('authForm')) {
       await window.EnpageStore.saveCreator(key, { name: user.name, email, username: key });
     }
     return { ...details, username: key };
+  }
+
+  const googleBtn = $('googleAuthBtn');
+  if (googleBtn) {
+    googleBtn.onclick = async () => {
+      showErr('');
+      showOk('');
+      googleBtn.disabled = true;
+      const lbl = googleBtn.querySelector('span');
+      const prevText = lbl ? lbl.textContent : 'Continue with Google';
+      if (lbl) lbl.textContent = 'Connecting to Google…';
+      try {
+        const fb = window.EnpageFirebase || (await window.EnpageStore?.getFirebase?.());
+        if (!fb || !fb.available) {
+          throw new Error('Google sign-in is currently unavailable in this browser.');
+        }
+        await fb.signInWithGoogle({
+          selectedPlan: reqPlan,
+          displayName: $('cname')?.value?.trim() || '',
+          preferredUsername: newHandle?.value?.trim() || '',
+        });
+        location.href = siteUrl('dashboard/');
+      } catch (err) {
+        if (err && err.code === 'auth/popup-closed-by-user') {
+          showErr('Google sign-in was cancelled.');
+        } else if (err && err.code === 'auth/popup-blocked') {
+          showErr('Pop-up was blocked by your browser. Please allow pop-ups and try again.');
+        } else {
+          showErr((err && err.message) || 'Unable to sign in with Google. Please retry.');
+        }
+      } finally {
+        googleBtn.disabled = false;
+        if (lbl) lbl.textContent = prevText;
+      }
+    };
   }
 
   $('authForm').addEventListener('submit', async e => {
@@ -460,8 +497,13 @@ if ($('dashForm')) {
     };
 
     $('hello').textContent = 'Hello, ' + (me().name || 'Creator');
-    $('signOut').onclick = async () => { if (session() && users()[session()]?.serverId) await epRequest('logout','POST').catch(()=>{});
-      localStorage.removeItem('enpage_session'); location.href = siteUrl(''); };
+    $('signOut').onclick = async () => {
+      if (session() && users()[session()]?.serverId) await epRequest('logout','POST').catch(()=>{});
+      const fb = window.EnpageFirebase || (await window.EnpageStore?.getFirebase?.());
+      if (fb?.available && fb.currentUser?.()) await fb.signOut();
+      localStorage.removeItem('enpage_session');
+      location.href = siteUrl('');
+    };
 
     // Populate dropdown catalogs
     const roleSel = $('roleSelect');

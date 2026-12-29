@@ -1507,6 +1507,20 @@ footer.has-chat .foot-legal{padding-bottom:74px}
   transition:background .18s,transform .14s;margin-top:4px;
 }
 .ep-auth-submit:hover{background:var(--clay)!important;transform:translateY(-1px)}
+.ep-google-wrap{display:grid;gap:14px;margin-bottom:16px}
+.ep-google-btn{
+  width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:12px 18px;border-radius:12px;border:1px solid #DDD2C3;background:#fff;
+  color:var(--ink);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+  transition:background .16s,border-color .16s,transform .14s;
+}
+.ep-google-btn:hover{background:#F8F3EC;border-color:#C7B8A5;transform:translateY(-1px)}
+.ep-google-btn:disabled{opacity:.65;cursor:wait;transform:none}
+.ep-google-btn svg{width:18px;height:18px;flex-shrink:0}
+.ep-auth-divider{
+  display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+}
+.ep-auth-divider::before,.ep-auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
 
 .ep-auth-legal{
   font-size:12px;color:var(--muted);line-height:1.5;margin:20px 0 0;text-align:center;

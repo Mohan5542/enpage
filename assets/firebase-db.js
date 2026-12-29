@@ -1,0 +1,1108 @@
+// Firebase Firestore & Auth integration for Enpage (project: enpage-database)
+// Uses Zero-Build CDN ESM modules + /firebase-applet-config.json so static HTML pages load cleanly.
+
+const FIREBASE_SDK_VERSION = '11.4.0';
+const CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+
+export const OperationType = Object.freeze({
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+});
+
+const DRAFT_FIELDS = [
+  'ownerUid', 'username', 'name', 'role', 'roleSuggestion', 'introSuggestion',
+  'country', 'countryName', 'city', 'location', 'currency', 'phoneCode',
+  'phoneNumber', 'phoneManual', 'currencyManual', 'waCode', 'waNumber',
+  'waManual', 'whatsapp', 'publicEmail', 'publicPhone', 'headline', 'about',
+  'program', 'priceType', 'priceAmount', 'price', 'duration', 'spots',
+  'noResults', 'resultsList', 'results', 'instagram', 'youtube', 'linkedin',
+  'website', 'calendar', 'botTone', 'botHours', 'botGreeting', 'botIdeal',
+  'botIncluded', 'botSchedule', 'botPaymentInfo', 'botPrereq', 'botLanguages',
+  'faqs', 'customQa', 'extra', 'avatarUrl', 'availabilityStatus', 'nextOpening',
+  'responseTime', 'clientsHelped', 'yearsExp', 'services', 'videos',
+  'portfolioItems', 'credentials', 'processSteps', 'guarantees', 'guides',
+  'primaryRemoved', 'isStarterSeed', 'samplesCleared', 'schemaVersion',
+];
+
+const PUBLIC_FIELDS = [
+  'ownerUid', 'slug', 'published', 'name', 'role', 'city', 'location',
+  'currency', 'phoneCode', 'botHours', 'botTone', 'avatarUrl', 'headline', 'about',
+  'instagram', 'website', 'linkedin', 'youtube', 'calendar', 'whatsapp',
+  'publicEmail', 'publicPhone', 'availabilityStatus', 'nextOpening',
+  'responseTime', 'clientsHelped', 'yearsExp', 'botLanguages',
+  'botPaymentInfo', 'botSchedule', 'botPrereq', 'botGreeting',
+  'botIncluded', 'botIdeal', 'services', 'videos', 'guides',
+  'portfolioItems', 'credentials', 'processSteps', 'guarantees',
+  'resultsList', 'customQa',
+];
+
+function slugify(val) {
+  return String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+}
+
+function cleanId(prefix) {
+  const rand = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+    ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+    : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${rand}`;
+}
+
+function sanitizeDraftPayload(raw, uid, slug) {
+  const out = {};
+  for (const key of DRAFT_FIELDS) {
+    if (raw && raw[key] !== undefined && raw[key] !== null) {
+      out[key] = raw[key];
+    }
+  }
+  out.ownerUid = uid;
+  out.username = slug;
+  out.name = String(out.name || 'Creator').trim().slice(0, 120) || 'Creator';
+  if (typeof out.schemaVersion !== 'number' || !Number.isInteger(out.schemaVersion)) {
+    out.schemaVersion = 2;
+  }
+  return out;
+}
+
+function sanitizePublicPayload(projected, uid, slug, published) {
+  const out = {};
+  for (const key of PUBLIC_FIELDS) {
+    if (projected && projected[key] !== undefined && projected[key] !== null) {
+      out[key] = projected[key];
+    }
+  }
+  out.ownerUid = uid;
+  out.slug = slug;
+  out.published = Boolean(published);
+  out.name = String(out.name || 'Creator').trim().slice(0, 120) || 'Creator';
+  return out;
+}
+
+function toIso(ts) {
+  if (!ts) return '';
+  if (typeof ts === 'string') return ts;
+  if (typeof ts.toDate === 'function') return ts.toDate().toISOString();
+  if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000).toISOString();
+  return '';
+}
+
+function getLocalJson(key, fallback) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+    return parsed == null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function setLocalJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+function buildConfigUrl() {
+  try {
+    const root = (globalThis.EnpageUrls && globalThis.EnpageUrls.siteRoot)
+      ? globalThis.EnpageUrls.siteRoot
+      : new URL('../', import.meta.url).href;
+    return new URL('firebase-applet-config.json', root).href;
+  } catch {
+    return '/firebase-applet-config.json';
+  }
+}
+
+async function initEnpageFirebase() {
+  let config;
+  try {
+    const res = await fetch(buildConfigUrl(), { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    config = await res.json();
+    if (!config || !config.projectId || !config.apiKey || !config.firestoreDatabaseId) {
+      throw new Error('Incomplete Firebase config');
+    }
+  } catch (err) {
+    return {
+      available: false,
+      error: err,
+      currentUser: () => null,
+      waitForAuth: async () => null,
+    };
+  }
+
+  let appMod;
+  let authMod;
+  let fsMod;
+  try {
+    [appMod, authMod, fsMod] = await Promise.all([
+      import(`${CDN_BASE}/firebase-app.js`),
+      import(`${CDN_BASE}/firebase-auth.js`),
+      import(`${CDN_BASE}/firebase-firestore.js`),
+    ]);
+  } catch (err) {
+    return {
+      available: false,
+      error: err,
+      projectId: config.projectId,
+      databaseId: config.firestoreDatabaseId,
+      currentUser: () => null,
+      waitForAuth: async () => null,
+    };
+  }
+
+  const { initializeApp, getApps } = appMod;
+  const { getAuth, GoogleAuthProvider, signInWithPopup, signOut: fbSignOut, onAuthStateChanged } = authMod;
+  const {
+    getFirestore,
+    collection,
+    doc,
+    getDoc,
+    getDocFromServer,
+    getDocs,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    query,
+    where,
+    orderBy,
+    serverTimestamp,
+  } = fsMod;
+
+  const app = getApps().length ? getApps()[0] : initializeApp(config);
+  const auth = getAuth(app);
+  const db = getFirestore(app, config.firestoreDatabaseId);
+  const googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+  function handleFirestoreError(error, operationType, path) {
+    const errInfo = {
+      error: error instanceof Error ? error.message : String(error),
+      authInfo: {
+        userId: auth.currentUser ? auth.currentUser.uid : undefined,
+        email: auth.currentUser ? auth.currentUser.email : undefined,
+        emailVerified: auth.currentUser ? auth.currentUser.emailVerified : undefined,
+        isAnonymous: auth.currentUser ? auth.currentUser.isAnonymous : undefined,
+        tenantId: auth.currentUser ? auth.currentUser.tenantId : undefined,
+        providerInfo: (auth.currentUser && auth.currentUser.providerData)
+          ? auth.currentUser.providerData.map((provider) => ({
+              providerId: provider.providerId,
+              displayName: provider.displayName,
+              email: provider.email,
+              photoUrl: provider.photoURL,
+            }))
+          : [],
+      },
+      operationType,
+      path,
+    };
+    console.error('Firestore Error: ', JSON.stringify(errInfo));
+    throw new Error(JSON.stringify(errInfo));
+  }
+
+  // Startup connection validation to verify Firestore reaches enpage-database backend
+  async function testConnection() {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('the client is offline')) {
+        console.error('Please check your Firebase configuration.');
+      }
+    }
+  }
+  const connectionCheckPromise = testConnection();
+
+  let authResolved = false;
+  let resolveAuthReady;
+  const authReadyPromise = new Promise((resolve) => {
+    resolveAuthReady = resolve;
+  });
+
+  onAuthStateChanged(auth, (user) => {
+    if (!authResolved) {
+      authResolved = true;
+      resolveAuthReady(user || null);
+    }
+  });
+
+  async function waitForAuth() {
+    await authReadyPromise;
+    return auth.currentUser || null;
+  }
+
+  async function findAvailableSlug(baseName, uid) {
+    const base = slugify(baseName) || 'creator';
+    let candidate = base;
+    for (let i = 1; i <= 25; i++) {
+      const ref = doc(db, 'creators', candidate);
+      try {
+        const snap = await getDoc(ref);
+        if (!snap.exists() || snap.data().ownerUid === uid) {
+          return candidate;
+        }
+      } catch (err) {
+        // If existing doc is owned by someone else and unpublished, get throws permission-denied
+        if (err && (err.code === 'permission-denied' || String(err.message).includes('permission'))) {
+          candidate = `${base.slice(0, 34)}-${i + 1}`;
+          continue;
+        }
+        handleFirestoreError(err, OperationType.GET, `creators/${candidate}`);
+      }
+      candidate = `${base.slice(0, 34)}-${i + 1}`;
+    }
+    return `${base.slice(0, 28)}-${uid.slice(0, 8).toLowerCase()}`;
+  }
+
+  async function syncSessionToLocalCache(firebaseUser, userDocData, draftData) {
+    if (!firebaseUser || !firebaseUser.email) return;
+    const email = firebaseUser.email.trim().toLowerCase();
+    const slug = (userDocData && userDocData.username) || (draftData && draftData.username) || slugify(firebaseUser.displayName || email.split('@')[0]) || 'creator';
+
+    const usersMap = getLocalJson('enpage_users', {});
+    const existing = usersMap[email] || {};
+    usersMap[email] = {
+      ...existing,
+      firebaseUid: firebaseUser.uid,
+      name: (draftData && draftData.name) || (userDocData && userDocData.displayName) || firebaseUser.displayName || email.split('@')[0],
+      selectedPlan: (userDocData && userDocData.selectedPlan) || existing.selectedPlan || 'complete',
+      details: {
+        ...(existing.details || {}),
+        ...(draftData || {}),
+        username: slug,
+        email,
+      },
+    };
+    setLocalJson('enpage_users', usersMap);
+
+    if (draftData) {
+      const pagesMap = getLocalJson('enpage_pages', {});
+      const norm = globalThis.EnpageStore
+        ? globalThis.EnpageStore.normalizeCreatorRecord({ ...draftData, email, username: slug }, slug)
+        : { ...draftData, email, username: slug };
+      pagesMap[slug] = norm;
+      setLocalJson('enpage_pages', pagesMap);
+    }
+    setLocalJson('enpage_session', email);
+  }
+
+  async function ensureUserAndCreator(firebaseUser, options = {}) {
+    if (!firebaseUser || !firebaseUser.uid) return null;
+    const uid = firebaseUser.uid;
+    const email = String(firebaseUser.email || '').trim().toLowerCase();
+    if (!email) throw new Error('Google account has no verified email.');
+
+    const userRef = doc(db, 'users', uid);
+    let userSnap;
+    try {
+      userSnap = await getDoc(userRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+    }
+
+    let userDoc;
+    let slug;
+    if (userSnap.exists()) {
+      userDoc = userSnap.data();
+      slug = slugify(userDoc.username || options.preferredUsername || firebaseUser.displayName || email.split('@')[0]) || 'creator';
+      if (options.selectedPlan && ['starter', 'complete', 'growth'].includes(options.selectedPlan) && options.selectedPlan !== userDoc.selectedPlan) {
+        try {
+          await updateDoc(userRef, {
+            selectedPlan: options.selectedPlan,
+            updatedAt: serverTimestamp(),
+          });
+          userDoc.selectedPlan = options.selectedPlan;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+        }
+      }
+    } else {
+      const desired = options.preferredUsername || options.displayName || firebaseUser.displayName || email.split('@')[0];
+      slug = await findAvailableSlug(desired, uid);
+      const displayName = String(options.displayName || firebaseUser.displayName || slug).trim().slice(0, 100) || 'Creator';
+      const selectedPlan = ['starter', 'complete', 'growth'].includes(options.selectedPlan) ? options.selectedPlan : 'complete';
+      const newUserPayload = {
+        uid,
+        email,
+        displayName,
+        ...(firebaseUser.photoURL ? { photoURL: String(firebaseUser.photoURL).slice(0, 1500) } : {}),
+        username: slug,
+        selectedPlan,
+        role: 'creator',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(userRef, newUserPayload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}`);
+      }
+      userDoc = newUserPayload;
+    }
+
+    // Ensure private creator draft exists
+    const draftRef = doc(db, 'users', uid, 'drafts', slug);
+    let draftSnap;
+    try {
+      draftSnap = await getDoc(draftRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `users/${uid}/drafts/${slug}`);
+    }
+
+    let draftData;
+    if (draftSnap.exists()) {
+      draftData = draftSnap.data();
+    } else {
+      draftData = sanitizeDraftPayload({
+        name: userDoc.displayName || firebaseUser.displayName || 'Creator',
+        avatarUrl: firebaseUser.photoURL ? String(firebaseUser.photoURL).slice(0, 1500) : '',
+        publicEmail: '',
+        currency: 'USD',
+      }, uid, slug);
+      try {
+        await setDoc(draftRef, {
+          ...draftData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}/drafts/${slug}`);
+      }
+    }
+
+    // Ensure creator pointer document exists so leads/orders/visits ownership rules succeed
+    const creatorRef = doc(db, 'creators', slug);
+    let creatorSnap;
+    try {
+      creatorSnap = await getDoc(creatorRef);
+    } catch (err) {
+      if (!String(err.message || '').includes('permission')) {
+        handleFirestoreError(err, OperationType.GET, `creators/${slug}`);
+      }
+    }
+
+    if (!creatorSnap || !creatorSnap.exists()) {
+      const publicSeed = sanitizePublicPayload({
+        name: draftData.name,
+        avatarUrl: draftData.avatarUrl || '',
+      }, uid, slug, false);
+      try {
+        await setDoc(creatorRef, {
+          ...publicSeed,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `creators/${slug}`);
+      }
+      draftData.published = false;
+    } else {
+      draftData.published = Boolean(creatorSnap.data().published);
+    }
+
+    await syncSessionToLocalCache(firebaseUser, userDoc, draftData);
+    return {
+      user: firebaseUser,
+      profile: userDoc,
+      slug,
+      draft: draftData,
+    };
+  }
+
+  async function signInWithGoogle(options = {}) {
+    const result = await signInWithPopup(auth, googleProvider);
+    return ensureUserAndCreator(result.user, options);
+  }
+
+  async function signOut() {
+    try {
+      await fbSignOut(auth);
+    } catch {}
+    try {
+      localStorage.removeItem('enpage_session');
+    } catch {}
+  }
+
+  async function getCreatorForOwner(username) {
+    const key = slugify(username);
+    const user = await waitForAuth();
+    if (!key || !user) return null;
+
+    const draftRef = doc(db, 'users', user.uid, 'drafts', key);
+    let draftSnap;
+    try {
+      draftSnap = await getDoc(draftRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `users/${user.uid}/drafts/${key}`);
+    }
+
+    let creatorSnap = null;
+    try {
+      creatorSnap = await getDoc(doc(db, 'creators', key));
+    } catch {}
+
+    const base = draftSnap.exists()
+      ? draftSnap.data()
+      : (creatorSnap && creatorSnap.exists() && creatorSnap.data().ownerUid === user.uid ? creatorSnap.data() : null);
+    if (!base) return null;
+
+    const email = String(user.email || '').trim().toLowerCase();
+    const published = Boolean(creatorSnap && creatorSnap.exists() && creatorSnap.data().published);
+    const merged = {
+      ...base,
+      username: key,
+      email,
+      ownerUid: user.uid,
+      published,
+    };
+    return globalThis.EnpageStore
+      ? globalThis.EnpageStore.normalizeCreatorRecord(merged, key)
+      : merged;
+  }
+
+  async function getPublicCreator(username) {
+    const key = slugify(username);
+    if (!key) return null;
+    const ref = doc(db, 'creators', key);
+    let snap;
+    try {
+      snap = await getDoc(ref);
+    } catch (err) {
+      if (err && (err.code === 'permission-denied' || String(err.message).includes('permission'))) {
+        return null;
+      }
+      handleFirestoreError(err, OperationType.GET, `creators/${key}`);
+    }
+    if (!snap || !snap.exists()) return null;
+    const data = snap.data();
+    const user = auth.currentUser;
+    if (!data.published && (!user || data.ownerUid !== user.uid)) return null;
+    const projected = globalThis.ProfilePolicy
+      ? globalThis.ProfilePolicy.project({ ...data, username: key })
+      : { ...data, username: key };
+    projected.username = key;
+    projected.published = Boolean(data.published);
+    projected.firebaseBacked = true;
+    projected.ownerUid = data.ownerUid;
+    return projected;
+  }
+
+  async function saveCreatorDraft(username, record) {
+    const key = slugify(username || (record && record.username));
+    const user = await waitForAuth();
+    if (!key || !user) throw new Error('Sign in required to save changes.');
+
+    const draftRef = doc(db, 'users', user.uid, 'drafts', key);
+    let existingSnap;
+    try {
+      existingSnap = await getDoc(draftRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `users/${user.uid}/drafts/${key}`);
+    }
+
+    const prev = existingSnap.exists() ? existingSnap.data() : {};
+    const email = String(user.email || '').trim().toLowerCase();
+    const mergedRaw = { ...prev, ...record, username: key, ownerUid: user.uid, email };
+    const normalized = globalThis.EnpageStore
+      ? globalThis.EnpageStore.normalizeCreatorRecord(mergedRaw, key)
+      : mergedRaw;
+
+    const cleanDraft = sanitizeDraftPayload(normalized, user.uid, key);
+    const payload = {
+      ...cleanDraft,
+      createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(draftRef, payload);
+    } catch (err) {
+      handleFirestoreError(err, existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE, `users/${user.uid}/drafts/${key}`);
+    }
+
+    // Mirror latest draft into local browser storage so live UI/preview updates immediately
+    const pagesMap = getLocalJson('enpage_pages', {});
+    pagesMap[key] = normalized;
+    setLocalJson('enpage_pages', pagesMap);
+    return normalized;
+  }
+
+  async function publishCreator(username, draftOrSnapshot) {
+    const key = slugify(username);
+    const user = await waitForAuth();
+    if (!key || !user) throw new Error('Sign in required to publish.');
+
+    const source = draftOrSnapshot || (await getCreatorForOwner(key));
+    if (!source) throw new Error('Creator profile not found.');
+
+    const projected = globalThis.ProfilePolicy
+      ? globalThis.ProfilePolicy.project({ ...source, username: key })
+      : source;
+
+    const creatorRef = doc(db, 'creators', key);
+    let existingSnap;
+    try {
+      existingSnap = await getDoc(creatorRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `creators/${key}`);
+    }
+
+    const cleanPublic = sanitizePublicPayload(projected, user.uid, key, true);
+    try {
+      await setDoc(creatorRef, {
+        ...cleanPublic,
+        createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE, `creators/${key}`);
+    }
+    return getPublicCreator(key);
+  }
+
+  async function unpublishCreator(username) {
+    const key = slugify(username);
+    const user = await waitForAuth();
+    if (!key || !user) throw new Error('Sign in required.');
+    const creatorRef = doc(db, 'creators', key);
+    let existingSnap;
+    try {
+      existingSnap = await getDoc(creatorRef);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `creators/${key}`);
+    }
+    if (!existingSnap.exists()) return true;
+    try {
+      await updateDoc(creatorRef, {
+        published: false,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `creators/${key}`);
+    }
+    return true;
+  }
+
+  async function migrateSlug(oldSlug, newSlug) {
+    const oldKey = slugify(oldSlug);
+    const newKey = slugify(newSlug);
+    const user = await waitForAuth();
+    if (!oldKey || !newKey || oldKey === newKey || !user) return false;
+
+    const newCreatorRef = doc(db, 'creators', newKey);
+    try {
+      const takenSnap = await getDoc(newCreatorRef);
+      if (takenSnap.exists() && takenSnap.data().ownerUid !== user.uid) return false;
+    } catch (err) {
+      if (err && (err.code === 'permission-denied' || String(err.message).includes('permission'))) {
+        return false;
+      }
+      handleFirestoreError(err, OperationType.GET, `creators/${newKey}`);
+    }
+
+    const cur = await getCreatorForOwner(oldKey);
+    if (!cur) return false;
+
+    const newDraftRef = doc(db, 'users', user.uid, 'drafts', newKey);
+    const draftPayload = sanitizeDraftPayload(cur, user.uid, newKey);
+    try {
+      await setDoc(newDraftRef, {
+        ...draftPayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `users/${user.uid}/drafts/${newKey}`);
+    }
+
+    const pubPayload = sanitizePublicPayload(
+      globalThis.ProfilePolicy ? globalThis.ProfilePolicy.project({ ...cur, username: newKey }) : cur,
+      user.uid,
+      newKey,
+      Boolean(cur.published)
+    );
+    try {
+      await setDoc(newCreatorRef, {
+        ...pubPayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `creators/${newKey}`);
+    }
+
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        username: newKey,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+    }
+
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'drafts', oldKey));
+      await deleteDoc(doc(db, 'creators', oldKey));
+    } catch {}
+    return true;
+  }
+
+  async function listLeads(username) {
+    const key = slugify(username);
+    if (!key) return [];
+    await waitForAuth();
+    const q = query(collection(db, 'creators', key, 'leads'), orderBy('createdAt', 'desc'));
+    let snap;
+    try {
+      snap = await getDocs(q);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, `creators/${key}/leads`);
+    }
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...data,
+        id: d.id,
+        createdAt: toIso(data.createdAt) || new Date().toISOString(),
+        at: data.at || (toIso(data.createdAt) ? new Date(toIso(data.createdAt)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''),
+      };
+    });
+  }
+
+  async function createLead(username, leadInput) {
+    const key = slugify(username);
+    if (!key) throw new Error('Creator not found');
+    const leadId = cleanId('lead');
+    const payload = {
+      id: leadId,
+      name: String(leadInput.name || '').trim().slice(0, 120),
+      email: String(leadInput.email || '').trim().slice(0, 160),
+      phone: String(leadInput.phone || '').trim().slice(0, 40),
+      serviceInterest: String(leadInput.serviceInterest || '').trim().slice(0, 160),
+      message: String(leadInput.message || '').trim().slice(0, 2000),
+      status: 'new',
+      source: String(leadInput.source || (globalThis.EnpageStore ? globalThis.EnpageStore.detectSource() : 'direct')).slice(0, 30) || 'direct',
+      createdAt: serverTimestamp(),
+    };
+    try {
+      await setDoc(doc(db, 'creators', key, 'leads', leadId), payload);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `creators/${key}/leads/${leadId}`);
+    }
+    return {
+      ...payload,
+      at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  async function updateLeadStatus(username, leadId, status) {
+    const allowed = ['new', 'contacted', 'converted', 'archived'];
+    if (!allowed.includes(status)) return null;
+    const key = slugify(username);
+    await waitForAuth();
+    const ref = doc(db, 'creators', key, 'leads', leadId);
+    try {
+      await updateDoc(ref, {
+        status,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `creators/${key}/leads/${leadId}`);
+    }
+    return { id: leadId, status };
+  }
+
+  async function listOrders(username) {
+    const key = slugify(username);
+    if (!key) return [];
+    await waitForAuth();
+    const q = query(collection(db, 'creators', key, 'orders'), orderBy('createdAt', 'desc'));
+    let snap;
+    try {
+      snap = await getDocs(q);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, `creators/${key}/orders`);
+    }
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...data,
+        id: d.id,
+        createdAt: toIso(data.createdAt) || new Date().toISOString(),
+        updatedAt: toIso(data.updatedAt) || new Date().toISOString(),
+      };
+    });
+  }
+
+  async function createOrder(username, orderInput) {
+    const key = slugify(username);
+    if (!key) throw new Error('Creator not found');
+    const orderId = cleanId('ord');
+    const yr = new Date().getFullYear();
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const tail = Date.now().toString(36).slice(-3).toUpperCase();
+    const priceType = ['fixed', 'free', 'custom', 'unlisted'].includes(orderInput.priceType) ? orderInput.priceType : 'fixed';
+    const paymentMethod = ['card', 'upi', 'bank', 'free', 'quote'].includes(orderInput.paymentMethod) ? orderInput.paymentMethod : 'card';
+    const paymentState = priceType === 'free' ? 'free_booking' : priceType === 'custom' ? 'quote_requested' : 'preview_paid';
+    const amount = globalThis.EnpageStore ? globalThis.EnpageStore.parseNumericAmount(orderInput.amount) : Number(orderInput.amount) || 0;
+
+    const payload = {
+      id: orderId,
+      orderRef: `ENP-${yr}-${num}${tail}`,
+      creatorSlug: key,
+      serviceId: String(orderInput.serviceId || '').slice(0, 100),
+      serviceTitle: String(orderInput.serviceTitle || 'Service').trim().slice(0, 160) || 'Service',
+      buyerName: String(orderInput.buyerName || '').trim().slice(0, 120),
+      buyerEmail: String(orderInput.buyerEmail || '').trim().slice(0, 160),
+      buyerPhone: String(orderInput.buyerPhone || '').trim().slice(0, 40),
+      goalNote: String(orderInput.goalNote || '').trim().slice(0, 2000),
+      preferredStart: String(orderInput.preferredStart || '').trim().slice(0, 40),
+      amount,
+      currency: String(orderInput.currency || 'USD').toUpperCase().slice(0, 3),
+      priceType,
+      paymentMethod,
+      paymentState,
+      fulfillmentStatus: 'new',
+      source: String(orderInput.source || (globalThis.EnpageStore ? globalThis.EnpageStore.detectSource() : 'direct')).slice(0, 30) || 'direct',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      await setDoc(doc(db, 'creators', key, 'orders', orderId), payload);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `creators/${key}/orders/${orderId}`);
+    }
+    return {
+      ...payload,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  async function updateOrderStatus(username, orderId, status) {
+    const allowed = ['new', 'in_progress', 'completed', 'refunded'];
+    if (!allowed.includes(status)) return null;
+    const key = slugify(username);
+    await waitForAuth();
+    const ref = doc(db, 'creators', key, 'orders', orderId);
+    const patch = {
+      fulfillmentStatus: status,
+      updatedAt: serverTimestamp(),
+    };
+    if (status === 'refunded') patch.paymentState = 'refunded';
+    try {
+      await updateDoc(ref, patch);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `creators/${key}/orders/${orderId}`);
+    }
+    return { id: orderId, fulfillmentStatus: status };
+  }
+
+  async function deleteOrder(username, orderId) {
+    const key = slugify(username);
+    await waitForAuth();
+    try {
+      await deleteDoc(doc(db, 'creators', key, 'orders', orderId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `creators/${key}/orders/${orderId}`);
+    }
+    return true;
+  }
+
+  async function recordPageView(username, meta) {
+    const key = slugify(username);
+    if (!key) return null;
+    const opts = meta || {};
+    const cooldownMs = 30 * 60 * 1000;
+    const sessionKey = `enpage_viewed_${key}`;
+    let isUnique = true;
+    try {
+      const last = Number(sessionStorage.getItem(sessionKey) || 0);
+      if (last && Date.now() - last < cooldownMs) {
+        isUnique = false;
+      } else {
+        sessionStorage.setItem(sessionKey, String(Date.now()));
+      }
+      const reloadKey = `enpage_last_hit_${key}`;
+      const lastHit = Number(sessionStorage.getItem(reloadKey) || 0);
+      if (lastHit && Date.now() - lastHit < 15000 && !opts.force) {
+        return null;
+      }
+      sessionStorage.setItem(reloadKey, String(Date.now()));
+    } catch {}
+
+    const visitId = cleanId('vw');
+    const payload = {
+      id: visitId,
+      source: String(opts.source || (globalThis.EnpageStore ? globalThis.EnpageStore.detectSource() : 'direct')).slice(0, 30) || 'direct',
+      device: opts.device === 'mobile' ? 'mobile' : 'desktop',
+      ...(opts.serviceId ? { serviceId: String(opts.serviceId).slice(0, 100) } : {}),
+      unique: isUnique,
+      at: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+    };
+    try {
+      await setDoc(doc(db, 'creators', key, 'visits', visitId), payload);
+    } catch (err) {
+      if (err && (err.code === 'permission-denied' || String(err.message).includes('permission'))) {
+        return null;
+      }
+      handleFirestoreError(err, OperationType.CREATE, `creators/${key}/visits/${visitId}`);
+    }
+    return payload;
+  }
+
+  async function getAnalytics(username) {
+    const key = slugify(username);
+    const out = {
+      totalViews: 0,
+      uniqueSessionViews: 0,
+      dailyViews: {},
+      sources: {},
+      devices: { mobile: 0, desktop: 0 },
+      serviceViews: {},
+      recentEvents: [],
+      updatedAt: new Date().toISOString(),
+    };
+    if (!key) return out;
+    await waitForAuth();
+    const q = query(collection(db, 'creators', key, 'visits'), orderBy('createdAt', 'desc'));
+    let snap;
+    try {
+      snap = await getDocs(q);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, `creators/${key}/visits`);
+    }
+    for (const d of snap.docs) {
+      const ev = d.data();
+      out.totalViews += 1;
+      if (ev.unique) out.uniqueSessionViews += 1;
+      const day = String(ev.at || toIso(ev.createdAt) || '').slice(0, 10);
+      if (day) out.dailyViews[day] = (out.dailyViews[day] || 0) + 1;
+      const src = ev.source || 'direct';
+      out.sources[src] = (out.sources[src] || 0) + 1;
+      const dev = ev.device === 'mobile' ? 'mobile' : 'desktop';
+      out.devices[dev] = (out.devices[dev] || 0) + 1;
+      if (ev.serviceId) {
+        out.serviceViews[ev.serviceId] = (out.serviceViews[ev.serviceId] || 0) + 1;
+      }
+      if (out.recentEvents.length < 30) {
+        out.recentEvents.push({
+          id: d.id,
+          at: ev.at || toIso(ev.createdAt),
+          source: src,
+          device: dev,
+          serviceId: ev.serviceId || '',
+          unique: Boolean(ev.unique),
+        });
+      }
+    }
+    return out;
+  }
+
+  // Register Firestore repository driver into EnpageStore when Firebase user session is active
+  function installFirestoreDriver() {
+    if (!globalThis.EnpageStore || globalThis.__enpageFirestoreDriverInstalled) return;
+    globalThis.__enpageFirestoreDriverInstalled = true;
+
+    const fallbackDriver = {
+      getAllCreators: () => globalThis.EnpageStore.getAllCreators(),
+      getCreator: (u) => globalThis.EnpageStore.getCreator(u),
+      saveCreator: (u, r) => globalThis.EnpageStore.saveCreator(u, r),
+      migrateCreatorSlug: (o, n) => globalThis.EnpageStore.migrateCreatorSlug(o, n),
+      listOrders: (u) => globalThis.EnpageStore.listOrders(u),
+      createOrder: (u, o) => globalThis.EnpageStore.createOrder(u, o),
+      updateOrderStatus: (u, id, s) => globalThis.EnpageStore.updateOrderStatus(u, id, s),
+      deleteOrder: (u, id) => globalThis.EnpageStore.deleteOrder(u, id),
+      listLeads: (u) => globalThis.EnpageStore.listLeads(u),
+      createLead: (u, l) => globalThis.EnpageStore.createLead(u, l),
+      updateLeadStatus: (u, id, s) => globalThis.EnpageStore.updateLeadStatus(u, id, s),
+      getAnalytics: (u) => globalThis.EnpageStore.getAnalytics(u),
+      recordPageView: (u, m) => globalThis.EnpageStore.recordPageView(u, m),
+      recordServiceInterest: (u, s) => globalThis.EnpageStore.recordServiceInterest(u, s),
+      exportCreatorBundle: (u) => globalThis.EnpageStore.exportCreatorBundle(u),
+      importCreatorBundle: (b) => globalThis.EnpageStore.importCreatorBundle(b),
+    };
+
+    const isFirebaseSession = () => Boolean(auth.currentUser);
+
+    const firestoreDriver = {
+      name: 'firebase_firestore_enpage_database',
+
+      async getAllCreators() {
+        const user = auth.currentUser;
+        if (!user) return fallbackDriver.getAllCreators();
+        const q = query(collection(db, 'creators'), where('ownerUid', '==', user.uid));
+        let snap;
+        try {
+          snap = await getDocs(q);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.LIST, 'creators');
+        }
+        const out = {};
+        for (const d of snap.docs) {
+          const rec = await getCreatorForOwner(d.id);
+          if (rec) out[d.id] = rec;
+        }
+        return out;
+      },
+
+      async getCreator(username) {
+        if (isFirebaseSession()) {
+          const own = await getCreatorForOwner(username);
+          if (own) return own;
+        }
+        const pub = await getPublicCreator(username);
+        if (pub) return pub;
+        return fallbackDriver.getCreator(username);
+      },
+
+      async saveCreator(username, record) {
+        if (isFirebaseSession()) {
+          return saveCreatorDraft(username, record);
+        }
+        return fallbackDriver.saveCreator(username, record);
+      },
+
+      async migrateCreatorSlug(oldSlug, newSlug) {
+        if (isFirebaseSession()) {
+          return migrateSlug(oldSlug, newSlug);
+        }
+        return fallbackDriver.migrateCreatorSlug(oldSlug, newSlug);
+      },
+
+      async listOrders(username) {
+        if (isFirebaseSession()) return listOrders(username);
+        return fallbackDriver.listOrders(username);
+      },
+
+      async createOrder(username, orderInput) {
+        const pub = await getPublicCreator(username);
+        if (pub || isFirebaseSession()) return createOrder(username, orderInput);
+        return fallbackDriver.createOrder(username, orderInput);
+      },
+
+      async updateOrderStatus(username, orderId, status) {
+        if (isFirebaseSession()) return updateOrderStatus(username, orderId, status);
+        return fallbackDriver.updateOrderStatus(username, orderId, status);
+      },
+
+      async deleteOrder(username, orderId) {
+        if (isFirebaseSession()) return deleteOrder(username, orderId);
+        return fallbackDriver.deleteOrder(username, orderId);
+      },
+
+      async listLeads(username) {
+        if (isFirebaseSession()) return listLeads(username);
+        return fallbackDriver.listLeads(username);
+      },
+
+      async createLead(username, leadInput) {
+        const pub = await getPublicCreator(username);
+        if (pub) return createLead(username, leadInput);
+        return fallbackDriver.createLead(username, leadInput);
+      },
+
+      async updateLeadStatus(username, leadId, status) {
+        if (isFirebaseSession()) return updateLeadStatus(username, leadId, status);
+        return fallbackDriver.updateLeadStatus(username, leadId, status);
+      },
+
+      async getAnalytics(username) {
+        if (isFirebaseSession()) return getAnalytics(username);
+        return fallbackDriver.getAnalytics(username);
+      },
+
+      async recordPageView(username, meta) {
+        const pub = await getPublicCreator(username);
+        if (pub) return recordPageView(username, meta);
+        return fallbackDriver.recordPageView(username, meta);
+      },
+
+      async recordServiceInterest(username, serviceId) {
+        const pub = await getPublicCreator(username);
+        if (pub) return recordPageView(username, { serviceId, force: true });
+        return fallbackDriver.recordServiceInterest(username, serviceId);
+      },
+
+      async exportCreatorBundle(username) {
+        const key = slugify(username);
+        const creator = await this.getCreator(key);
+        const orders = await this.listOrders(key);
+        const analytics = await this.getAnalytics(key);
+        return {
+          exportedAt: new Date().toISOString(),
+          schemaVersion: 2,
+          driver: this.name,
+          creator,
+          orders,
+          analytics,
+        };
+      },
+
+      async importCreatorBundle(bundle) {
+        if (!bundle || typeof bundle !== 'object' || !bundle.creator) {
+          throw new Error('Invalid backup JSON file');
+        }
+        const key = slugify(bundle.creator.username || bundle.creator.name);
+        if (!key) throw new Error('Backup is missing a creator username');
+        await this.saveCreator(key, bundle.creator);
+        return key;
+      },
+    };
+
+    globalThis.EnpageStore.useDriver(firestoreDriver);
+  }
+
+  installFirestoreDriver();
+  await connectionCheckPromise;
+
+  return {
+    available: true,
+    projectId: config.projectId,
+    databaseId: config.firestoreDatabaseId,
+    app,
+    auth,
+    db,
+    currentUser: () => auth.currentUser || null,
+    waitForAuth,
+    ensureUserAndCreator,
+    signInWithGoogle,
+    signOut,
+    getCreatorForOwner,
+    getPublicCreator,
+    saveCreatorDraft,
+    publishCreator,
+    unpublishCreator,
+    listLeads,
+    createLead,
+    updateLeadStatus,
+    listOrders,
+    createOrder,
+    updateOrderStatus,
+    deleteOrder,
+    recordPageView,
+    getAnalytics,
+    installFirestoreDriver,
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.EnpageFirebaseReady = initEnpageFirebase()
+    .then((api) => {
+      window.EnpageFirebase = api;
+      return api;
+    })
+    .catch((err) => {
+      const fallback = { available: false, error: err, currentUser: () => null, waitForAuth: async () => null };
+      window.EnpageFirebase = fallback;
+      return fallback;
+    });
+}
