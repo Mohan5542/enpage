@@ -1,5 +1,5 @@
 // Bump this together with the asset query strings in every HTML entry point.
-const version = '67';
+const version = '68';
 const prefix = 'enpage:' + self.registration.scope + ':';
 const cacheName = prefix + version;
 const pages = ['','features/','how-it-works/','faq/','pricing/','demo/','creator/',

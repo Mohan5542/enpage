@@ -95,6 +95,16 @@ if(typeof window!=='undefined'){
       body:method==='GET'?undefined:JSON.stringify(data)
     });
     if(!response.ok) throw Object.assign(new Error('Request failed'),{status:response.status});
-    return response.json();
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    const raw = await response.text();
+    const trimmed = raw.trim();
+    if(!trimmed) throw Object.assign(new Error('API returned an empty response'),{status:404,nonJson:true});
+    if(trimmed.startsWith('<')) throw Object.assign(new Error('API returned HTML instead of JSON'),{status:404,nonJson:true});
+    if(contentType && !contentType.includes('json')){
+      try{ return JSON.parse(trimmed); }
+      catch{ throw Object.assign(new Error('API returned non-JSON content'),{status:404,nonJson:true}); }
+    }
+    try{ return JSON.parse(trimmed); }
+    catch{ throw Object.assign(new Error('API returned invalid JSON'),{status:404,nonJson:true}); }
   };
 }

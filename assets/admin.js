@@ -5,21 +5,20 @@
   let generation=0,records=[],stopWatching,hasServerCached=false,fbCached=null;
 
   async function checkBackend(){
-    if(location.hostname.endsWith('.github.io'))return false;
+    const host=location.hostname.toLowerCase();
+    if(host.endsWith('.github.io')||host.endsWith('.vercel.app'))return false;
     try{
-      await epRequest('status');
-      return true;
+      const res=await epRequest('status');
+      return Boolean(res && res.ok===true);
     }catch(e){
-      if(e.status===404||e.status===405)return false;
-      throw e;
+      if(e?.status===403||e?.status===404||e?.status===405||e?.status===501||e?.nonJson)return false;
+      if(e?.name==='SyntaxError'||/not valid JSON|Unexpected token|HTML instead of JSON|invalid JSON/i.test(String(e?.message||'')))return false;
+      return false;
     }
   }
   let backendPromise=checkBackend();
   function getBackend(){
-    return backendPromise.catch(err=>{
-      backendPromise=checkBackend();
-      return backendPromise.catch(()=>{throw err;});
-    });
+    return backendPromise;
   }
 
   async function getFirebase(){
@@ -83,6 +82,9 @@
       return hasServer
         ? 'Wrong administrator email or password. Use the eye button to check your password, or continue with Google.'
         : 'Firebase could not match that email and password. If you have not set a Firebase password for '+(email||'this admin email')+' yet, click "Set or reset password" → "Send Firebase reset email", or use Continue with Google.';
+    }
+    if(err?.nonJson||err?.name==='SyntaxError'||/not valid JSON|Unexpected token|HTML instead of JSON|invalid JSON/i.test(msg)){
+      return 'This site does not have an API backend. Refresh and sign in with Continue with Google or your Firebase admin password.';
     }
     if(/^(Use |Verify |Google |Firebase |Cannot reach )/.test(msg)) return msg;
     const detail=code||err?.status||msg;
@@ -227,7 +229,7 @@
   async function refresh({justSignedIn=false}={}){
     const current=++generation;
     try{
-      const hasServer=await getBackend();
+      let hasServer=await getBackend();
       hasServerCached=Boolean(hasServer);
       let serverRows=[],serverOk=false,signedEmail='';
 
@@ -240,7 +242,8 @@
           signedEmail=res.adminEmail||'';
           showPanel({rows:serverRows,signedEmail,serverOk:true,fbOk:false,hasServer,fbAvailable:false,fbError:null});
         }catch(e){
-          if(e.status!==401)throw e;
+          if(e.status!==401 && !e.nonJson && e.status!==404)throw e;
+          if(e.nonJson||e.status===404){hasServer=false;hasServerCached=false;}
         }
       }
 
@@ -344,7 +347,15 @@
         }
         hasServer=await backendWait.catch(()=>false);
         hasServerCached=Boolean(hasServer);
-        if(hasServer) await epRequest('admin/login','POST',{google:true,idToken:res.idToken});
+        if(hasServer){
+          try{
+            await epRequest('admin/login','POST',{google:true,idToken:res.idToken});
+          }catch(serverErr){
+            if(!serverErr?.nonJson && serverErr?.status!==404 && serverErr?.status!==405)throw serverErr;
+            hasServer=false;
+            hasServerCached=false;
+          }
+        }
         await refresh({justSignedIn:true});
         return;
       }
@@ -352,10 +363,16 @@
       hasServer=await getBackend();
       hasServerCached=Boolean(hasServer);
       if(hasServer){
-        await epRequest('admin/login','POST',{email,password});
-        $('adminPass').value='';
-        await refresh({justSignedIn:true});
-        return;
+        try{
+          await epRequest('admin/login','POST',{email,password});
+          $('adminPass').value='';
+          await refresh({justSignedIn:true});
+          return;
+        }catch(serverErr){
+          if(!serverErr?.nonJson && serverErr?.status!==404 && serverErr?.status!==405)throw serverErr;
+          hasServer=false;
+          hasServerCached=false;
+        }
       }
 
       const fb=await getFirebase();
@@ -528,5 +545,11 @@
       const fb=await getFirebase();
       if(fb?.available && await fb.waitForAuth()) await refresh();
     }
-  }).catch(()=>{status.textContent='Account service unavailable. Retry shortly.';});
+  }).catch(async()=>{
+    hasServerCached=false;
+    $('adminSetup').hidden=false;
+    status.textContent='';
+    const fb=await getFirebase();
+    if(fb?.available && await fb.waitForAuth()) await refresh();
+  });
 })();
