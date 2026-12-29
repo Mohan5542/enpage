@@ -14,7 +14,14 @@ const HOST = '0.0.0.0';
 
 app.disable('x-powered-by');
 app.set('etag', 'weak');
-app.use('/api', createApi(process.env.ENPAGE_DB || path.join(__dirname,'.enpage.sqlite')));
+app.use('/api', createApi(process.env.ENPAGE_DB || path.join(__dirname,'.enpage.sqlite'),{
+  manual:{
+    email:process.env.ENPAGE_ADMIN_EMAIL || 'saimohan5942@gmail.com',
+    password:process.env.ENPAGE_ADMIN_PASSWORD,
+    vpa:process.env.ENPAGE_UPI_ID || '7093320572@kotakbank',
+    payee:process.env.ENPAGE_UPI_NAME || 'Kutikuppala Mohan Rao'
+  }
+}));
 
 const KNOWN_PAGES = new Set([
   'how-it-works',
@@ -23,6 +30,7 @@ const KNOWN_PAGES = new Set([
   'faq',
   'demo',
   'signin',
+  'admin',
   'dashboard',
   'creator',
   'contact',

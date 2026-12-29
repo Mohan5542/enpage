@@ -235,11 +235,6 @@ if ($('authForm')) {
   const urlParams = new URLSearchParams(location.search);
   const reqPlan = Object.hasOwn(EP_PLANS,urlParams.get('plan')) ? urlParams.get('plan') : 'complete';
 
-  if (!location.hostname.endsWith('.github.io')) epRequest('status').then(info=>{
-    if (!info.checkout) return;
-    $('localInfo').hidden=false;
-    $('localInfo').textContent='Pay within seven days of registration to keep your account and username. Unpaid accounts are deleted when that period ends.';
-  }).catch(()=>{});
   if(urlParams.has('expired')){
     $('localInfo').hidden=false;
     $('localInfo').textContent='Your seven-day setup period ended. The unpaid account and its local draft were removed.';
@@ -808,12 +803,14 @@ if ($('dashForm')) {
     if(pending) selectedPlan=pending;
     const checkoutEnabled=!!window.enpageCheckout;
     const labels={upi:'UPI',card:'Credit or debit card',netbanking:'Net banking',hosted:'Choose on the payment page'};
-    const methods=checkoutEnabled ? (window.enpageMethods.length ? window.enpageMethods : ['hosted']) : ['upi','card','netbanking'];
+    const manual=!!window.enpageManual;
+    const methods=manual||!checkoutEnabled?['upi','card']:(window.enpageMethods.length?window.enpageMethods:['hosted']);
     $('methodOptions').innerHTML=methods.map((m,i)=>
-      `<label><input type="radio" name="paymentMethod" value="${m}" ${!checkoutEnabled?'disabled':i===0?'checked':''}> ${labels[m]}</label>`).join('');
-    $('methodHint').textContent=checkoutEnabled?'Confirm the final amount and pay on the provider’s secure page.':'Examples only. No payment methods are connected yet.';
+      `<label><input type="radio" name="paymentMethod" value="${m}" ${!checkoutEnabled||manual&&m==='card'?'disabled':i===0?'checked':''}> ${labels[m]}${m==='card'&&(manual||!checkoutEnabled)?' · Unavailable':''}</label>`).join('');
+    $('methodHint').textContent=manual?'Scan the QR or open your UPI app.':'';
+    if(checkoutEnabled&&!manual) $('methodHint').textContent='Confirm the final amount on the provider’s secure page.';
     $('paymentBadge').textContent=!checkoutEnabled?'Unavailable':pending?'Awaiting confirmation':'Payment';
-    $('paymentNotice').textContent=!checkoutEnabled?'Payments are currently unavailable. No charge will be made.':pending?
+    $('paymentNotice').textContent=manual?'UPI payments are reviewed before activation.':!checkoutEnabled?'UPI is currently unavailable.':pending?
       'Checking payment status. If you have paid, wait for confirmation before trying again.':'After payment is confirmed, Portfolio & orders opens automatically.';
     $('payPublishBtn').disabled=!checkoutEnabled;
     let startingCheckout=false;
@@ -1026,7 +1023,7 @@ if ($('dashForm')) {
       $('pvBotMeta').textContent = faqCount ? `${faqCount} custom Q&A${faqCount > 1 ? 's' : ''} + ${filled} details loaded` : 'Add FAQs & details in Step 4';
 
       // Checkout totals in selected currency & selected plan (Step 5)
-      const curCode = localStorage.getItem('enpage_currency') || d.currency || 'USD';
+      const curCode = manual?'INR':localStorage.getItem('enpage_currency') || d.currency || 'USD';
       const plan = EP_PLANS[selectedPlan] || EP_PLANS.complete;
       const setupDisp = epFmtUsdConverted(plan.setupUsd, curCode);
       const monthlyDisp = epFmtUsdConverted(plan.monthlyUsd, curCode);
@@ -1036,10 +1033,10 @@ if ($('dashForm')) {
       $('paySetup').textContent = setupDisp;
       $('payMonthly').textContent = monthlyDisp + ' / mo';
       $('payTotal').textContent = totalDisp;
-      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode} · estimate`;
-      $('payUsdRef').hidden = curCode === 'USD';
+      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${manual?'':' · estimate'}`;
+      $('payUsdRef').hidden = manual || curCode === 'USD';
       $('payUsdRef').textContent = `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
-      $('payPublishBtn').textContent = (pending?'Resume payment · ':'Pay ')+totalDisp+' →';
+      $('payPublishBtn').textContent = (manual?'Show UPI QR · ':pending?'Resume payment · ':'Pay ')+totalDisp+' →';
       document.querySelectorAll('[data-plan-pick]').forEach(btn => {
         const option=EP_PLANS[btn.dataset.planPick];
         btn.querySelector('span').textContent=epFmtUsdConverted(option.setupUsd,curCode)+' setup · '+epFmtUsdConverted(option.monthlyUsd,curCode)+'/mo';
@@ -1161,10 +1158,18 @@ if ($('dashForm')) {
       $('wizardWorkspace').hidden = paid;
       $('dashKicker').textContent=paid?'Creator dashboard':'Creator onboarding';
       $('dashSub').textContent=paid?'Edit, preview and publish from your dashboard.':'Complete the required fields and choose a plan in step 5.';
-      $('accessNotice').hidden=paid;
-      $('accessNotice').textContent=(window.enpageExpires ?
-        'Unpaid accounts and drafts are deleted on '+new Date(window.enpageExpires).toLocaleString()+'. Your username will be released. ' : '') +
-        (window.enpageCheckout?'Complete payment to unlock Portfolio & orders.':'Payments are currently unavailable. Portfolio & orders is locked.');
+      $('accessNotice').hidden=paid || !window.enpageExpires;
+      if (!paid && window.enpageExpires && !window.epClockStarted) {
+        window.epClockStarted=true;
+        const tick=()=>{
+          const left=Math.max(0,Math.ceil((window.enpageExpires-Date.now()- (window.enpageClockOffset||0))/1000));
+          const part=n=>String(Math.floor(n)%60).padStart(2,'0');
+          $('payClock').textContent=Math.floor(left/86400)+'d '+String(Math.floor(left/3600)%24).padStart(2,'0')+':'+part(left/60)+':'+part(left);
+          if(left) setTimeout(tick,1000);
+          else window.enpageCheckExpiry?.();
+        };
+        tick();
+      }
     };
 
     // Plan switcher in Step 5
@@ -1177,6 +1182,37 @@ if ($('dashForm')) {
       };
     });
 
+    let quote=null;
+    function clearQuote(){
+      quote=null;
+      $('upiBox').hidden=true;
+      $('payPublishBtn').hidden=false;
+      $('upiReference').value='';
+    }
+    document.querySelectorAll('[data-plan-pick],[data-goto]').forEach(el=>el.addEventListener('click',clearQuote));
+    $('wizBackBtn').addEventListener('click',clearQuote);
+    $('launchSummary').addEventListener('click',clearQuote);
+    function upiURI(q){
+      return 'upi://pay?pa='+encodeURIComponent(q.vpa)+'&pn='+encodeURIComponent(q.payee)+
+        '&am='+q.amount.toFixed(2)+'&cu=INR&tn='+encodeURIComponent('Enpage '+q.id.slice(0,12));
+    }
+    $('sendReference').onclick=async()=>{
+      if(!quote || $('sendReference').disabled) return;
+      const utr=$('upiReference').value.trim(),phone=$('upiPhone').value.trim(),payer=$('upiPayer').value.trim();
+      const notice=$('paymentNotice');
+      if(!/^\d{12}$/.test(utr)){notice.textContent='Enter the 12-digit UTR from your payment receipt.';return $('upiReference').focus();}
+      if(!/^\+?[\d -]{7,24}$/.test(phone)){notice.textContent='Check your phone number.';return $('upiPhone').focus();}
+      if(payer&&!/^[\w.-]+@[\w.-]+$/.test(payer)){notice.textContent='Check your UPI ID.';return $('upiPayer').focus();}
+      $('sendReference').disabled=true;
+      notice.textContent='Submitting…';
+      try {
+        await epRequest('upi/submit','POST',{id:quote.id,utr,phone,payer,name:quote.name,address:quote.address});
+        location.replace(location.pathname);
+      } catch(error){
+        notice.textContent=error.status===409?'Reference already submitted or checkout expired. Check your account before paying again.':'Could not submit. Keep your receipt and retry without paying again.';
+        $('sendReference').disabled=false;
+      }
+    };
     $('payPublishBtn').onclick = async () => {
       if(paid || startingCheckout || !checkoutEnabled) return;
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
@@ -1191,6 +1227,26 @@ if ($('dashForm')) {
         const details=await window.EnpageStore.getCreator(committedUsername);
         if(details?.email!==email) throw Error('Session mismatch');
         const checkout=await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
+        if(manual){
+          const uri=upiURI(checkout);
+          const qr=qrcode(0,'M');
+          qr.addData(uri);qr.make();
+          $('upiQR').innerHTML=qr.createSvgTag(5,20);
+          $('upiPayee').textContent=checkout.payee;
+          $('upiAmount').textContent='Pay ₹'+checkout.amount.toLocaleString('en-IN');
+          $('upiLink').href=uri;
+          const d=collectDetails();
+          $('upiPhone').value=[d.phoneCode,d.phoneNumber].filter(Boolean).join(' ');
+          quote={id:checkout.id,name:d.name,address:d.location};
+          $('upiBox').hidden=false;
+          $('payPublishBtn').hidden=true;
+          $('payPublishBtn').disabled=false;
+          startingCheckout=false;
+          $('step5').inert=false;
+          notice.textContent='';
+          $('upiBox').scrollIntoView({block:'start'});
+          return;
+        }
         if(new URL(checkout.url).protocol!=='https:') throw Error('Invalid checkout address');
         location.assign(checkout.url);
       } catch(error) {

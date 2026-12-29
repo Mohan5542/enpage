@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=61';
+    script.src = '../assets/'+file+'.js?v=62';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);
@@ -23,6 +23,9 @@
       window.enpageReservedSlug = owner.slug;
       window.enpagePaid = owner.paid===true;
       window.enpageCheckout = owner.checkout;
+      window.enpageManual = owner.manual;
+      window.enpageClockOffset = owner.serverNow-Date.now();
+      window.enpageHold = owner.reviewPending;
       window.enpageMethods = owner.methods || [];
       window.enpagePendingPlan = owner.pendingPlan;
       // A gateway return can arrive before its server notification.
@@ -33,11 +36,11 @@
           try {
             const fresh=await epRequest('session');
             if(fresh.id!==user.serverId) return signIn();
-            if(fresh.paid===true) return location.replace(location.pathname);
+            if(fresh.paid===true || fresh.reviewPending!==owner.reviewPending) return location.replace(location.pathname);
           } catch(error) {
             if(error.status===401) return signIn();
           }
-          if(++attempts<40) timer=setTimeout(checkSettlement,3000);
+          if(owner.reviewPending || ++attempts<40) timer=setTimeout(checkSettlement,owner.reviewPending?15000:3000);
           else {
             const notice=document.getElementById('paymentNotice');
             if(notice) notice.textContent='Payment not confirmed yet. If you paid, refresh to check again before making another payment.';
@@ -54,12 +57,12 @@
         const verifyExpiry=async()=>{
           try {
             const fresh=await epRequest('session');
-            if (fresh.paid) location.reload();
+            if (fresh.paid || fresh.reviewPending) location.reload();
           } catch(error) {
             if(error.status===401) signIn();
           }
         };
-        setTimeout(verifyExpiry, Math.max(1000,owner.expires-Date.now()+1000));
+        setTimeout(verifyExpiry, Math.max(1000,owner.expires-owner.serverNow+1000));
       }
     } else {
       if (Number.isSafeInteger(user.localRegistration)) {
@@ -79,6 +82,20 @@
     window.addEventListener('pageshow',event=>{
       if(event.persisted) location.reload();
     });
+    if(window.enpageHold){
+      document.getElementById('wizardWorkspace').hidden=true;
+      document.getElementById('reviewHold').hidden=false;
+      document.getElementById('dashboardHelp').hidden=true;
+      document.getElementById('hello').textContent='Account on hold';
+      document.getElementById('dashSub').textContent='';
+      document.getElementById('signOut').onclick=async()=>{
+        await epRequest('logout','POST');
+        signIn();
+      };
+      main.hidden=false;
+      status.remove();
+      return;
+    }
     await load('platform');
     await load('portfolio');
     main.hidden=false;

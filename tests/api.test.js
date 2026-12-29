@@ -126,3 +126,68 @@ test('assistant answers from one projected profile and respects explicit contact
   assert.equal(first('Refunds?'),'Ask before signing up.');
   assert.doesNotMatch(other('where is the class?'),/Online|Yoga|work@/);
 });
+
+test('manual UPI review gates access, preserves timely submissions and releases rejected accounts',async t=>{
+  const app=express();
+  let now=Date.now();
+  const admin={email:'review@example.test',password:'test-review-pass'};
+  const api=createApi(':memory:',{clock:()=>now,manual:{...admin,vpa:'test@bank',payee:'Test Payee'}});
+  app.use('/api',api);
+  t.after(()=>api.close());
+  const server=app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+  function browser(){
+    const jar=new Map();
+    return async(path,method='GET',body={},status=200)=>{
+      const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+        method,headers:{'X-Enpage':'1','content-type':'application/json',cookie:[...jar.values()].join('; ')},
+        body:method==='GET'?undefined:JSON.stringify(body)
+      });
+      for(const line of res.headers.getSetCookie()) jar.set(line.split('=')[0],line.split(';')[0]);
+      assert.equal(res.status,status,method+' '+path);
+      return status===200?res.json():null;
+    };
+  }
+  const a=browser(),b=browser(),guest=browser();
+
+  const credentials={email:'user@example.test',username:'learner',password:'test-user-pass',register:true};
+  const details={username:'learner',name:'Learner',role:'Teacher',country:'IN',headline:'Lessons'};
+  const payload={plan:'starter',method:'upi',details};
+  await a('account','POST',credentials);
+  const deadline=(await a('session')).expires;
+  assert.equal(deadline,now+7*86400000);
+  await a('admin/reviews','GET',{},401);
+  await b('admin/login','POST',{...admin,password:'incorrect'},401);
+  await b('admin/login','POST',admin);
+  const quote=await a('checkout','POST',payload);
+  assert.equal(quote.amount,19160);
+  const receipt={id:quote.id,name:details.name,phone:'+91 9876543210',utr:'012345678901'};
+  await guest('upi/submit','POST',receipt,401);
+  await a('upi/submit','POST',{...receipt,utr:'12'},400);
+  await a('upi/submit','POST',receipt);
+  await a('upi/submit','POST',receipt,409);
+  await a('admin/review','POST',{id:quote.id,decision:'approve'},401);
+  await a('owner','GET',{},403);
+  now=deadline+1000;
+  assert.equal((await a('session')).reviewPending,true);
+  const {rows}=await b('admin/reviews');
+  assert.equal(rows[0].email,credentials.email);
+  assert.equal(rows[0].utr,receipt.utr);
+  await b('admin/review','POST',{id:quote.id,decision:'approve'});
+  await b('admin/review','POST',{id:quote.id,decision:'reject'},409);
+  assert.equal((await a('session')).paid,true);
+  await a('owner');
+  const other={...credentials,email:'second@example.test',username:'second'};
+  await guest('account','POST',other);
+  const second=await guest('checkout','POST',{...payload,details:{...details,username:other.username}});
+  await guest('upi/submit','POST',{...receipt,id:second.id},409);
+  await guest('upi/submit','POST',{...receipt,id:second.id,utr:'112345678901'});
+  await b('admin/review','POST',{id:second.id,decision:'reject'});
+  now+=7*86400000;
+  await guest('session','GET',{},401);
+  await guest('account','POST',other);
+  assert.equal((await a('session')).paid,true);
+  await b('admin/logout','POST');
+  await b('admin/reviews','GET',{},401);
+});

@@ -1,10 +1,10 @@
 // Bump this together with the asset query strings in every HTML entry point.
-const version = '61';
+const version = '62';
 const prefix = 'enpage:' + self.registration.scope + ':';
 const cacheName = prefix + version;
 const pages = ['','features/','how-it-works/','faq/','pricing/','demo/','creator/',
   'dashboard/','signin/','contact/','privacy/','terms/'];
-const files = ['styles.css','makeup.svg','review.css','app.js','platform.js','profile.js','store.js',
+const files = ['footer.css','styles.css','makeup.svg','review.css','app.js','platform.js','profile.js','store.js',
   'qr.js','creator-tools.js','share.js','portfolio.js','dashboard.js','release.js'].map(file => 'assets/'+file+'?v='+version);
 const absolute = path => new URL(path,self.registration.scope).href;
 
