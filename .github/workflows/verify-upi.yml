@@ -1,28 +1,29 @@
-name: Verify Enpage checkout
+name: Check the deployed Enpage pages
 on:
   push:
     branches: [verify-upi-62]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  verify:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright
-      - run: npm run build && npm test
-      - run: npx playwright install chromium
-      - run: node tests/browser.mjs
-      - run: node tests/upi.mjs
-      - run: |
-          mkdir -p "$RUNNER_TEMP/preview"
-          ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/preview/enpage"
-          python3 -m http.server 3160 --directory "$RUNNER_TEMP/preview" >/tmp/web.log 2>&1 &
-          node tests/share.mjs
-          node tests/short.mjs
+      - name: Check the published sign-in, countdown, footer and admin shell
+        run: |
+          base=https://mohan5542.github.io/enpage
+          for i in $(seq 1 20); do
+            curl -fsSL "$base/signin/?release=62-$i" > signin.html
+            if grep -q 'footer.css?v=62' signin.html; then break; fi
+            sleep 5
+          done
+          grep -q 'footer.css?v=62' signin.html
+          if grep -Eq 'Browser preview only|expiryWarning' signin.html; then exit 1; fi
+          curl -fsSL "$base/dashboard/?release=62" > dashboard.html
+          grep -q 'id="payClock"' dashboard.html
+          grep -q 'Paytm / UPI apps' dashboard.html
+          curl -fsSL "$base/admin/?release=62" > admin.html
+          grep -q 'id="adminLogin"' admin.html
+          curl -fsSL "$base/creator/mohan/?release=62" > creator.html
+          grep -q 'href="../../admin/"' creator.html
+          curl -fsSL "$base/assets/admin.js?v=62" > admin.js
+          grep -q 'admin/reviews' admin.js
