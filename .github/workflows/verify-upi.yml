@@ -1,0 +1,22 @@
+name: Verify Enpage checkout
+on:
+  push:
+    branches: [verify-upi-62]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright
+      - run: npm run build && npm test
+      - run: npx playwright install chromium
+      - run: node tests/browser.mjs
+      - run: node tests/upi.mjs

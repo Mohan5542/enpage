@@ -1,3 +1,4 @@
+import {installReviews} from './payments.js';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
@@ -10,7 +11,7 @@ const derive = promisify(scrypt);
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res)).catch(next);
 const cookie = (req,key) => (req.headers.cookie || '').split(/; */).find(v=>v.startsWith(key+'='))?.slice(key.length+1);
 
-export function createApi(file, {payments=null,clock=Date.now}={}) {
+export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
   const week=7*24*60*60*1000;
   const enabled=Boolean(payments?.createCheckout && payments?.onVerified);
   const methods=enabled && Array.isArray(payments.methods)
@@ -69,7 +70,7 @@ export function createApi(file, {payments=null,clock=Date.now}={}) {
     if (req.method !== 'GET') {
       if (req.get('X-Enpage') !== '1' || !req.is('application/json')) return res.sendStatus(403);
       const now = Date.now();
-      const key = req.ip + (req.path === '/account' ? '/account' : '');
+      const key = req.ip + (req.path === '/account' ? '/account' : req.path.startsWith('/admin/') ? '/admin' : '');
       const entry = limits.get(key) || {count:0,end:now+60000};
       if (++entry.count > (req.path === '/account' ? 20 : 120) && entry.end>now) return res.sendStatus(429);
       for (const [ip,row] of limits) if (row.end<=now) limits.delete(ip);
@@ -80,6 +81,7 @@ export function createApi(file, {payments=null,clock=Date.now}={}) {
   });
   router.use(express.json({limit:'6mb'}));
   const options = {httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'};
+  const review=installReviews({router,db,get,run,clock,cookie,options,manual,gateway:enabled});
   router.get('/status',(req,res)=>res.json({ok:true,checkout:enabled}));
   router.post('/account',wrap(async(req,res)=>{
     const {email,password,register,username} = req.body;
@@ -151,28 +153,32 @@ export function createApi(file, {payments=null,clock=Date.now}={}) {
     if (!req.owner) return res.sendStatus(401);
     const row=get('SELECT * FROM access WHERE owner=?',req.owner);
     const page=get('SELECT * FROM pages WHERE owner=?',req.owner);
-    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled,methods,pendingPlan:row.paid===null && row.checkout ? row.plan : null,expires:row.expires,
+    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled||review.enabled,manual:review.enabled,methods:review.enabled?['upi']:methods,
+      serverNow:clock(),reviewPending:!!review.pending(req.owner),
+      pendingPlan:row.paid===null && row.checkout && (enabled||review.pending(req.owner)) ? row.plan : null,expires:row.expires,
       profile:page?.profile?JSON.parse(page.profile):row.setup?JSON.parse(row.setup):null});
   });
   router.post('/checkout',wrap(async(req,res)=>{
     if (!req.owner) return res.sendStatus(401);
-    if (!enabled) return res.sendStatus(503);
+    if (!enabled && !review.enabled) return res.sendStatus(503);
+    if (review.pending(req.owner)) return res.sendStatus(409);
     const {plan,details,method}=req.body;
-    if(methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
+    if(review.enabled ? method!=='upi' : methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
     const page=get('SELECT slug FROM pages WHERE owner=?',req.owner);
     if (!['starter','complete','growth'].includes(plan) || !page?.slug ||
         details?.username!==page.slug || !['name','role','country','headline'].every(key=>
           typeof details[key]==='string' && details[key].trim())) return res.sendStatus(400);
     const setup=JSON.stringify(ProfilePolicy.project(details));
     const current=get('SELECT * FROM access WHERE owner=?',req.owner);
-    if(enabled && current.expires===null && current.paid===null) {
+    if((enabled || review.enabled) && current.expires===null && current.paid===null) {
       current.expires=clock()+week;
       run('UPDATE access SET expires=? WHERE owner=? AND paid IS NULL AND expires IS NULL',current.expires,req.owner);
     }
-    if (current.paid!==null || (current.checkout && current.plan!==plan)) return res.sendStatus(409);
-    const checkout=current.checkout || randomUUID();
+    if (current.paid!==null || (!review.enabled && current.checkout && current.plan!==plan)) return res.sendStatus(409);
+    const checkout=(current.plan===plan && current.checkout) || randomUUID();
     if (!run('UPDATE access SET checkout=?,plan=?,setup=? WHERE owner=? AND paid IS NULL AND expires>?',
         checkout,plan,setup,req.owner,clock()).changes) return res.sendStatus(409);
+    if(review.enabled) return res.json(review.quote(checkout,plan));
     let url;
     try {
       url=new URL(await payments.createCheckout({owner:req.owner,plan,method,checkout,expires:current.expires}));

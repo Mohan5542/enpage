@@ -235,3 +235,27 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 #methodOptions label:has(:disabled),#payPublishBtn:disabled{cursor:not-allowed}
 #payPublishBtn:disabled{background:var(--muted)!important;transform:none}
 #checkoutBox .pay-row{gap:10px}#checkoutBox .pay-row b{white-space:nowrap}#checkoutBox{scroll-margin-top:90px}
+
+#accessNotice:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+#accessNotice small{display:block;margin-top:2px}
+#payClock{font-size:clamp(19px,3vw,25px);color:var(--clay);font-variant-numeric:tabular-nums;white-space:nowrap}
+#upiBox{scroll-margin-top:92px;text-align:center}
+#upiQR svg{display:block;width:min(100%,270px);height:auto;margin:12px auto}
+#upiPayee{display:block}
+#upiBox .ep-field{text-align:left;margin:15px 0}
+#upiBox p,#reviewHold p{line-height:1.6;margin:16px 0}
+#upiLink{margin-top:12px}
+.ep-admin main{padding-block:40px 80px;min-height:75vh}
+.ep-admin h1,.ep-admin h2{font-family:Fraunces,Georgia,serif;margin:12px 0 24px}
+.ep-admin h1{font-size:clamp(30px,5vw,44px)}
+.ep-admin h2{font-size:24px}
+.ep-admin #adminLogin,.ep-admin article{background:var(--paper);padding:clamp(18px,4vw,34px);border:1px solid var(--line);border-radius:22px;overflow-wrap:anywhere}
+.ep-admin #adminLogin{max-width:450px;margin:5vh auto 18px}
+.ep-admin #panel{margin-top:28px}
+.ep-admin #requests{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;margin-top:24px}
+.ep-admin dl{display:grid;grid-template-columns:1fr 2fr;gap:10px;font-size:14px}
+.ep-admin dt{color:var(--muted)}
+.ep-admin dd{margin:0;font-weight:600}
+.ep-admin .btn{margin:12px 6px 12px 0}
+.ep-admin #status{text-align:center}
+.ep-admin [hidden],#accessNotice[hidden],#upiBox[hidden],#payPublishBtn[hidden],#reviewHold[hidden]{display:none!important}
