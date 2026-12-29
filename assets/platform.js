@@ -371,18 +371,20 @@ if ($('authForm')) {
           throw new Error('Google sign-in is currently unavailable in this browser.');
         }
         await fb.signInWithGoogle({
-          selectedPlan: reqPlan,
+          selectedPlan: urlParams.has('plan')?reqPlan:undefined,
           displayName: $('cname')?.value?.trim() || '',
           preferredUsername: newHandle?.value?.trim() || '',
         });
         location.href = siteUrl('dashboard/');
       } catch (err) {
-        if (err && err.code === 'auth/popup-closed-by-user') {
+        if(err?.code==='auth/unauthorized-domain'){
+          showErr('Google sign-in is unavailable on this domain. Sign in with email instead.');
+        } else if (err && err.code === 'auth/popup-closed-by-user') {
           showErr('Google sign-in was cancelled.');
         } else if (err && err.code === 'auth/popup-blocked') {
           showErr('Pop-up was blocked by your browser. Please allow pop-ups and try again.');
         } else {
-          showErr((err && err.message) || 'Unable to sign in with Google. Please retry.');
+          showErr('Unable to sign in with Google. Check your connection or sign in with email.');
         }
       } finally {
         googleBtn.disabled = false;
@@ -485,6 +487,7 @@ if ($('authForm')) {
       location.href = siteUrl('dashboard/');
     } else {
       const user = all[email];
+      if (user?.firebaseUid || user?.serverId) return showErr('Reconnect to sign in to this account.');
       if (!user || (user.digest ? await derivePassword(pass, user.salt) !== user.digest : user.pass !== pass)) {
         return showErr('Wrong email or password. New here? Switch to Create account.');
       }
