@@ -4,6 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>(function(){var m=location.pathname.match(/^\/enpage(\/|$)/);var h=m?"/enpage/":"/";window.__ENPAGE_BASE__=h;var b=document.createElement("base");b.href=h;document.head.appendChild(b);var l=document.createElement("link");l.rel="stylesheet";l.href=h+"assets/styles.css?v=63";document.head.appendChild(l);})();</script>
+<script>
+(function(){
+  const path=location.pathname.slice(window.__ENPAGE_BASE__.length);
+  const match=/^creator\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
+  if(!match||match[1].length>40||match[1]==='mohan')return;
+  const destination=new URL('creator/',document.baseURI);
+  destination.search=location.search;
+  destination.searchParams.set('u',match[1]);
+  destination.hash=location.hash;
+  location.replace(destination.href);
+})();
+</script>
 <title>Page not found — Enpage</title>
 <meta name="description" content="Do you need a website, what the chatbot says, who sees your leads, pricing and cancellation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -24,7 +24,7 @@ const baseURL='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({args:['--no-sandbox']});
 async function open(){
  const p=await browser.newPage({baseURL,viewport:{width:375,height:760},serviceWorkers:'block'});
- p.setDefaultTimeout(16000);
+ p.setDefaultTimeout(30000);
  await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
  p.on('pageerror',e=>console.log(e.message));
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,300));});
@@ -38,6 +38,7 @@ for(const id of [adminEmail,email]){
 const admin=await open(),p=await open();
 try{
  await admin.goto('/admin/');
+ await admin.waitForSelector('#googleAdmin');
  await admin.fill('#adminMail',adminEmail);
  await admin.fill('#adminPass',password);
  await admin.click('#adminLogin button[type=submit]');

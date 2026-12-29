@@ -70,6 +70,8 @@
       records=rows;display();
     }catch(e){
       if(current!==generation)return;
+      if(e.status!==401)console.error('Review loading failed',e.code||e.name,e.message);
+      if(e.status===401 && !login.hidden)return;
       hide(e.status===401?'':e.code==='permission-denied'?'Signed in, but Firestore has not granted admin access. Check the rules for the named database.':'Cannot load accounts. Please retry.');
     }
   }
@@ -81,6 +83,7 @@
       await request('admin/login','POST',{email,password,google});
       await refresh();
     }catch(err){
+      console.error('Admin sign in',err.code||err.status);
       status.textContent=err.status===429?'Too many attempts. Try later.':err.code==='auth/unauthorized-domain'?'Add this site to Firebase Authentication authorized domains.':err.code==='auth/operation-not-allowed'?'Enable this sign-in method in Firebase Authentication.':err.message?.startsWith('Use the')?err.message:'Check your administrator email and password, or continue with Google.';
     }
   }

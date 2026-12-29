@@ -883,6 +883,7 @@ if ($('dashForm')) {
     $('paymentNotice').textContent=manual?'UPI payments are reviewed before activation.':!checkoutEnabled?'UPI is currently unavailable.':pending?
       'Checking payment status. If you have paid, wait for confirmation before trying again.':'After payment is confirmed, Portfolio & orders opens automatically.';
     $('payPublishBtn').disabled=!checkoutEnabled;
+    if(window.enpageFirebaseMode && !checkoutEnabled)$('payPublishBtn').textContent='UPI unavailable';
     if(window.enpageBillingState==='rejected')$('paymentNotice').textContent='The reference could not be verified. Check your receipt or contact support before paying again.';
     if(window.enpageFirebaseMode&&!checkoutEnabled)$('paymentNotice').textContent='UPI verification is not connected yet. Please check back before paying.';
     let startingCheckout=false;
@@ -1211,7 +1212,7 @@ if ($('dashForm')) {
 
     $('saveDraftBtn').onclick=async()=>{
       try {
-        if(await persistDraft(true)) $('saveState').textContent='Draft saved on this device';
+        if(await persistDraft(true)) $('saveState').textContent=window.enpageFirebaseMode?'Saved to your account':'Draft saved on this device';
       } catch { $('saveState').textContent='Could not save. Check browser storage.'; }
     };
     $('wizBackBtn').onclick = () => goStep(state.step - 1);
@@ -1288,7 +1289,7 @@ if ($('dashForm')) {
       }
     };
     $('payPublishBtn').onclick = async () => {
-      if(paid || startingCheckout || !checkoutEnabled) return; 
+      if(paid || startingCheckout || !checkoutEnabled) return;
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
       const notice=$('paymentNotice');
       const method=$('methodOptions').querySelector(':checked').value;
