@@ -2,6 +2,10 @@
 
 Coaching service pages, enquiries and an owner dashboard. GitHub Pages serves the static version.
 
+## Owner setup
+
+From a trusted checkout in Google Cloud Shell, review firestore.rules against the currently deployed rules and run `node scripts/activate.mjs`. The command asks before changing the allowed domain, enabling email/password, preparing the administrator identity and deploying rules. It asks separately about the optional billable scheduled cleanup. Google sign-in additionally requires the Google provider enabled in Firebase Authentication. No admin password belongs in this repository.
+
 ## GitHub Pages with Firebase
 
 The public app uses Firebase Auth and the named Firestore database from firebase-applet-config.json. The Express/SQLite instructions below describe a separate hosting option. Never put an administrator password, service account file or private key in the website.
@@ -10,7 +14,7 @@ The public app uses Firebase Auth and the named Firestore database from firebase
 2. Review firestore.rules and deploy to the named database in firebase.json. From an authorized Firebase CLI session run `firebase deploy --only firestore:rules --project enpage-database`. Check that you selected the named database, not the default. Preserve any unrelated deployed rules.
 3. Visit /enpage/admin/ with the verified administrator email defined in the rules. The first successful account list read initializes paymentSettings/upi. The checkout checks this document before showing a payable QR. No customer UTR can grant access by itself.
 4. Each payment must be reconciled with the bank by the administrator. Review the reference, total and payer before granting permanent account access. A rejected reference can be corrected within the original seven days. No automatic UPI settlement or refunds.
-5. Login activity covers accounts using this integration, starting at the next successful verified sign-in. Authentication-only identities and historical sign-ins are not available through the client SDK. The seven-day Firebase deadline blocks checkout and owner access. A separate trusted scheduled worker is required to purge Auth identities and release their usernames. Never delete users with a pending receipt.
+5. Login activity covers accounts using this integration, starting at the next successful verified sign-in. Authentication-only identities and historical sign-ins are not available through the client SDK. The seven-day Firebase deadline blocks checkout and owner access. The optional expireEnpageDrafts function runs every five minutes on a billing-enabled Firebase project. It covers creator records created after the first successful admin activation of this release. It skips earlier records, the administrator, published pages, paid accounts and pending reviews. Never delete users with a pending receipt.
 
 To test locally with dummy accounts, install playwright, firebase@11.4.0, firebase-tools@14 and esbuild as development tools and run `npx firebase emulators:exec --only auth,firestore --project demo-enpage --config firebase.test.json 'node tests/firebase.mjs'`. This test does not send funds.
 

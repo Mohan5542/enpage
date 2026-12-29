@@ -4,5 +4,16 @@
       "database": "ai-studio-enpage-09163048-da0c-41ed-bb97-b7dc04747ebf",
       "rules": "firestore.rules"
     }
+  ],
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "enpage-expiry",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.log"
+      ]
+    }
   ]
 }

@@ -1,0 +1,59 @@
+name: Verify Enpage checkout
+on:
+  push:
+    branches: [verify-firebase-64]
+permissions:
+  contents: read
+jobs:
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check scripts/activate.mjs && node --check functions/index.js && node tests/expiry.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const config=JSON.parse(fs.readFileSync('firebase-applet-config.json'));
+          const info=await fetch('https://identitytoolkit.googleapis.com/v1/projects?key='+config.apiKey,{headers:{Referer:'https://mohan5542.github.io/enpage/'}});
+          const data=await info.json();
+          console.log("Firebase Auth project",info.status,data.authorizedDomains?.includes('mohan5542.github.io'),data.error?.message);
+          const db=await fetch('https://firestore.googleapis.com/v1/projects/'+config.projectId+'/databases/'+config.firestoreDatabaseId+'/documents/test/connection');
+          const d=await db.json();
+          console.log("Firestore connection check",db.status,d.error?.message?.slice(0,150));
+          JS
+        continue-on-error: true
+      - uses: actions/cache@v4
+        id: deps
+        with:
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+            ~/.cache/firebase
+          key: emulator-enpage-63
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright firebase@11.4.0 firebase-tools@14 esbuild
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: npx firebase setup:emulators:firestore
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+            ~/.cache/firebase
+          key: emulator-enpage-63
+      - run: npx firebase emulators:exec --only auth,firestore --project demo-enpage --config firebase.test.json 'node tests/firebase.mjs'
+      - if: failure()
+        run: grep -Ei 'evaluation error|expression|false for|Caused by|exception' firestore-debug.log | tail -15 || true

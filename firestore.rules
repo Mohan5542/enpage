@@ -23,7 +23,8 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.email_verified == true &&
+        !exists(/databases/$(database)/documents/expiredAccounts/$(request.auth.uid));
     }
 
     function isOwner(uid) {
@@ -308,7 +309,11 @@ service cloud.firestore {
     }
     match /paymentSettings/upi {
       allow get: if isVerifiedUser();
-      allow create, update: if isReviewer() && incoming().keys().hasOnly(['enabled']) && incoming().enabled == true;
+      allow create: if isReviewer() && incoming().keys().hasOnly(['enabled','cleanupFrom']) &&
+        incoming().enabled == true && incoming().cleanupFrom == request.time;
+      allow update: if isReviewer() && !('cleanupFrom' in existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['cleanupFrom']) &&
+        incoming().cleanupFrom == request.time;
     }
 
     match /loginActivity/{uid} {

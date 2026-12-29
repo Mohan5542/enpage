@@ -509,7 +509,8 @@ async function initEnpageFirebase() {
         amount:b?.amount||prices[u.selectedPlan],utr:b?.utr,payer:b?.payer,submitted:b?.submitted.toMillis(),reviewed:b?.reviewed?.toMillis()};
     });
     const ready=await getDocFromServer(settings);
-    if(!ready.exists())await setDoc(settings,{enabled:true});
+    if(!ready.exists())await setDoc(settings,{enabled:true,cleanupFrom:serverTimestamp()});
+    else if(!ready.data().cleanupFrom)await updateDoc(settings,{cleanupFrom:serverTimestamp()});
     return {rows:rows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created))};
   }
 
