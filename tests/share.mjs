@@ -11,6 +11,9 @@ page.on('pageerror',error=>{console.error(error);errors.push(error.message)});
 await context.route('**/*',r=>r.request().url().startsWith(baseURL)?r.continue():r.abort());
 try{
   await page.goto('/enpage/signin/#up');
+  assert.equal(await page.isVisible('#localInfo'),false);
+  assert.equal(await page.locator('#expiryWarning').count(),0);
+  assert.equal(await page.locator('.ep-admin-link').getAttribute('href'),'../admin/');
   await page.fill('#cname','Test Studio');
   await page.fill('#signupUsername','test-studio');
   await page.fill('#email','test@example.test');
@@ -40,7 +43,7 @@ try{
   await page.waitForSelector('#step5');
   assert.equal(await page.isVisible('#saveDraftBtn'),false);
   assert.equal(await page.isDisabled('#payPublishBtn'),true);
-  assert.equal(await page.locator('#methodOptions input:disabled').count(),3);
+  assert.equal(await page.locator('#methodOptions input:disabled').count(),2);
   await page.setViewportSize({width:375,height:760});
   await page.click('[data-plan-pick=starter]');
   await page.locator('#checkoutBox').screenshot({path:'/tmp/checkout61.png'});
@@ -57,7 +60,10 @@ try{
   assert.equal(await page.locator('#epShare').count(),0);
   assert.equal(await page.isVisible('#liveWorkspace'),false);
   assert.equal(await page.inputValue('#headline'),'My custom headline');
-  assert.match(await page.innerText('#accessNotice'),/deleted on/);
+  assert.match(await page.innerText('#accessNotice'),/deleted when/);
+  assert.match(await page.innerText('#payClock'),/^[67]d \d\d:\d\d:\d\d$/);
+  const before=await page.innerText('#payClock');
+  await page.waitForFunction(previous=>document.querySelector('#payClock').textContent!==previous,before);
   await page.evaluate(()=>{
     const users=JSON.parse(localStorage.enpage_users);
     users['test@example.test'].localRegistration-=7*86400000;
