@@ -1,0 +1,10 @@
+.env
+.env.*
+.enpage.sqlite*
+.aistudio
+.github
+bun.lock
+dist
+functions
+node_modules
+tests
