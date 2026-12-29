@@ -275,6 +275,77 @@ async function initEnpageFirebase() {
     setLocalJson('enpage_session', email);
   }
 
+  const ADMIN_EMAILS = ['saimohan5942@gmail.com', 'saimohan5542@gmail.com'];
+  const isAdminEmail = (value) => ADMIN_EMAILS.includes(String(value || '').trim().toLowerCase());
+
+  function clearLocalAccountCache(email, slug) {
+    try {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const usersMap = getLocalJson('enpage_users', {});
+      const targetSlug = slug || usersMap[cleanEmail]?.details?.username || '';
+      if (cleanEmail && usersMap[cleanEmail]) {
+        delete usersMap[cleanEmail];
+        setLocalJson('enpage_users', usersMap);
+      }
+      if (targetSlug) {
+        for (const mapKey of ['enpage_pages', 'enpage_orders_v2', 'enpage_analytics_v2']) {
+          const map = getLocalJson(mapKey, {});
+          if (Object.hasOwn(map, targetSlug)) {
+            delete map[targetSlug];
+            setLocalJson(mapKey, map);
+          }
+        }
+      }
+      if (getLocalJson('enpage_session', null) === cleanEmail) {
+        localStorage.removeItem('enpage_session');
+      }
+    } catch {}
+  }
+
+  async function purgeFirebaseUserDocs(uid, slug, receiptState) {
+    const cleanSlug = slugify(slug);
+    if (cleanSlug) {
+      try {
+        const cSnap = await getDoc(doc(db, 'creators', cleanSlug));
+        if (cSnap.exists() && cSnap.data().ownerUid === uid && !cSnap.data().published) {
+          await deleteDoc(doc(db, 'creators', cleanSlug));
+        }
+      } catch {}
+      await deleteDoc(doc(db, 'users', uid, 'drafts', cleanSlug)).catch(() => {});
+    }
+    if (receiptState === 'rejected') {
+      await deleteDoc(doc(db, 'manualPayments', uid)).catch(() => {});
+    }
+    await deleteDoc(doc(db, 'loginActivity', uid)).catch(() => {});
+    await deleteDoc(doc(db, 'users', uid)).catch(() => {});
+    await setDoc(doc(db, 'expiredAccounts', uid), { at: serverTimestamp() }).catch(() => {});
+  }
+
+  async function expireOwnAccount(firebaseUser, slug) {
+    if (!firebaseUser || !firebaseUser.uid) return false;
+    const uid = firebaseUser.uid;
+    const email = String(firebaseUser.email || '').trim().toLowerCase();
+    if (isAdminEmail(email)) return false;
+    let receiptState = 'unpaid';
+    try {
+      const billSnap = await getDocFromServer(doc(db, 'manualPayments', uid));
+      receiptState = billSnap.data()?.state || 'unpaid';
+    } catch {}
+    if (receiptState === 'approved' || receiptState === 'pending') return false;
+    await purgeFirebaseUserDocs(uid, slug, receiptState);
+    clearLocalAccountCache(email, slug);
+    try {
+      if (auth.currentUser && auth.currentUser.uid === uid && typeof firebaseUser.delete === 'function') {
+        await firebaseUser.delete();
+      } else {
+        await fbSignOut(auth);
+      }
+    } catch {
+      await fbSignOut(auth).catch(() => {});
+    }
+    return true;
+  }
+
   async function ensureUserAndCreator(firebaseUser, options = {}) {
     if (!firebaseUser || !firebaseUser.uid) return null;
     const uid = firebaseUser.uid;
@@ -286,6 +357,14 @@ async function initEnpageFirebase() {
     try {
       userSnap = await getDoc(userRef);
     } catch (err) {
+      if (err?.code === 'permission-denied' && !isAdminEmail(email)) {
+        const exp = await getDocFromServer(doc(db, 'expiredAccounts', uid)).catch(() => null);
+        if (exp?.exists()) {
+          clearLocalAccountCache(email);
+          try { await firebaseUser.delete(); } catch { await fbSignOut(auth).catch(() => {}); }
+          throw Object.assign(new Error('Your seven-day setup period ended. The unpaid account was removed.'), { code: 'enpage/account-expired' });
+        }
+      }
       handleFirestoreError(err, OperationType.GET, `users/${uid}`);
     }
 
@@ -294,6 +373,18 @@ async function initEnpageFirebase() {
     if (userSnap.exists()) {
       userDoc = userSnap.data();
       slug = slugify(userDoc.username || options.preferredUsername || firebaseUser.displayName || email.split('@')[0]) || 'creator';
+      const createdMs = userDoc.createdAt?.toMillis?.();
+      if (!isAdminEmail(email) && Number.isFinite(createdMs) && createdMs + 604800000 <= Date.now()) {
+        let state = 'unpaid';
+        try {
+          const billSnap = await getDocFromServer(billRef(uid));
+          state = billSnap.data()?.state || 'unpaid';
+        } catch {}
+        if (state === 'unpaid' || state === 'rejected') {
+          await expireOwnAccount(firebaseUser, slug);
+          throw Object.assign(new Error('Your seven-day setup period ended. The unpaid account was removed.'), { code: 'enpage/account-expired' });
+        }
+      }
       if (options.selectedPlan && ['starter', 'complete', 'growth'].includes(options.selectedPlan) && options.selectedPlan !== userDoc.selectedPlan) {
         try {
           await updateDoc(userRef, {
@@ -412,13 +503,14 @@ async function initEnpageFirebase() {
   const prices={starter:19160,complete:46040,growth:83840};
   const settings=doc(db,'paymentSettings','upi');
   async function emailLogin(email,password,options){
-    const key='ep-registration:'+email;
+    const normalizedEmail=String(email||'').trim().toLowerCase();
+    const key='ep-registration:'+normalizedEmail;
     let result;
     if(options){
-      if(email===adminMail) throw Error('Use the admin sign-in page.');
-      result=await authMod.createUserWithEmailAndPassword(auth,email,password);
+      if(isAdminEmail(normalizedEmail)) throw Error('Use the admin sign-in page.');
+      result=await authMod.createUserWithEmailAndPassword(auth,normalizedEmail,password);
       setLocalJson(key,options);
-    }else result=await authMod.signInWithEmailAndPassword(auth,email,password);
+    }else result=await authMod.signInWithEmailAndPassword(auth,normalizedEmail,password);
     if(!result.user.emailVerified){
       try{await authMod.sendEmailVerification(result.user);}
       finally{await signOut();}
@@ -429,11 +521,18 @@ async function initEnpageFirebase() {
     return profile;
   }
   async function accountState(user){
-    const [record,bill,setting]=await Promise.all([
-      getDocFromServer(doc(db,'users',user.uid)),getDocFromServer(billRef(user.uid)),getDocFromServer(settings)
+    const [record,bill]=await Promise.all([
+      getDocFromServer(doc(db,'users',user.uid)),getDocFromServer(billRef(user.uid))
     ]);
+    let settingData=null;
+    try{
+      const setting=await getDocFromServer(settings);
+      if(setting.exists()) settingData=setting.data();
+    }catch{}
     const state=bill.data()?.state || 'unpaid';
-    return {state,expires:record.data().createdAt.toMillis()+604800000,ready:setting.data()?.enabled===true};
+    const ready=settingData ? settingData.enabled===true : true;
+    const createdMs=record.exists() && record.data().createdAt?.toMillis ? record.data().createdAt.toMillis() : Date.now();
+    return {state,expires:createdMs+604800000,ready};
   }
   async function quote(plan){
     const user=auth.currentUser;
@@ -467,22 +566,26 @@ async function initEnpageFirebase() {
   async function reviewer(action,data={}){
     await waitForAuth();
     if(action==='logout')return fbSignOut(auth);
-    if(action==='reset')return authMod.sendPasswordResetEmail(auth,adminMail);
+    if(action==='reset'){
+      const target=isAdminEmail(data.email)?data.email.trim().toLowerCase():adminMail;
+      return authMod.sendPasswordResetEmail(auth,target);
+    }
     if(action==='login'){
       if(data.google) await signInWithPopup(auth,googleProvider);
       else {
-        if(data.email.trim().toLowerCase()!==adminMail) throw Error('Use the administrator account.');
-        await authMod.signInWithEmailAndPassword(auth,adminMail,data.password);
+        const loginEmail=String(data.email||'').trim().toLowerCase();
+        if(!isAdminEmail(loginEmail)) throw Error('Use the administrator account.');
+        await authMod.signInWithEmailAndPassword(auth,loginEmail,data.password);
       }
     }
     const current=auth.currentUser;
     if(!current)throw Object.assign(Error('Sign in'),{status:401});
-    if(current.email!==adminMail || !current.emailVerified){
-      if(current.email===adminMail)await authMod.sendEmailVerification(current).catch(()=>{});
+    if(!isAdminEmail(current.email) || !current.emailVerified){
+      if(isAdminEmail(current.email))await authMod.sendEmailVerification(current).catch(()=>{});
       await fbSignOut(auth);
-      throw Error('Use the verified administrator email or sign in with Google.');
+      throw Error('Use an authorized administrator email or sign in with Google.');
     }
-    if(action==='login')return;
+    if(action==='login')return {ok:true,email:current.email,idToken:await current.getIdToken()};
     if(action==='review'){
       return fsMod.runTransaction(db,async tx=>{
         const ref=billRef(data.id),snap=await tx.get(ref);
@@ -490,7 +593,7 @@ async function initEnpageFirebase() {
         tx.update(ref,{state:data.decision==='approve'?'approved':'rejected',reviewed:serverTimestamp()});
       });
     }
-    if(action!=='reviews')throw Error('Invalid action');
+    if(action!=='reviews' && action!=='purge')throw Error('Invalid action');
     const [people,bills,logins,claims]=await Promise.all(['users','manualPayments','loginActivity','upiClaims'].map(path=>fsMod.getDocsFromServer(collection(db,path))));
     const byUid=new Map(bills.docs.map(d=>[d.id,d.data()]));
     const activity=new Map(logins.docs.map(d=>[d.id,d.data()]));
@@ -499,15 +602,32 @@ async function initEnpageFirebase() {
       const item=claim.data();
       if(byUid.get(item.uid)?.utr===claim.id)continue;
       if(!history.has(item.uid))history.set(item.uid,[]);
-      history.get(item.uid).push({utr:claim.id,plan:item.plan,amount:item.amount,submitted:item.submitted?.toMillis()});
+      history.get(item.uid).push({utr:claim.id,plan:item.plan,amount:item.amount,submitted:item.submitted?.toMillis?.()});
     }
-    const rows=people.docs.map(d=>{
+    const now=Date.now();
+    const activeRows=[];
+    let purgedCount=0;
+    for(const d of people.docs){
       const u=d.data(),b=byUid.get(d.id),login=activity.get(d.id);
-      return {id:d.id,history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
-        created:u.createdAt.toMillis(),last:login?.lastLogin?.toMillis(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
-        state:b?.state||(Date.now()>=u.createdAt.toMillis()+604800000?'expired':'unpaid'),
-        amount:b?.amount||prices[u.selectedPlan],utr:b?.utr,payer:b?.payer,submitted:b?.submitted.toMillis(),reviewed:b?.reviewed?.toMillis()};
-    });
+      const createdMs=u.createdAt?.toMillis?.()||now;
+      const expired=!isAdminEmail(u.email) && createdMs+604800000<=now && (!b || b.state==='rejected');
+      if(expired){
+        try{
+          const pub=u.username?await getDocFromServer(doc(db,'creators',u.username)).catch(()=>null):null;
+          if(!pub?.exists() || !pub.data().published){
+            await purgeFirebaseUserDocs(d.id,u.username,b?.state||'unpaid');
+            purgedCount++;
+            continue;
+          }
+        }catch{}
+      }
+      activeRows.push({
+        id:d.id,source:'firebase',history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
+        created:createdMs,last:login?.lastLogin?.toMillis?.(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
+        state:b?.state||(createdMs+604800000<=now?'expired':'unpaid'),
+        amount:b?.amount||prices[u.selectedPlan]||prices.complete,utr:b?.utr,payer:b?.payer,submitted:b?.submitted?.toMillis?.(),reviewed:b?.reviewed?.toMillis?.()
+      });
+    }
     const ready=await getDocFromServer(settings);
     // Keep the review queue usable during a staged rules rollout.
     if(!ready.exists()){
@@ -516,11 +636,15 @@ async function initEnpageFirebase() {
         if(error.code!=='permission-denied')throw error;
         if(!(await getDocFromServer(settings)).exists())await setDoc(settings,{enabled:true});
       }
-    }else if(!ready.data().cleanupFrom){
-      try{await updateDoc(settings,{cleanupFrom:serverTimestamp()});}
+    }else if(!ready.data().cleanupFrom || ready.data().enabled!==true){
+      const patch={};
+      if(!ready.data().cleanupFrom) patch.cleanupFrom=serverTimestamp();
+      if(ready.data().enabled!==true) patch.enabled=true;
+      try{await updateDoc(settings,patch);}
       catch(error){if(error.code!=='permission-denied')throw error;}
     }
-    return {rows:rows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created))};
+    if(action==='purge')return {ok:true,removed:purgedCount};
+    return {rows:activeRows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created)),removed:purgedCount};
   }
 
   async function signInWithGoogle(options = {}) {
@@ -1172,6 +1296,10 @@ async function initEnpageFirebase() {
     waitForAuth,
     ensureUserAndCreator,
     signInWithGoogle,emailLogin,accountState,quote,receipt,reviewer,watchPayment,watchAdmin,
+    expireOwnAccount,
+    clearLocalAccountCache,
+    isAdminEmail,
+    getIdToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(''),
     resetEmail:email=>authMod.sendPasswordResetEmail(auth,email),
     signOut,
     getCreatorForOwner,

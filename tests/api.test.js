@@ -191,3 +191,87 @@ test('manual UPI review gates access, preserves timely submissions and releases 
   await b('admin/logout','POST');
   await b('admin/reviews','GET',{},401);
 });
+
+test('multi-admin login, Google ID token login/reset, and 7-day PII receipt purge',async t=>{
+  const app=express();
+  let now=Date.now();
+  const api=createApi(':memory:',{clock:()=>now,manual:{
+    email:'saimohan5942@gmail.com',
+    emails:['saimohan5942@gmail.com','saimohan5542@gmail.com'],
+    password:'TestPass9',
+    vpa:'test@bank',
+    payee:'Test Payee',
+    firebaseProjectId:'enpage-database',
+    verifyIdToken:async tok=>{
+      if(tok==='admin2-google') return {uid:'g2',email:'saimohan5542@gmail.com',emailVerified:true};
+      if(tok==='unverified-admin') return {uid:'g2',email:'saimohan5542@gmail.com',emailVerified:false};
+      if(tok==='stranger') return {uid:'g3',email:'other@example.test',emailVerified:true};
+      return null;
+    }
+  }});
+  app.use('/api',api);
+  t.after(()=>api.close());
+  const server=app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+  function browser(){
+    const jar=new Map();
+    return async(path,method='GET',body={},status=200)=>{
+      const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+        method,headers:{'X-Enpage':'1','content-type':'application/json',cookie:[...jar.values()].join('; ')},
+        body:method==='GET'?undefined:JSON.stringify(body)
+      });
+      for(const line of res.headers.getSetCookie()) jar.set(line.split('=')[0],line.split(';')[0]);
+      assert.equal(res.status,status,method+' '+path);
+      return status===200?res.json():null;
+    };
+  }
+  const admin1=browser(),admin2=browser(),guest=browser();
+  const st=await guest('status');
+  assert.equal(st.checkout,true);
+  assert.equal(st.manual,true);
+
+  const httpsLoginRes=await fetch('http://127.0.0.1:'+server.address().port+'/api/admin/login',{
+    method:'POST',
+    headers:{'X-Enpage':'1','content-type':'application/json','origin':'https://preview.example.run.app'},
+    body:JSON.stringify({email:'saimohan5942@gmail.com',password:'TestPass9'})
+  });
+  assert.equal(httpsLoginRes.status,200);
+  const httpsCookie=httpsLoginRes.headers.getSetCookie().join('; ');
+  assert.match(httpsCookie,/HttpOnly/i);
+  assert.match(httpsCookie,/Secure/i);
+  assert.match(httpsCookie,/SameSite=None/i);
+  assert.match(httpsCookie,/Partitioned/i);
+
+  await admin1('admin/login','POST',{email:'saimohan5942@gmail.com',password:'TestPass9'});
+  assert.equal((await admin1('admin/session')).email,'saimohan5942@gmail.com');
+
+  await admin2('admin/login','POST',{google:true,idToken:'unverified-admin'},401);
+  await admin2('admin/login','POST',{google:true,idToken:'stranger'},401);
+  await admin2('admin/login','POST',{google:true,idToken:'admin2-google'});
+  assert.equal((await admin2('admin/session')).email,'saimohan5542@gmail.com');
+
+  await admin2('admin/reset','POST',{email:'saimohan5942@gmail.com',newPassword:'UpdatedPass12',idToken:'admin2-google'});
+  await admin1('admin/logout','POST');
+  await admin1('admin/login','POST',{email:'saimohan5942@gmail.com',password:'TestPass9'},401);
+  await admin1('admin/login','POST',{email:'saimohan5942@gmail.com',password:'UpdatedPass12'});
+
+  const userSignup={email:'expireme@example.test',username:'expireme',password:'test-user-pass',register:true};
+  const details={username:'expireme',name:'Expire Me',role:'Teacher',country:'IN',headline:'Lessons'};
+  await guest('account','POST',userSignup);
+  const quote=await guest('checkout','POST',{plan:'starter',method:'upi',details});
+  await guest('upi/submit','POST',{id:quote.id,name:'Expire Me',phone:'+91 9876543210',utr:'999888777666'});
+  await admin2('admin/review','POST',{id:quote.id,decision:'reject'});
+
+  now+=7*86400000;
+  const purged=await admin2('admin/purge','POST',{});
+  assert.equal(purged.removed,1);
+  const {rows}=await admin2('admin/reviews');
+  assert.equal(rows.some(r=>r.email==='expireme@example.test'),false);
+
+  const fresh=browser();
+  await fresh('account','POST',{...userSignup,email:'reuse@example.test',username:'reusecheck'});
+  const q2=await fresh('checkout','POST',{plan:'starter',method:'upi',details:{...details,username:'reusecheck'}});
+  await fresh('upi/submit','POST',{id:q2.id,name:'Reuse',phone:'+91 9876543210',utr:'999888777666'},409);
+});
+

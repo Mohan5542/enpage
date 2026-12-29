@@ -1,10 +1,10 @@
 'use strict';
 const week=7*86400000;
-const owner='saimohan5942@gmail.com';
+const owners=new Set(['saimohan5942@gmail.com','saimohan5542@gmail.com']);
 function eligible(account,receipt,start,now){
   const created=account?.createdAt?.toMillis?.();
   return Number.isFinite(start) && Number.isFinite(created) && created>=start && created+week<=now &&
-    account.role==='creator' && typeof account.email==='string' && account.email.toLowerCase()!==owner &&
+    account.role==='creator' && typeof account.email==='string' && !owners.has(account.email.toLowerCase()) &&
     (!receipt || receipt.state==='rejected');
 }
 async function sweep(db,auth,now=Date.now()){
@@ -19,9 +19,11 @@ async function sweep(db,auth,now=Date.now()){
     const bill=db.doc('manualPayments/'+uid);
     const pointers=await db.collection('creators').where('ownerUid','==',uid).get();
     if(pointers.docs.some(p=>p.data().published))continue;
+    let deleteRejectedBill=false;
     const canRemove=await db.runTransaction(async tx=>{
       const [current,payment]=await tx.getAll(snap.ref,bill);
       if(!eligible(current.data(),payment.data(),start,now))return false;
+      deleteRejectedBill=payment.exists && payment.data()?.state==='rejected';
       tx.set(db.doc('expiredAccounts/'+uid),{at:new Date(now)});
       return true;
     });
@@ -33,7 +35,8 @@ async function sweep(db,auth,now=Date.now()){
         if(p.data()?.ownerUid===uid && !p.data().published)tx.delete(pointer.ref);
       });
     }
-    await db.doc('loginActivity/'+uid).delete();
+    if(deleteRejectedBill)await bill.delete().catch(()=>{});
+    await db.doc('loginActivity/'+uid).delete().catch(()=>{});
     await db.recursiveDelete(snap.ref);
     removed++;
   }

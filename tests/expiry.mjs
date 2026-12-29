@@ -8,4 +8,5 @@ assert.equal(eligible(user,null,start+1,now),false);
 assert.equal(eligible(user,{state:'rejected'},start,now),true);
 for(const state of ['pending','approved','unknown'])assert.equal(eligible(user,{state},start,now),false);
 assert.equal(eligible({...user,email:'saimohan5942@gmail.com'},null,start,now),false);
+assert.equal(eligible({...user,email:'saimohan5542@gmail.com'},null,start,now),false);
 console.log('Expiry boundary and protected accounts passed');

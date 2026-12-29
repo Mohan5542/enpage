@@ -8,28 +8,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=64">
+<link rel="stylesheet" href="../assets/styles.css?v=65">
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="../assets/review.css?v=64">
-<script src="../assets/release.js?v=64" defer></script>
-<link rel="stylesheet" href="../assets/footer.css?v=64">
+<link rel="stylesheet" href="../assets/review.css?v=65">
+<script src="../assets/release.js?v=65" defer></script>
+<link rel="stylesheet" href="../assets/footer.css?v=65">
 </head>
 <body class="ep-admin">
 <main class="wrap">
 <a class="logo notranslate" href="../">En<span>page</span></a>
 <form id="adminLogin" class="ep-auth-form">
 <div class="kicker">Administrator</div><h1>Sign in</h1>
-<div class="ep-field"><label for="adminMail">Email</label><input id="adminMail" type="email" autocomplete="username" required></div>
-<div class="ep-field"><label for="adminPass">Password</label><input id="adminPass" type="password" autocomplete="current-password" required></div>
-<button class="btn btn-clay" type="submit">Sign in</button>
-<div id="firebaseAdmin" hidden><button type="button" class="btn btn-ghost" id="googleAdmin">Continue with Google</button><button type="button" class="btn btn-ghost" id="resetAdmin">Set or reset password</button></div>
+<div class="ep-field"><label for="adminMail">Email</label><input id="adminMail" type="email" autocomplete="username" placeholder="saimohan5942@gmail.com" required></div>
+<div class="ep-field"><label for="adminPass">Password</label><div class="pass-wrap"><input id="adminPass" type="password" autocomplete="current-password" required><button type="button" class="eye-btn" id="adminEyeBtn" data-toggle-pass="adminPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
+<button class="btn btn-clay" id="adminSignInBtn" type="submit">Sign in</button>
+<div id="firebaseAdmin"><button type="button" class="btn btn-ghost" id="googleAdmin">Continue with Google</button><button type="button" class="btn btn-ghost" id="resetAdmin">Set or reset password</button></div>
 </form>
-<section id="panel" hidden><div class="kicker">Administrator</div><h1>Accounts &amp; payments</h1><p id="totals"></p>
+<p role="status" id="status">Checking access…</p>
+<section id="resetBox" class="ep-auth-form" hidden>
+<div class="kicker">Password reset</div><h2>Reset admin password</h2>
+<p>Sign in with an authorized administrator Google account (saimohan5942@gmail.com or saimohan5542@gmail.com) to set a new server password, or request a Firebase password reset email.</p>
+<div class="ep-field"><label for="resetMail">Administrator email</label><input id="resetMail" type="email" autocomplete="email" placeholder="saimohan5942@gmail.com"></div>
+<div class="ep-field"><label for="resetNewPass">New password (8+ characters)</label><div class="pass-wrap"><input id="resetNewPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="resetNewPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
+<div class="ep-field"><label for="resetConfirmPass">Confirm new password</label><div class="pass-wrap"><input id="resetConfirmPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="resetConfirmPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
+<button type="button" class="btn btn-clay" id="resetGoogleBtn">Verify via Google &amp; update password</button>
+<button type="button" class="btn btn-ghost" id="resetEmailBtn">Send Firebase reset email</button>
+<button type="button" class="btn btn-ghost" id="resetCancelBtn">Cancel</button>
+</section>
+<section id="panel" hidden><div class="kicker">Administrator</div><h1>Accounts &amp; payments</h1><p id="adminWho"></p><p id="totals"></p>
+<div id="linkGoogleWrap" class="ep-access" hidden><span>Connect your authorized Google account (saimohan5942@gmail.com or saimohan5542@gmail.com) to also review and purge Firebase accounts.</span> <button id="linkGoogleBtn" type="button" class="btn btn-ghost">Continue with Google</button></div>
 <div class="account-filter"><input type="search" id="findUser" aria-label="Find account" placeholder="Name, email, mobile or UTR"><select id="paymentFilter" aria-label="Payment status"><option value="">All accounts</option><option>pending</option><option>approved</option><option>unpaid</option><option>rejected</option><option>expired</option></select></div>
-<button id="refresh" class="btn btn-ghost">Refresh</button> <button id="exit" class="btn btn-ghost">Sign out</button>
+<button id="refresh" type="button" class="btn btn-ghost">Refresh</button> <button id="purgeExpiredBtn" type="button" class="btn btn-ghost">Delete expired unpaid accounts</button> <button id="toggleChangePass" type="button" class="btn btn-ghost">Change admin password</button> <button id="exit" type="button" class="btn btn-ghost">Sign out</button>
+<section id="changePassBox" class="ep-access ep-auth-form" hidden>
+<div class="ep-field"><label for="cpNewPass">New password (8+ characters)</label><div class="pass-wrap"><input id="cpNewPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="cpNewPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
+<div class="ep-field"><label for="cpConfirmPass">Confirm new password</label><div class="pass-wrap"><input id="cpConfirmPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="cpConfirmPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
+<button id="cpSaveBtn" type="button" class="btn btn-clay">Save new password</button> <button id="cpCancelBtn" type="button" class="btn btn-ghost">Cancel</button>
+</section>
 <p>Check the UTR, amount and payer against your bank statement before approving.</p>
 <div id="requests"></div></section>
-<p role="status" id="status">Checking access…</p>
 <details id="adminSetup" hidden><summary>First-time Firebase setup</summary>
 <p>Open Google Cloud Shell as the Firebase project owner. Review the changes, then run the command in the Enpage folder.</p>
 <a href="https://shell.cloud.google.com/cloudshell/open?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2FMohan5542%2Fenpage.git&amp;project=enpage-database" target="_blank" rel="noopener">Open Cloud Shell ↗</a>
@@ -56,7 +72,7 @@
     <div class="ep-foot-end"><div><a class="ep-admin-link" href="../admin/" aria-label="Admin sign in">©</a> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=64"></script>
-<script type="module" src="../assets/firebase-db.js?v=64"></script>
-<script type="module" src="../assets/admin.js?v=64"></script>
+<script src="../assets/profile.js?v=65"></script>
+<script type="module" src="../assets/firebase-db.js?v=65"></script>
+<script type="module" src="../assets/admin.js?v=65"></script>
 </body></html>

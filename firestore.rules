@@ -264,14 +264,28 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    function isProtectedEmail(email) {
+      return email in ['saimohan5942@gmail.com', 'saimohan5542@gmail.com'];
+    }
     function isReviewer() {
-      return isVerifiedUser() && request.auth.token.email == 'saimohan5942@gmail.com';
+      return isVerifiedUser() && request.auth.token.email is string &&
+        isProtectedEmail(request.auth.token.email.lower());
     }
     function paid(uid) {
       return get(/databases/$(database)/documents/manualPayments/$(uid)).data.state == 'approved';
     }
     function timely(uid) {
       return request.time < get(/databases/$(database)/documents/users/$(uid)).data.createdAt + duration.value(7, 'd');
+    }
+    function isUnpaidOrRejected(uid) {
+      return !exists(/databases/$(database)/documents/manualPayments/$(uid)) ||
+        get(/databases/$(database)/documents/manualPayments/$(uid)).data.state == 'rejected';
+    }
+    function isExpiredUnpaidUser(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+        !isProtectedEmail(get(/databases/$(database)/documents/users/$(uid)).data.email.lower()) &&
+        get(/databases/$(database)/documents/users/$(uid)).data.createdAt + duration.value(7, 'd') <= request.time &&
+        isUnpaidOrRejected(uid);
     }
     function validReceipt(uid, d) {
       let owner = get(/databases/$(database)/documents/users/$(uid)).data;
@@ -297,6 +311,7 @@ service cloud.firestore {
         (isReviewer() && existing().state == 'pending' && request.auth.uid != uid
          && incoming().state in ['approved','rejected'] && incoming().reviewed == request.time
          && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed']));
+      allow delete: if (isReviewer() || isOwner(uid)) && existing().state == 'rejected' && isExpiredUnpaidUser(uid);
     }
     match /upiClaims/{utr} {
       allow read: if isReviewer();
@@ -306,14 +321,30 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.utr == utr &&
         getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.plan == incoming().plan &&
         getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.amount == incoming().amount;
+      allow update, delete: if false;
     }
     match /paymentSettings/upi {
       allow get: if isVerifiedUser();
+      allow list, delete: if false;
       allow create: if isReviewer() && incoming().keys().hasOnly(['enabled','cleanupFrom']) &&
         incoming().enabled == true && incoming().cleanupFrom == request.time;
-      allow update: if isReviewer() && !('cleanupFrom' in existing()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['cleanupFrom']) &&
-        incoming().cleanupFrom == request.time;
+      allow update: if isReviewer() && incoming().keys().hasOnly(['enabled','cleanupFrom']) &&
+        incoming().enabled == true &&
+        (('cleanupFrom' in existing() && incoming().cleanupFrom == existing().cleanupFrom) ||
+         (!('cleanupFrom' in existing()) && incoming().cleanupFrom == request.time));
+    }
+
+    match /expiredAccounts/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isReviewer());
+      allow list: if isReviewer();
+      allow create, update: if isValidId(uid) &&
+        incoming().keys().hasOnly(['at']) &&
+        incoming().at == request.time &&
+        (isReviewer() || (
+          isSignedIn() && request.auth.token.email_verified == true && request.auth.uid == uid &&
+          ((!exists(/databases/$(database)/documents/users/$(uid)) && isUnpaidOrRejected(uid)) || isExpiredUnpaidUser(uid))
+        ));
+      allow delete: if isReviewer();
     }
 
     match /loginActivity/{uid} {
@@ -325,6 +356,7 @@ service cloud.firestore {
         ((incoming().authTime == request.auth.token.auth_time &&
           incoming().provider == request.auth.token.firebase.sign_in_provider && incoming().lastLogin == request.time)
          || (resource != null && incoming().diff(existing()).affectedKeys().hasOnly(['phone','address'])));
+      allow delete: if isOwner(uid) || (isReviewer() && isExpiredUnpaidUser(uid));
     }
     // Private creator user accounts
     match /users/{uid} {
@@ -342,12 +374,12 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
         );
-      allow delete: if false;
+      allow delete: if isValidId(uid) && (isOwner(uid) || isReviewer()) && isExpiredUnpaidUser(uid);
 
       // Private working draft per creator handle
       match /drafts/{slug} {
         allow get: if isValidId(uid) && isValidSlug(slug) && isOwner(uid);
-        allow list: if isValidId(uid) && isOwner(uid);
+        allow list: if isValidId(uid) && (isOwner(uid) || (isReviewer() && isExpiredUnpaidUser(uid)));
         allow create: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
           isValidCreatorDraft(incoming(), uid, slug) &&
           incoming().createdAt == request.time &&
@@ -358,7 +390,7 @@ service cloud.firestore {
           incoming().username == existing().username &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time;
-        allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
+        allow delete: if isValidId(uid) && isValidSlug(slug) && (isOwner(uid) || (isReviewer() && isExpiredUnpaidUser(uid)));
       }
     }
 
@@ -367,7 +399,8 @@ service cloud.firestore {
       allow get: if isValidSlug(slug) && (
         resource == null ||
         existing().published == true ||
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid) ||
+        isReviewer()
       );
       allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
       allow create: if isVerifiedUser() && isValidSlug(slug) &&
@@ -381,7 +414,10 @@ service cloud.firestore {
         incoming().slug == existing().slug &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
-      allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+      allow delete: if isValidSlug(slug) && (
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid) ||
+        (isReviewer() && existing().published == false && isExpiredUnpaidUser(existing().ownerUid))
+      );
 
       // Private visitor leads subcollection
       match /leads/{leadId} {

@@ -536,6 +536,71 @@
         }
       },
       "required": ["ok"]
+    },
+    "ManualPayment": {
+      "title": "ManualPayment",
+      "description": "UPI payment receipt submitted by a creator for administrator verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "plan": { "type": "string", "enum": ["starter", "complete", "growth"] },
+        "amount": { "type": "number" },
+        "state": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "utr": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 200 },
+        "payer": { "type": "string", "maxLength": 140 },
+        "submitted": { "type": "string", "format": "date-time" },
+        "reviewed": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "slug", "email", "plan", "amount", "state", "utr", "name", "phone", "payer", "submitted"]
+    },
+    "UpiClaim": {
+      "title": "UpiClaim",
+      "description": "Immutable uniqueness claim preventing reuse of a 12-digit UPI transaction reference.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "plan": { "type": "string", "enum": ["starter", "complete", "growth"] },
+        "amount": { "type": "number" },
+        "submitted": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "plan", "amount", "submitted"]
+    },
+    "PaymentSetting": {
+      "title": "PaymentSetting",
+      "description": "UPI payment availability and expiry sweep marker managed by reviewers.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "cleanupFrom": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled"]
+    },
+    "LoginActivity": {
+      "title": "LoginActivity",
+      "description": "Latest sign-in method, timestamp, and optional billing phone/address.",
+      "type": "object",
+      "properties": {
+        "authTime": { "type": "number" },
+        "provider": { "type": "string", "maxLength": 60 },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "phone": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["authTime", "provider", "lastLogin"]
+    },
+    "ExpiredAccount": {
+      "title": "ExpiredAccount",
+      "description": "Tombstone marker created when an unpaid account expires after 7 days.",
+      "type": "object",
+      "properties": {
+        "at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["at"]
     }
   },
   "firestore": {
@@ -562,6 +627,26 @@
     "/creators/{slug}/visits/{visitId}": {
       "schema": { "$ref": "#/entities/PageVisit" },
       "description": "Immutable visitor analytics events belonging to the creator."
+    },
+    "/manualPayments/{uid}": {
+      "schema": { "$ref": "#/entities/ManualPayment" },
+      "description": "Private UPI payment verification receipts keyed by creator UID."
+    },
+    "/upiClaims/{utr}": {
+      "schema": { "$ref": "#/entities/UpiClaim" },
+      "description": "Immutable UTR uniqueness ledger keyed by 12-digit transaction reference."
+    },
+    "/paymentSettings/{docId}": {
+      "schema": { "$ref": "#/entities/PaymentSetting" },
+      "description": "UPI review availability configuration."
+    },
+    "/loginActivity/{uid}": {
+      "schema": { "$ref": "#/entities/LoginActivity" },
+      "description": "Owner sign-in metadata and billing contact info."
+    },
+    "/expiredAccounts/{uid}": {
+      "schema": { "$ref": "#/entities/ExpiredAccount" },
+      "description": "Tombstone markers for accounts removed after 7-day unpaid expiry."
     },
     "/test/{checkId}": {
       "schema": { "$ref": "#/entities/ConnectionCheck" },

@@ -37,35 +37,35 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
   // No historic account is deleted based on a guessed registration date.
   run('INSERT OR IGNORE INTO access(owner,created) SELECT id,? FROM accounts',clock());
 
+  const isHttps = req => Boolean(
+    req?.secure ||
+    String(req?.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase() === 'https' ||
+    String(req?.get?.('origin') || '').startsWith('https://') ||
+    String(req?.get?.('referer') || '').startsWith('https://')
+  );
+  const options = req => isHttps(req)
+    ? {httpOnly:true,sameSite:'none',secure:true,partitioned:true,path:'/'}
+    : {httpOnly:true,sameSite:'lax',secure:false,path:'/'};
   function purge(){
     const now=clock();
-    if(!get('SELECT 1 FROM access WHERE paid IS NULL AND expires<=?',now)) return;
+    if(!get('SELECT 1 FROM access WHERE paid IS NULL AND expires<=?',now)) return 0;
     db.exec('BEGIN IMMEDIATE');
     try {
       const due='SELECT owner FROM access WHERE paid IS NULL AND expires<=?';
       for(const table of ['sessions','leads','visits','pages'])
         run('DELETE FROM '+table+' WHERE owner IN ('+due+')',now);
+      review?.purgeReceipts?.(due,now);
       run('DELETE FROM accounts WHERE id IN ('+due+')',now);
-      run('DELETE FROM access WHERE paid IS NULL AND expires<=?',now);
+      const removed=run('DELETE FROM access WHERE paid IS NULL AND expires<=?',now).changes;
       db.exec('COMMIT');
+      return removed;
     } catch(error) {
       db.exec('ROLLBACK');
       throw error;
     }
   }
-  purge();
-  const timer=setInterval(purge,60000);
-  timer.unref();
-  router.close=()=>{ clearInterval(timer); db.close(); };
-  // The adapter verifies payment, order, amount and currency outside the browser.
-  // No client request can mark a payment as settled.
-  if(enabled) payments.onVerified(({owner,checkout,plan})=>{
-    const now=clock();
-    return run('UPDATE access SET paid=?, expires=NULL WHERE owner=? AND checkout=? AND plan=? AND setup IS NOT NULL AND paid IS NULL AND expires>?',
-      now,owner,checkout,plan,now).changes===1;
-  });
   router.use((req,res,next)=>{
-    purge();
+    if (req.path !== '/admin/purge') purge();
     res.set('Cache-Control','no-store');
     if (req.method !== 'GET') {
       if (req.get('X-Enpage') !== '1' || !req.is('application/json')) return res.sendStatus(403);
@@ -80,9 +80,24 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     next();
   });
   router.use(express.json({limit:'6mb'}));
-  const options = {httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'};
   const review=installReviews({router,db,get,run,clock,cookie,options,manual,gateway:enabled});
-  router.get('/status',(req,res)=>res.json({ok:true,checkout:enabled}));
+  purge();
+  const timer=setInterval(purge,60000);
+  timer.unref();
+  router.close=()=>{ clearInterval(timer); db.close(); };
+  // The adapter verifies payment, order, amount and currency outside the browser.
+  // No client request can mark a payment as settled.
+  if(enabled) payments.onVerified(({owner,checkout,plan})=>{
+    const now=clock();
+    return run('UPDATE access SET paid=?, expires=NULL WHERE owner=? AND checkout=? AND plan=? AND setup IS NOT NULL AND paid IS NULL AND expires>?',
+      now,owner,checkout,plan,now).changes===1;
+  });
+  router.post('/admin/purge',(req,res,next)=>{
+    const tok=cookie(req,'ep_admin')||'';
+    if(!get('SELECT 1 FROM admin_sessions WHERE token=? AND expires>?',tok,Date.now())) return res.sendStatus(401);
+    try{res.json({ok:true,removed:purge()});}catch(e){next(e);}
+  });
+  router.get('/status',(req,res)=>res.json({ok:true,checkout:enabled||review.enabled,manual:review.enabled}));
   router.post('/account',wrap(async(req,res)=>{
     const {email,password,register,username} = req.body;
     if (register && !ProfilePolicy.validUsername(username)) return res.sendStatus(400);
@@ -114,11 +129,11 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     const token=randomUUID();
     run('DELETE FROM sessions WHERE expires<=? OR token=?',Date.now(),cookie(req,'ep_session')||'');
     run('INSERT INTO sessions VALUES(?,?,?)',token,id,Date.now()+86400000);
-    res.cookie('ep_session',token,options).json({id});
+    res.cookie('ep_session',token,options(req)).json({id});
   }));
   router.post('/logout',(req,res)=>{
     run('DELETE FROM sessions WHERE token=?',cookie(req,'ep_session')||'');
-    res.clearCookie('ep_session',options).json({ok:true});
+    res.clearCookie('ep_session',options(req)).json({ok:true});
   });
   router.get('/public/:slug',(req,res)=>{
     const row=get('SELECT * FROM pages WHERE slug=?',req.params.slug);
@@ -135,7 +150,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
       let id=cookie(req,'ep_visit');
       if(!/^[a-f0-9-]{36}$/.test(id||'')){
         id=randomUUID();
-        res.cookie('ep_visit',id,options);
+        res.cookie('ep_visit',id,options(req));
       }
       const first=get('SELECT 1 FROM visits WHERE owner=? AND visitor=?',owner,id)?0:1;
       const source=['ig','wa','yt','instagram','whatsapp','youtube','linkedin','facebook','search','social','other'].includes(req.body.source)?req.body.source:'direct';

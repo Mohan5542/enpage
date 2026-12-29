@@ -249,15 +249,15 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 .ep-admin h1,.ep-admin h2{font-family:Fraunces,Georgia,serif;margin:12px 0 24px}
 .ep-admin h1{font-size:clamp(30px,5vw,44px)}
 .ep-admin h2{font-size:24px}
-.ep-admin #adminLogin,.ep-admin article{background:var(--paper);padding:clamp(18px,4vw,34px);border:1px solid var(--line);border-radius:22px;overflow-wrap:anywhere}
-.ep-admin #adminLogin{max-width:450px;margin:5vh auto 18px}
+.ep-admin #adminLogin,.ep-admin #resetBox,.ep-admin article{background:var(--paper);padding:clamp(18px,4vw,34px);border:1px solid var(--line);border-radius:22px;overflow-wrap:anywhere}
+.ep-admin #adminLogin,.ep-admin #resetBox{max-width:450px;margin:4vh auto 14px}
 .ep-admin #panel{margin-top:28px}
 .ep-admin #requests{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;margin-top:24px}
 .ep-admin dl{display:grid;grid-template-columns:1fr 2fr;gap:10px;font-size:14px}
 .ep-admin dt{color:var(--muted)}
 .ep-admin dd{margin:0;font-weight:600}
 .ep-admin .btn{margin:12px 6px 12px 0}
-.ep-admin #status{text-align:center}
+.ep-admin #status{text-align:center;max-width:450px;margin:12px auto 18px;font-weight:600}
 .ep-admin [hidden],#accessNotice[hidden],#upiBox[hidden],#payPublishBtn[hidden],#reviewHold[hidden]{display:none!important}
 
 .account-filter{display:flex;flex-wrap:wrap;gap:12px;margin-block:20px}
@@ -265,3 +265,4 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 .account-filter input{flex:1 1 260px}
 #firebaseAdmin .btn{width:100%;margin:4px 0}
 .ep-admin article dd{font-variant-numeric:tabular-nums}
+.ep-access .pass-wrap input{padding-right:82px}

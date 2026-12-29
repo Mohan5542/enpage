@@ -377,7 +377,9 @@ if ($('authForm')) {
         });
         location.href = siteUrl('dashboard/');
       } catch (err) {
-        if(err?.code==='auth/unauthorized-domain'){
+        if (err?.code === 'enpage/account-expired') {
+          showErr(err.message || 'Your seven-day setup period ended. The unpaid account was removed.');
+        } else if (err?.code==='auth/unauthorized-domain') {
           showErr('Google sign-in is unavailable on this domain. Sign in with email instead.');
         } else if (err && err.code === 'auth/popup-closed-by-user') {
           showErr('Google sign-in was cancelled.');
@@ -461,8 +463,8 @@ if ($('authForm')) {
         if(result.verify)return showOk('Open the verification link in your email, then sign in.');
         location.href=siteUrl('dashboard/');
       } catch(err){
-        const messages={'auth/email-already-in-use':'Account already exists. Sign in or reset your password.','auth/operation-not-allowed':'Email sign-in is unavailable. Continue with Google.','permission-denied':'Firebase denied access. Verify your email or continue with Google.','auth/too-many-requests':'Too many attempts. Please try again later.'};
-        showErr(messages[err.code]||'Check your email and password, or continue with Google.');
+        const messages={'enpage/account-expired':'Your seven-day setup period ended. The unpaid account was removed.','auth/email-already-in-use':'Account already exists. Sign in or reset your password.','auth/operation-not-allowed':'Email sign-in is unavailable. Continue with Google.','permission-denied':'Firebase denied access. Verify your email or continue with Google.','auth/too-many-requests':'Too many attempts. Please try again later.'};
+        showErr(messages[err.code]||(err?.message?.startsWith('Use the')?err.message:'Check your email and password, or continue with Google.'));
       }
       return;
     }

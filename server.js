@@ -8,16 +8,52 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  try {
+    const rawEnv = fs.readFileSync(envPath, 'utf8');
+    for (const line of rawEnv.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      const val = trimmed.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
+      if (key.startsWith('ENPAGE_') && val) process.env[key] = val;
+      else if (key && process.env[key] === undefined) process.env[key] = val;
+    }
+  } catch {}
+}
+
+let firebaseProjectId = '';
+try {
+  const fbCfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8'));
+  firebaseProjectId = String(fbCfg.projectId || '').trim();
+} catch {}
+
 const app = express();
+app.set('trust proxy', true);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
 app.disable('x-powered-by');
 app.set('etag', 'weak');
+const primaryAdminEmail = (process.env.ENPAGE_ADMIN_EMAIL || 'saimohan5942@gmail.com').trim().toLowerCase();
+const adminEmails = [...new Set([
+  'saimohan5942@gmail.com',
+  'saimohan5542@gmail.com',
+  primaryAdminEmail,
+  ...String(process.env.ENPAGE_ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+])];
 app.use('/api', createApi(process.env.ENPAGE_DB || path.join(__dirname,'.enpage.sqlite'),{
   manual:{
-    email:process.env.ENPAGE_ADMIN_EMAIL || 'saimohan5942@gmail.com',
+    email:primaryAdminEmail,
+    emails:adminEmails,
     password:process.env.ENPAGE_ADMIN_PASSWORD,
+    firebaseProjectId,
     vpa:process.env.ENPAGE_UPI_ID || '7093320572@kotakbank',
     payee:process.env.ENPAGE_UPI_NAME || 'Kutikuppala Mohan Rao'
   }
