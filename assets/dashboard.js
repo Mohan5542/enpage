@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=68';
+    script.src = '../assets/'+file+'.js?v=69';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);
@@ -80,7 +80,7 @@
         window.enpagePaid=state.state==='approved';
         window.enpageHold=state.state==='pending';
         window.enpageCheckout=window.enpageManual=state.ready;
-        window.enpageMethods=['upi'];
+        window.enpageMethods=['upi','paypal','card','bank'];
         window.enpageBillingState=state.state;
         if(state.state!=='unconfigured')fb.watchPayment(fbUser.uid,state.state);
         if(!window.enpagePaid&&!window.enpageHold){

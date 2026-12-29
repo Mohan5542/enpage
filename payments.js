@@ -3,8 +3,20 @@ import {promisify} from 'node:util';
 
 const derive=promisify(scrypt);
 const prices={starter:16720+2440,complete:41920+4120,growth:75520+8320};
+const usdPrices={starter:199+29,complete:499+49,growth:899+99};
+const MANUAL_METHODS=['upi','paypal','card','bank'];
 const GOOGLE_CERTS_URL='https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 let cachedCerts={certs:null,expiresAt:0};
+
+function safeHttpsOrHandle(value,isHandle=false){
+  const s=String(value||'').trim();
+  if(!s) return '';
+  if(s.startsWith('http://')||s.startsWith('https://')){
+    try{const u=new URL(s);return u.protocol==='https:'?u.href:'';}catch{return '';}
+  }
+  if(isHandle && /^[a-zA-Z0-9._-]{2,80}$/.test(s)) return s;
+  return '';
+}
 
 async function fetchGoogleCerts(force=false){
   if(!force && cachedCerts.certs && Date.now()<cachedCerts.expiresAt) return cachedCerts.certs;
@@ -52,7 +64,7 @@ async function defaultVerifyFirebaseToken(idToken,projectId){
 
 export function installReviews({router,db,get,run,clock,cookie,options,manual,gateway}){
   const cookieFor=typeof options==='function'?options:(()=>options);
-  const {email,emails,password,vpa,payee,firebaseProjectId,verifyIdToken}=manual;
+  const {email,emails,password,vpa,payee,paypalMe='',paypalEmail='',cardLink='',bankInstructions='',firebaseProjectId,verifyIdToken}=manual;
   const primaryEmail=typeof email==='string'?email.trim().toLowerCase():'';
   const adminEmails=new Set([primaryEmail,...(Array.isArray(emails)?emails:[])].map(e=>String(e||'').trim().toLowerCase()).filter(Boolean));
   const hasVpa=Boolean(/^[\w.-]{2,128}@[a-z0-9.-]{2,64}$/i.test(vpa||'') && payee?.trim());
@@ -60,13 +72,32 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
   db.exec(`CREATE TABLE IF NOT EXISTS receipts(
     id TEXT PRIMARY KEY, owner TEXT, plan TEXT, amount INTEGER, utr TEXT UNIQUE,
     name TEXT, phone TEXT, address TEXT, payer TEXT, submitted INTEGER, deadline INTEGER,
-    state TEXT DEFAULT 'pending', reviewed INTEGER);
+    state TEXT DEFAULT 'pending', reviewed INTEGER, method TEXT DEFAULT 'upi', currency TEXT DEFAULT 'INR');
     CREATE UNIQUE INDEX IF NOT EXISTS pending_per_owner ON receipts(owner) WHERE state='pending';
     CREATE TABLE IF NOT EXISTS used_utrs(utr TEXT PRIMARY KEY, created INTEGER);
     INSERT OR IGNORE INTO used_utrs(utr,created) SELECT utr, COALESCE(submitted,0) FROM receipts WHERE utr IS NOT NULL;
     CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY, expires INTEGER, email TEXT);
-    CREATE TABLE IF NOT EXISTS admin_credentials(email TEXT PRIMARY KEY, salt TEXT NOT NULL, digest BLOB NOT NULL, is_custom INTEGER DEFAULT 0, updated INTEGER NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS admin_credentials(email TEXT PRIMARY KEY, salt TEXT NOT NULL, digest BLOB NOT NULL, is_custom INTEGER DEFAULT 0, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS payment_settings(id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL);`);
   try{db.exec('ALTER TABLE admin_sessions ADD COLUMN email TEXT');}catch{}
+  try{db.exec("ALTER TABLE receipts ADD COLUMN method TEXT DEFAULT 'upi'");}catch{}
+  try{db.exec("ALTER TABLE receipts ADD COLUMN currency TEXT DEFAULT 'INR'");}catch{}
+
+  function getPaymentConfig(){
+    let saved={};
+    try{
+      const row=get("SELECT data FROM payment_settings WHERE id='methods'");
+      if(row?.data) saved=JSON.parse(row.data);
+    }catch{}
+    return {
+      upiVpa:String(saved.upiVpa||vpa||'').trim(),
+      upiPayee:String(saved.upiPayee||payee||'').trim(),
+      paypalMe:safeHttpsOrHandle(saved.paypalMe??paypalMe,true),
+      paypalEmail:String(saved.paypalEmail??paypalEmail??'').trim(),
+      cardLink:safeHttpsOrHandle(saved.cardLink??cardLink,false),
+      bankInstructions:String(saved.bankInstructions??bankInstructions??'').trim()
+    };
+  }
 
   if(primaryEmail && typeof password==='string' && password.length>=8){
     const existing=get('SELECT is_custom FROM admin_credentials WHERE email=?',primaryEmail);
@@ -169,12 +200,33 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
     run('DELETE FROM admin_sessions WHERE token=?',session(req));
     res.clearCookie('ep_admin',cookieFor(req)).json({ok:true});
   });
+  router.get('/admin/payment-settings',(req,res)=>{
+    res.json({ok:true,settings:getPaymentConfig()});
+  });
+  router.post('/admin/payment-settings',(req,res)=>{
+    const body=req.body||{};
+    const next={
+      upiVpa:String(body.upiVpa??'').trim().slice(0,140),
+      upiPayee:String(body.upiPayee??'').trim().slice(0,120),
+      paypalMe:safeHttpsOrHandle(body.paypalMe,true).slice(0,200),
+      paypalEmail:String(body.paypalEmail??'').trim().slice(0,160),
+      cardLink:safeHttpsOrHandle(body.cardLink,false).slice(0,500),
+      bankInstructions:String(body.bankInstructions??'').trim().slice(0,500)
+    };
+    if(next.upiVpa && !/^[\w.-]{2,128}@[a-z0-9.-]{2,64}$/i.test(next.upiVpa)) return res.sendStatus(400);
+    if(next.paypalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.paypalEmail)) return res.sendStatus(400);
+    if(body.cardLink && String(body.cardLink).trim() && !next.cardLink) return res.sendStatus(400);
+    if(body.paypalMe && String(body.paypalMe).trim() && !next.paypalMe) return res.sendStatus(400);
+    run(`INSERT INTO payment_settings(id,data,updated) VALUES('methods',?,?)
+      ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated=excluded.updated`,JSON.stringify(next),Date.now());
+    res.json({ok:true,settings:getPaymentConfig()});
+  });
   router.get('/admin/reviews',(req,res)=>{
     const now=clock();
     const receiptRows=db.prepare(`SELECT r.*,a.email,p.slug FROM receipts r
       LEFT JOIN accounts a ON a.id=r.owner LEFT JOIN pages p ON p.owner=r.owner
       ORDER BY (r.state='pending') DESC,r.submitted DESC`).all()
-      .map(r=>({...r,source:'server'}));
+      .map(r=>({...r,method:r.method||'upi',currency:r.currency||'INR',source:'server'}));
     const withReceipts=new Set(receiptRows.map(r=>r.owner).filter(Boolean));
     const accountRows=db.prepare(`SELECT a.id AS owner,a.email,p.slug,x.created,x.expires,x.paid,x.plan,x.setup,p.profile
       FROM accounts a
@@ -196,12 +248,13 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
           name:setupObj?.name||a.email,
           plan,
           amount:prices[plan]||prices.complete,
+          currency:'INR',
           state,
           created:a.created,
           deadline:a.expires
         };
       });
-    res.json({rows:[...receiptRows,...accountRows],adminEmail:req.adminEmail});
+    res.json({rows:[...receiptRows,...accountRows],adminEmail:req.adminEmail,paymentSettings:getPaymentConfig()});
   });
   router.post('/admin/review',(req,res)=>{
     const {id,decision}=req.body;
@@ -221,33 +274,59 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
       res.json({ok:true});
     }catch(e){db.exec('ROLLBACK');throw e;}
   });
-  router.post('/upi/submit',(req,res)=>{
+  function handleManualSubmit(req,res){
     if(!req.owner) return res.sendStatus(401);
     if(!enabled) return res.sendStatus(503);
-    const {id,utr,payer='',phone='',address='',name}=req.body;
+    const {id,utr,payer='',phone='',address='',name,method='upi'}=req.body;
+    const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const isUpi=payMethod==='upi';
     if(![id,utr,payer,phone,address,name].every(v=>typeof v==='string'&&v.length<=200)||
-       !/^\d{12}$/.test(utr)||!name.trim()||!/^\+?[\d -]{7,24}$/.test(phone)||
-       (payer&&!/^[\w.-]+@[\w.-]+$/.test(payer))) return res.sendStatus(400);
+       !name.trim()||!/^\+?[\d -]{7,24}$/.test(phone)) return res.sendStatus(400);
+    if(isUpi){
+      if(!/^\d{12}$/.test(utr)||(payer&&!/^[\w.-]+@[\w.-]+$/.test(payer))) return res.sendStatus(400);
+    }else{
+      if(!/^[A-Za-z0-9._-]{6,64}$/.test(utr.trim())) return res.sendStatus(400);
+    }
+    const cleanRef=utr.trim();
     db.exec('BEGIN IMMEDIATE');
     try {
       const now=clock();
-      if(get('SELECT 1 FROM used_utrs WHERE utr=?',utr)){
+      if(get('SELECT 1 FROM used_utrs WHERE utr=?',cleanRef)){
         db.exec('ROLLBACK');return res.sendStatus(409);
       }
       const row=get('SELECT * FROM access WHERE owner=? AND checkout=? AND paid IS NULL AND expires>?',req.owner,id,now);
+      const currency=isUpi?'INR':'USD';
+      const amount=isUpi?prices[row?.plan]:usdPrices[row?.plan];
       if(!row || !run(`INSERT OR IGNORE INTO receipts
-        (id,owner,plan,amount,utr,name,phone,address,payer,submitted,deadline)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,id,req.owner,row.plan,prices[row.plan],utr,name,phone,address,payer,now,row.expires).changes){
+        (id,owner,plan,amount,utr,name,phone,address,payer,submitted,deadline,method,currency)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,req.owner,row.plan,amount,cleanRef,name,phone,address,payer,now,row.expires,payMethod,currency).changes){
         db.exec('ROLLBACK');return res.sendStatus(409);
       }
-      run('INSERT OR IGNORE INTO used_utrs(utr,created) VALUES(?,?)',utr,now);
+      run('INSERT OR IGNORE INTO used_utrs(utr,created) VALUES(?,?)',cleanRef,now);
       run('UPDATE access SET expires=NULL WHERE owner=?',req.owner);
       db.exec('COMMIT');
       res.json({pending:true});
     }catch(e){db.exec('ROLLBACK');throw e;}
-  });
+  }
+  router.post('/upi/submit',handleManualSubmit);
+  router.post('/payment/submit',handleManualSubmit);
   function purgeReceipts(dueSubquery,now){
     run(`DELETE FROM receipts WHERE state!='approved' AND owner IN (${dueSubquery})`,now);
   }
-  return {enabled,pending,quote:(id,plan)=>({id,vpa,payee,amount:prices[plan]}),purgeReceipts};
+  function quote(id,plan,method='upi'){
+    const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const cfg=getPaymentConfig();
+    if(payMethod==='upi'){
+      return {id,method:'upi',currency:'INR',vpa:cfg.upiVpa,payee:cfg.upiPayee,amount:prices[plan]};
+    }
+    return {
+      id,method:payMethod,currency:'USD',amount:usdPrices[plan],
+      payee:cfg.upiPayee,
+      paypalMe:cfg.paypalMe,
+      paypalEmail:cfg.paypalEmail,
+      cardLink:cfg.cardLink,
+      bankInstructions:cfg.bankInstructions
+    };
+  }
+  return {enabled,pending,methods:MANUAL_METHODS,getPaymentConfig,quote,purgeReceipts};
 }

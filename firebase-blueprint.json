@@ -539,7 +539,7 @@
     },
     "ManualPayment": {
       "title": "ManualPayment",
-      "description": "UPI payment receipt submitted by a creator for administrator verification.",
+      "description": "UPI, PayPal, Card link, or Bank transfer payment receipt submitted by a creator for administrator verification.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
@@ -547,8 +547,10 @@
         "email": { "type": "string", "format": "email", "maxLength": 160 },
         "plan": { "type": "string", "enum": ["starter", "complete", "growth"] },
         "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["upi", "paypal", "card", "bank"] },
+        "currency": { "type": "string", "enum": ["INR", "USD"] },
         "state": { "type": "string", "enum": ["pending", "approved", "rejected"] },
-        "utr": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "utr": { "type": "string", "maxLength": 64 },
         "name": { "type": "string", "maxLength": 120 },
         "phone": { "type": "string", "maxLength": 24 },
         "address": { "type": "string", "maxLength": 200 },
@@ -560,7 +562,7 @@
     },
     "UpiClaim": {
       "title": "UpiClaim",
-      "description": "Immutable uniqueness claim preventing reuse of a 12-digit UPI transaction reference.",
+      "description": "Immutable uniqueness claim preventing reuse of a UPI UTR or international payment reference.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
@@ -572,13 +574,27 @@
     },
     "PaymentSetting": {
       "title": "PaymentSetting",
-      "description": "UPI payment availability and expiry sweep marker managed by reviewers.",
+      "description": "Payment review availability and expiry sweep marker managed by reviewers.",
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean" },
         "cleanupFrom": { "type": "string", "format": "date-time" }
       },
       "required": ["enabled"]
+    },
+    "PaymentMethodsConfig": {
+      "title": "PaymentMethodsConfig",
+      "description": "Administrator-configured receiving details for UPI, PayPal, international card link, and bank transfer.",
+      "type": "object",
+      "properties": {
+        "upiVpa": { "type": "string", "maxLength": 140 },
+        "upiPayee": { "type": "string", "maxLength": 120 },
+        "paypalMe": { "type": "string", "maxLength": 200 },
+        "paypalEmail": { "type": "string", "maxLength": 160 },
+        "cardLink": { "type": "string", "maxLength": 500 },
+        "bankInstructions": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     },
     "LoginActivity": {
       "title": "LoginActivity",
@@ -636,9 +652,13 @@
       "schema": { "$ref": "#/entities/UpiClaim" },
       "description": "Immutable UTR uniqueness ledger keyed by 12-digit transaction reference."
     },
-    "/paymentSettings/{docId}": {
+    "/paymentSettings/upi": {
       "schema": { "$ref": "#/entities/PaymentSetting" },
-      "description": "UPI review availability configuration."
+      "description": "Payment review availability configuration."
+    },
+    "/paymentSettings/methods": {
+      "schema": { "$ref": "#/entities/PaymentMethodsConfig" },
+      "description": "Administrator-managed UPI, PayPal, card payment link, and bank transfer details."
     },
     "/loginActivity/{uid}": {
       "schema": { "$ref": "#/entities/LoginActivity" },

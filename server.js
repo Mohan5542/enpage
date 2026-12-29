@@ -74,7 +74,11 @@ app.use('/api', createApi(process.env.ENPAGE_DB || path.join(__dirname,'.enpage.
     password:process.env.ENPAGE_ADMIN_PASSWORD,
     firebaseProjectId,
     vpa:process.env.ENPAGE_UPI_ID || '7093320572@kotakbank',
-    payee:process.env.ENPAGE_UPI_NAME || 'Kutikuppala Mohan Rao'
+    payee:process.env.ENPAGE_UPI_NAME || 'Kutikuppala Mohan Rao',
+    paypalMe:process.env.ENPAGE_PAYPAL_ME || '',
+    paypalEmail:process.env.ENPAGE_PAYPAL_EMAIL || '',
+    cardLink:process.env.ENPAGE_CARD_LINK || '',
+    bankInstructions:process.env.ENPAGE_BANK_DETAILS || ''
   }
 }));
 

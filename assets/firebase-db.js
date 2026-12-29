@@ -505,7 +505,37 @@ async function initEnpageFirebase() {
   const billRef=uid=>doc(db,'manualPayments',uid);
   const adminMail='saimohan5942@gmail.com';
   const prices={starter:19160,complete:46040,growth:83840};
+  const usdPrices={starter:228,complete:548,growth:998};
+  const MANUAL_METHODS=['upi','paypal','card','bank'];
   const settings=doc(db,'paymentSettings','upi');
+  const methodsSettings=doc(db,'paymentSettings','methods');
+  function safePayUrl(value,isHandle=false){
+    const s=String(value||'').trim();
+    if(!s) return '';
+    if(s.startsWith('http://')||s.startsWith('https://')){
+      try{const u=new URL(s);return u.protocol==='https:'?u.href:'';}catch{return '';}
+    }
+    if(isHandle && /^[a-zA-Z0-9._-]{2,80}$/.test(s)) return s;
+    return '';
+  }
+  async function getPaymentMethodsConfig(){
+    const base={upiVpa:'7093320572@kotakbank',upiPayee:'Kutikuppala Mohan Rao',paypalMe:'',paypalEmail:'',cardLink:'',bankInstructions:''};
+    try{
+      const snap=await getDocFromServer(methodsSettings);
+      if(snap.exists()){
+        const d=snap.data()||{};
+        return {
+          upiVpa:String(d.upiVpa||base.upiVpa).trim(),
+          upiPayee:String(d.upiPayee||base.upiPayee).trim(),
+          paypalMe:safePayUrl(d.paypalMe,true),
+          paypalEmail:String(d.paypalEmail||'').trim(),
+          cardLink:safePayUrl(d.cardLink,false),
+          bankInstructions:String(d.bankInstructions||'').trim()
+        };
+      }
+    }catch{}
+    return base;
+  }
   async function emailLogin(email,password,options){
     const normalizedEmail=String(email||'').trim().toLowerCase();
     const key='ep-registration:'+normalizedEmail;
@@ -538,18 +568,32 @@ async function initEnpageFirebase() {
     const createdMs=record.exists() && record.data().createdAt?.toMillis ? record.data().createdAt.toMillis() : Date.now();
     return {state,expires:createdMs+604800000,ready};
   }
-  async function quote(plan){
+  async function quote(plan,method='upi'){
     const user=auth.currentUser;
     const status=await accountState(user);
     if(!status.ready || !['unpaid','rejected'].includes(status.state)||Date.now()>=status.expires||!Object.hasOwn(prices,plan)) throw Error('Checkout unavailable');
     await updateDoc(doc(db,'users',user.uid),{selectedPlan:plan,updatedAt:serverTimestamp()});
-    return {id:crypto.randomUUID(),amount:prices[plan],vpa:'7093320572@kotakbank',payee:'Kutikuppala Mohan Rao'};
+    const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const cfg=await getPaymentMethodsConfig();
+    if(payMethod==='upi'){
+      return {id:crypto.randomUUID(),method:'upi',currency:'INR',amount:prices[plan],vpa:cfg.upiVpa,payee:cfg.upiPayee};
+    }
+    return {
+      id:crypto.randomUUID(),method:payMethod,currency:'USD',amount:usdPrices[plan],
+      payee:cfg.upiPayee,paypalMe:cfg.paypalMe,paypalEmail:cfg.paypalEmail,
+      cardLink:cfg.cardLink,bankInstructions:cfg.bankInstructions
+    };
   }
-  async function receipt({plan,slug,utr,phone,payer,name,address}){
+  async function receipt({plan,slug,utr,phone,payer,name,address,method='upi'}){
     const {uid,email}=auth.currentUser;
+    const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const isUpi=payMethod==='upi';
+    const cleanRef=String(utr||'').trim();
+    const amount=isUpi?prices[plan]:usdPrices[plan];
+    const currency=isUpi?'INR':'USD';
     const batch=fsMod.writeBatch(db);
-    batch.set(doc(db,'upiClaims',utr),{uid,plan,amount:prices[plan],submitted:serverTimestamp()});
-    batch.set(billRef(uid),{uid,slug,email,utr,plan,amount:prices[plan],state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
+    batch.set(doc(db,'upiClaims',cleanRef),{uid,plan,amount,submitted:serverTimestamp()});
+    batch.set(billRef(uid),{uid,slug,email,utr:cleanRef,plan,amount,method:payMethod,currency,state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
     await batch.commit();
   }
   function watchPayment(uid,initial){
@@ -604,6 +648,26 @@ async function initEnpageFirebase() {
         tx.update(ref,{state:data.decision==='approve'?'approved':'rejected',reviewed:serverTimestamp()});
       });
     }
+    if(action==='savePaymentSettings'){
+      const payload={
+        upiVpa:String(data.upiVpa||'').trim().slice(0,140),
+        upiPayee:String(data.upiPayee||'').trim().slice(0,120),
+        paypalMe:safePayUrl(data.paypalMe,true).slice(0,200),
+        paypalEmail:String(data.paypalEmail||'').trim().slice(0,160),
+        cardLink:safePayUrl(data.cardLink,false).slice(0,500),
+        bankInstructions:String(data.bankInstructions||'').trim().slice(0,500),
+        updatedAt:serverTimestamp()
+      };
+      if(payload.upiVpa && !/^[\w.-]{2,128}@[a-z0-9.-]{2,64}$/i.test(payload.upiVpa)) throw Error('Invalid UPI ID format.');
+      if(payload.paypalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.paypalEmail)) throw Error('Invalid PayPal email format.');
+      if(data.paypalMe && String(data.paypalMe).trim() && !payload.paypalMe) throw Error('PayPal.Me must be a handle or https:// link.');
+      if(data.cardLink && String(data.cardLink).trim() && !payload.cardLink) throw Error('Payment link must start with https://');
+      await setDoc(methodsSettings,payload);
+      return {ok:true,settings:await getPaymentMethodsConfig()};
+    }
+    if(action==='getPaymentSettings'){
+      return {ok:true,settings:await getPaymentMethodsConfig()};
+    }
     if(action!=='reviews' && action!=='purge')throw Error('Invalid action');
     const [people,bills,logins,claims]=await Promise.all(['users','manualPayments','loginActivity','upiClaims'].map(path=>fsMod.getDocsFromServer(collection(db,path))));
     const byUid=new Map(bills.docs.map(d=>[d.id,d.data()]));
@@ -635,6 +699,7 @@ async function initEnpageFirebase() {
       activeRows.push({
         id:d.id,source:'firebase',history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
         created:createdMs,last:login?.lastLogin?.toMillis?.(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
+        method:b?.method||'upi',currency:b?.currency||'INR',
         state:b?.state||(createdMs+604800000<=now?'expired':'unpaid'),
         amount:b?.amount||prices[u.selectedPlan]||prices.complete,utr:b?.utr,payer:b?.payer,submitted:b?.submitted?.toMillis?.(),reviewed:b?.reviewed?.toMillis?.()
       });
@@ -655,7 +720,8 @@ async function initEnpageFirebase() {
       catch(error){if(error.code!=='permission-denied')throw error;}
     }
     if(action==='purge')return {ok:true,removed:purgedCount};
-    return {rows:activeRows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created)),removed:purgedCount};
+    const paymentSettings=await getPaymentMethodsConfig();
+    return {rows:activeRows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created)),removed:purgedCount,paymentSettings};
   }
 
   async function signInWithGoogle(options = {}) {

@@ -143,6 +143,7 @@
     if($('adminWho'))$('adminWho').textContent='';
     if($('linkGoogleWrap'))$('linkGoogleWrap').hidden=true;
     if(changePassBox)changePassBox.hidden=true;
+    if($('paymentSettingsBox'))$('paymentSettingsBox').hidden=true;
     panel.hidden=true;
     list.replaceChildren();
     login.reset();
@@ -161,17 +162,34 @@
     return epRequest('admin/review','POST',{id:r.id,decision,utr:r.utr});
   }
 
+  const METHOD_LABELS={upi:'UPI',paypal:'PayPal',card:'Card / Link',bank:'Bank / Wise'};
+  function fmtReceiptAmount(amount,currency){
+    if(amount==null || !Number.isFinite(Number(amount))) return '—';
+    const isUsd=String(currency||'INR').toUpperCase()==='USD';
+    return isUsd?'$'+Number(amount).toLocaleString('en-US')+' USD':'₹'+Number(amount).toLocaleString('en-IN');
+  }
+  function populatePaySettings(cfg){
+    if(!cfg)return;
+    if($('psUpiVpa'))$('psUpiVpa').value=cfg.upiVpa||'';
+    if($('psUpiPayee'))$('psUpiPayee').value=cfg.upiPayee||'';
+    if($('psPaypalMe'))$('psPaypalMe').value=cfg.paypalMe||'';
+    if($('psPaypalEmail'))$('psPaypalEmail').value=cfg.paypalEmail||'';
+    if($('psCardLink'))$('psCardLink').value=cfg.cardLink||'';
+    if($('psBankInstructions'))$('psBankInstructions').value=cfg.bankInstructions||'';
+  }
   function card(r){
     const article=document.createElement('article');
     const title=document.createElement('h2');
     title.textContent=(r.name||r.email||'Account')+' · '+r.state;
     article.append(title);
-    const total=r.amount!=null && Number.isFinite(Number(r.amount))?'₹'+Number(r.amount).toLocaleString('en-IN'):'—';
+    const payCur=String(r.currency||'INR').toUpperCase();
+    const payMethod=METHOD_LABELS[r.method]||METHOD_LABELS.upi;
+    const total=fmtReceiptAmount(r.amount,payCur);
     const fields=document.createElement('dl');
     for(const [label,value] of Object.entries({
       'Email':r.email,'Username':r.slug,'Mobile':r.phone,'Location':r.address,
-      'Payer UPI ID':r.payer,'Plan':r.plan,'Total':total,
-      'UTR':r.utr,'Submitted':date(r.submitted),'Reviewed':date(r.reviewed),
+      'Payment method':payMethod,'Payer ID / Email':r.payer,'Plan':r.plan,'Total':total,
+      'Reference / UTR':r.utr,'Submitted':date(r.submitted),'Reviewed':date(r.reviewed),
       'Registered':date(r.created),'Last login':date(r.last),
       'Sign-in method':r.provider || (r.source==='server'?'server account':'')
     })){
@@ -184,7 +202,7 @@
       head.textContent='Previous references ('+r.history.length+')';more.append(head);
       for(const old of r.history){
         const line=document.createElement('p');
-        line.textContent=[date(old.submitted),old.plan,old.amount?'₹'+old.amount:'',old.utr].filter(Boolean).join(' · ');
+        line.textContent=[date(old.submitted),old.plan,old.amount?fmtReceiptAmount(old.amount,old.amount<=1200?'USD':'INR'):'',old.utr].filter(Boolean).join(' · ');
         more.append(line);
       }
       article.append(more);
@@ -194,7 +212,7 @@
       button.className='btn '+(decision==='approve'?'btn-clay':'btn-ghost');
       button.textContent=decision==='approve'?'Approve payment':'Reject reference';
       button.onclick=async()=>{
-        if(!confirm(decision==='approve'?'Verified ₹'+r.amount+' and UTR '+r.utr+' in your bank account? Activate '+r.email+'?':'Reject this reference? The original deadline applies. No refund is sent automatically.'))return;
+        if(!confirm(decision==='approve'?'Verified '+total+' via '+payMethod+' (ref '+r.utr+') in your account? Activate '+r.email+'?':'Reject this reference? The original deadline applies. No refund is sent automatically.'))return;
         article.inert=true;
         try{
           await submitDecision(r,decision);
@@ -240,6 +258,7 @@
           serverOk=true;
           serverRows=Array.isArray(res.rows)?res.rows:[];
           signedEmail=res.adminEmail||'';
+          if(res.paymentSettings) populatePaySettings(res.paymentSettings);
           showPanel({rows:serverRows,signedEmail,serverOk:true,fbOk:false,hasServer,fbAvailable:false,fbError:null});
         }catch(e){
           if(e.status!==401 && !e.nonJson && e.status!==404)throw e;
@@ -273,6 +292,7 @@
               if(current!==generation)return serverOk;
               fbOk=true;
               fbRows=Array.isArray(fbRes.rows)?fbRes.rows:[];
+              if(fbRes.paymentSettings) populatePaySettings(fbRes.paymentSettings);
               signedEmail=signedEmail||fbUser.email;
             }catch(e){
               fbError=e;
@@ -456,6 +476,49 @@
         status.textContent='Check your administrator inbox and spam folder for the Firebase password reset email.';
       }catch{
         status.textContent='Could not send reset email. Try Continue with Google instead.';
+      }
+    };
+  }
+
+  if($('togglePaySettings')){
+    $('togglePaySettings').onclick=()=>{
+      const box=$('paymentSettingsBox');
+      if(!box)return;
+      box.hidden=!box.hidden;
+    };
+  }
+  if($('psCancelBtn'))$('psCancelBtn').onclick=()=>{$('paymentSettingsBox').hidden=true;};
+  if($('psSaveBtn')){
+    $('psSaveBtn').onclick=async()=>{
+      const payload={
+        upiVpa:$('psUpiVpa').value.trim(),
+        upiPayee:$('psUpiPayee').value.trim(),
+        paypalMe:$('psPaypalMe').value.trim(),
+        paypalEmail:$('psPaypalEmail').value.trim(),
+        cardLink:$('psCardLink').value.trim(),
+        bankInstructions:$('psBankInstructions').value.trim()
+      };
+      status.textContent='Saving payment methods…';
+      let savedAny=false;
+      try{
+        const hasServer=await getBackend();
+        if(hasServer){
+          const res=await epRequest('admin/payment-settings','POST',payload);
+          if(res?.settings) populatePaySettings(res.settings);
+          savedAny=true;
+        }
+        const fb=await getFirebase();
+        const fbUser=fb?.available?await fb.waitForAuth():null;
+        if(fbUser && fb.isAdminEmail?.(fbUser.email)){
+          const fbRes=await fb.reviewer('savePaymentSettings',payload);
+          if(fbRes?.settings) populatePaySettings(fbRes.settings);
+          savedAny=true;
+        }
+        if(!savedAny) throw Error('Sign in again to save payment settings.');
+        $('paymentSettingsBox').hidden=true;
+        status.textContent='Payment methods saved (UPI / PayPal / Card / Bank).';
+      }catch(err){
+        status.textContent=err?.status===400?'Check your UPI ID, PayPal email, PayPal.Me handle, or https:// card link.':err?.status===401?'Session expired. Sign in again.':(err?.message||'Could not save payment settings.');
       }
     };
   }

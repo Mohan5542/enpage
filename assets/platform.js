@@ -817,9 +817,8 @@ if ($('dashForm')) {
 
     $('currency').addEventListener('change', () => {
       state.currencyManual = true;
-      if (!localStorage.getItem('enpage_currency_manual')) {
-        window.dispatchEvent(new CustomEvent('enpage-set-currency', { detail: $('currency').value }));
-      }
+      localStorage.setItem('enpage_currency_manual', '1');
+      window.dispatchEvent(new CustomEvent('enpage-set-currency', { detail: $('currency').value }));
       syncCountryHints();
       updateAllUI();
       persistDraft();
@@ -883,20 +882,40 @@ if ($('dashForm')) {
     const pending=window.enpagePendingPlan;
     if(pending) selectedPlan=pending;
     const checkoutEnabled=!!window.enpageCheckout;
-    const labels={upi:'UPI',card:'Credit or debit card',netbanking:'Net banking',hosted:'Choose on the payment page'};
+    const labels={
+      upi:'UPI (India · INR)',
+      paypal:'PayPal (International · USD)',
+      card:'Card / payment link (Global · USD)',
+      bank:'Bank / Wise transfer (Global · USD)',
+      hosted:'Choose on the payment page'
+    };
     const manual=!!window.enpageManual;
-    const methods=manual||!checkoutEnabled?['upi','card']:(window.enpageMethods.length?window.enpageMethods:['hosted']);
+    const methods=manual||!checkoutEnabled
+      ? (window.enpageMethods?.length ? window.enpageMethods : ['upi','paypal','card','bank'])
+      : (window.enpageMethods.length ? window.enpageMethods : ['hosted']);
+    const getSelectedMethod=()=>$('methodOptions').querySelector(':checked')?.value || methods[0] || 'upi';
     $('methodOptions').innerHTML=methods.map((m,i)=>
-      `<label><input type="radio" name="paymentMethod" value="${m}" ${!checkoutEnabled||manual&&m==='card'?'disabled':i===0?'checked':''}> ${labels[m]}${m==='card'&&(manual||!checkoutEnabled)?' · Unavailable':''}</label>`).join('');
-    $('methodHint').textContent=manual?'Scan the QR or open your UPI app.':'';
-    if(checkoutEnabled&&!manual) $('methodHint').textContent='Confirm the final amount on the provider’s secure page.';
+      `<label><input type="radio" name="paymentMethod" value="${m}" ${!checkoutEnabled?'disabled':i===0?'checked':''}> ${labels[m]||m}${!checkoutEnabled?' · Unavailable':''}</label>`).join('');
+    const methodHintText=m=>{
+      if(!manual) return checkoutEnabled?'Confirm the final amount on the provider’s secure page.':'';
+      if(m==='paypal') return 'Pay via PayPal in USD, then paste your PayPal transaction ID for verification.';
+      if(m==='card') return 'Use the international card / online payment link in USD, then submit your reference.';
+      if(m==='bank') return 'Send via bank or Wise transfer in USD, then submit your transfer reference.';
+      return 'Scan the QR or open your UPI app (INR).';
+    };
+    $('methodHint').textContent=methodHintText(getSelectedMethod());
     $('paymentBadge').textContent=!checkoutEnabled?'Unavailable':pending?'Awaiting confirmation':'Payment';
-    $('paymentNotice').textContent=manual?'UPI payments are reviewed before activation.':!checkoutEnabled?'UPI is currently unavailable.':pending?
+    $('paymentNotice').textContent=manual?'Payments are verified before your dashboard unlocks.':!checkoutEnabled?'Payments are currently unavailable.':pending?
       'Checking payment status. If you have paid, wait for confirmation before trying again.':'After payment is confirmed, Portfolio & orders opens automatically.';
     $('payPublishBtn').disabled=!checkoutEnabled;
-    if(window.enpageFirebaseMode && !checkoutEnabled)$('payPublishBtn').textContent='UPI unavailable';
+    if(window.enpageFirebaseMode && !checkoutEnabled)$('payPublishBtn').textContent='Payments unavailable';
     if(window.enpageBillingState==='rejected')$('paymentNotice').textContent='The reference could not be verified. Check your receipt or contact support before paying again.';
-    if(window.enpageFirebaseMode&&!checkoutEnabled)$('paymentNotice').textContent='UPI verification is not connected yet. Please check back before paying.';
+    if(window.enpageFirebaseMode&&!checkoutEnabled)$('paymentNotice').textContent='Payment verification is not connected yet. Please check back before paying.';
+    $('methodOptions').addEventListener('change',()=>{
+      clearQuote();
+      $('methodHint').textContent=methodHintText(getSelectedMethod());
+      updateAllUI();
+    });
     let startingCheckout=false;
     // Client results repeater
     const renderResultsBuilder = () => {
@@ -1123,13 +1142,22 @@ if ($('dashForm')) {
       $('paySetup').textContent = setupDisp;
       $('payMonthly').textContent = monthlyDisp + ' / mo';
       $('payTotal').textContent = totalDisp;
-      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${manual && curCode === 'INR' ? '' : ' · estimate'}`;
-      $('payUsdRef').hidden = manual ? curCode === 'INR' : curCode === 'USD';
+      const activeMethod=getSelectedMethod();
+      const usdTotal=plan.setupUsd+plan.monthlyUsd;
+      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${((manual && activeMethod==='upi' && curCode==='INR') || (manual && activeMethod!=='upi' && curCode==='USD')) ? '' : ' · estimate'}`;
+      $('payUsdRef').hidden = manual
+        ? (activeMethod==='upi' ? curCode === 'INR' : curCode === 'USD')
+        : curCode === 'USD';
       $('payUsdRef').textContent = manual
-        ? `UPI payment settles in INR: ₹${inrTotal.toLocaleString('en-IN')} (${epFmtUsdConverted(plan.setupUsd, 'INR')} setup + ${epFmtUsdConverted(plan.monthlyUsd, 'INR')}/mo)`
-        : `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
+        ? (activeMethod==='upi'
+            ? `UPI payment settles in INR: ₹${inrTotal.toLocaleString('en-IN')} (${epFmtUsdConverted(plan.setupUsd, 'INR')} setup + ${epFmtUsdConverted(plan.monthlyUsd, 'INR')}/mo)`
+            : `${activeMethod==='paypal'?'PayPal':activeMethod==='card'?'Card link':'Bank / Wise'} payment settles in USD: $${usdTotal.toLocaleString('en-US')} ($${plan.setupUsd} setup + $${plan.monthlyUsd}/mo)`)
+        : `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${usdTotal} USD today)`;
       if (checkoutEnabled || !window.enpageFirebaseMode) {
-        $('payPublishBtn').textContent = (manual ? 'Show UPI QR · ' : pending ? 'Resume payment · ' : 'Pay ') + totalDisp + ' →';
+        const cta = manual
+          ? (activeMethod==='paypal'?'Continue with PayPal · ':activeMethod==='card'?'Continue with Card · ':activeMethod==='bank'?'Bank / Wise details · ':'Show UPI QR · ')
+          : pending ? 'Resume payment · ' : 'Pay ';
+        $('payPublishBtn').textContent = cta + totalDisp + ' →';
       }
       document.querySelectorAll('[data-plan-pick]').forEach(btn => {
         const option=EP_PLANS[btn.dataset.planPick];
@@ -1288,8 +1316,10 @@ if ($('dashForm')) {
     function clearQuote(){
       quote=null;
       $('upiBox').hidden=true;
+      if($('intlPayBox')) $('intlPayBox').hidden=true;
       $('payPublishBtn').hidden=false;
       $('upiReference').value='';
+      if($('intlReference')) $('intlReference').value='';
     }
     document.querySelectorAll('[data-plan-pick],[data-goto]').forEach(el=>el.addEventListener('click',clearQuote));
     $('wizBackBtn').addEventListener('click',clearQuote);
@@ -1297,6 +1327,22 @@ if ($('dashForm')) {
     function upiURI(q){
       return 'upi://pay?pa='+encodeURIComponent(q.vpa)+'&pn='+encodeURIComponent(q.payee)+
         '&am='+q.amount.toFixed(2)+'&cu=INR&tn='+encodeURIComponent('Enpage '+q.id.slice(0,12));
+    }
+    function buildPaypalUrl(paypalMe,amount){
+      const clean=String(paypalMe||'').trim();
+      if(!clean) return '';
+      if(clean.startsWith('https://')){
+        try{
+          const u=new URL(clean);
+          if(u.hostname.toLowerCase().includes('paypal.me')){
+            const base=u.href.replace(/\/+$/,'');
+            return `${base}/${amount}USD`;
+          }
+          return u.href;
+        }catch{return '';}
+      }
+      if(/^[a-zA-Z0-9._-]{2,80}$/.test(clean)) return `https://www.paypal.me/${encodeURIComponent(clean)}/${amount}USD`;
+      return '';
     }
     $('sendReference').onclick=async()=>{
       if(!quote || $('sendReference').disabled) return;
@@ -1308,7 +1354,7 @@ if ($('dashForm')) {
       $('sendReference').disabled=true;
       notice.textContent='Submitting…';
       try {
-        const submission={id:quote.id,utr,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
+        const submission={id:quote.id,method:'upi',utr,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
         if(window.enpageFirebaseMode)await window.EnpageFirebase.receipt(submission);
         else await epRequest('upi/submit','POST',submission);
         location.replace(location.pathname);
@@ -1317,21 +1363,43 @@ if ($('dashForm')) {
         $('sendReference').disabled=false;
       }
     };
+    if($('sendIntlReference')){
+      $('sendIntlReference').onclick=async()=>{
+        if(!quote || $('sendIntlReference').disabled) return;
+        const ref=$('intlReference').value.trim(),phone=$('intlPhone').value.trim(),payer=$('intlPayer').value.trim();
+        const notice=$('paymentNotice');
+        if(!/^[A-Za-z0-9._-]{6,64}$/.test(ref)){notice.textContent='Enter a valid transaction ID or reference (6–64 letters, numbers, dots, dashes or underscores).';return $('intlReference').focus();}
+        if(!/^\+?[\d -]{7,24}$/.test(phone)){notice.textContent='Check your phone number with country code.';return $('intlPhone').focus();}
+        $('sendIntlReference').disabled=true;
+        notice.textContent='Submitting…';
+        try{
+          const submission={id:quote.id,method:quote.method,utr:ref,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
+          if(window.enpageFirebaseMode) await window.EnpageFirebase.receipt(submission);
+          else await epRequest('payment/submit','POST',submission);
+          location.replace(location.pathname);
+        }catch(error){
+          notice.textContent=error.status===409?'Reference already submitted or checkout expired. Check your account before paying again.':'Could not submit. Keep your receipt and retry without paying again.';
+          $('sendIntlReference').disabled=false;
+        }
+      };
+    }
     $('payPublishBtn').onclick = async () => {
       if(paid || startingCheckout || !checkoutEnabled) return;
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
       const notice=$('paymentNotice');
-      const method=$('methodOptions').querySelector(':checked').value;
+      const method=getSelectedMethod();
       startingCheckout=true;
       $('payPublishBtn').disabled=true;
       $('step5').inert=true;
-      notice.textContent='Opening payment page…';
+      notice.textContent='Opening payment details…';
       try {
         if(!await persistDraft(true)) throw Error('Save failed');
         const details=await window.EnpageStore.getCreator(committedUsername);
         if(details?.email!==email) throw Error('Session mismatch');
-        const checkout=window.enpageFirebaseMode?await window.EnpageFirebase.quote(selectedPlan):await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
-        if(manual){
+        const checkout=window.enpageFirebaseMode
+          ? await window.EnpageFirebase.quote(selectedPlan,method)
+          : await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
+        if(manual && method==='upi'){
           const uri=upiURI(checkout);
           const qr=qrcode(0,'M');
           qr.addData(uri);qr.make();
@@ -1341,14 +1409,80 @@ if ($('dashForm')) {
           $('upiLink').href=uri;
           const d=collectDetails();
           $('upiPhone').value=[d.phoneCode,d.phoneNumber].filter(Boolean).join(' ');
-          quote={id:checkout.id,name:d.name,address:d.location};
+          quote={id:checkout.id,method:'upi',name:d.name,address:d.location};
           $('upiBox').hidden=false;
+          if($('intlPayBox')) $('intlPayBox').hidden=true;
           $('payPublishBtn').hidden=true;
           $('payPublishBtn').disabled=false;
           startingCheckout=false;
           $('step5').inert=false;
           notice.textContent='';
           $('upiBox').scrollIntoView({block:'start'});
+          return;
+        }
+        if(manual && ['paypal','card','bank'].includes(method)){
+          const d=collectDetails();
+          const planName=(EP_PLANS[selectedPlan]||EP_PLANS.complete).name;
+          const amt=Number(checkout.amount||0).toLocaleString('en-US');
+          const payLinkEl=$('intlPayLink');
+          const invLinkEl=$('intlInvoiceLink');
+          const cardEl=$('intlDetailCard');
+          const titleLabel=method==='paypal'?'PayPal':method==='card'?'Card / Payment Link':'Bank / Wise Transfer';
+          $('intlAmount').textContent=`Pay $${amt} USD via ${titleLabel}`;
+          $('intlPayerLabel').textContent=method==='paypal'?'Your PayPal email (optional)':'Payer email / name (optional)';
+          $('intlRefLabel').textContent=method==='paypal'?'PayPal Transaction ID':'Transaction / transfer reference ID';
+          const mailSubject=encodeURIComponent(`Enpage ${planName} payment (${titleLabel}) — $${amt} USD`);
+          const mailBody=encodeURIComponent(`Hi Enpage team,\n\nI would like a ${titleLabel} payment link/invoice for the ${planName} plan ($${amt} USD).\n\nName: ${d.name}\nEmail: ${email}\nUsername: ${committedUsername}\n`);
+          invLinkEl.href=`mailto:info@brandique.in?subject=${mailSubject}&body=${mailBody}`;
+          let payUrl='';
+          let detailLines=[];
+          if(method==='paypal'){
+            payUrl=buildPaypalUrl(checkout.paypalMe,checkout.amount);
+            if(checkout.paypalEmail) detailLines.push(`PayPal recipient email: ${checkout.paypalEmail}`);
+            if(payUrl) detailLines.push(`PayPal link: ${payUrl}`);
+            if(checkout.paypalEmail||payUrl) detailLines.push(`Include note: Enpage ${committedUsername}`);
+            $('intlDetails').textContent=(checkout.paypalEmail||payUrl)
+              ? 'Complete your USD payment on PayPal, then paste the PayPal Transaction ID below for verification.'
+              : 'PayPal details are being updated by our team. Request an instant PayPal invoice below, or choose UPI.';
+          }else if(method==='card'){
+            payUrl=checkout.cardLink && String(checkout.cardLink).startsWith('https://') ? checkout.cardLink : '';
+            if(payUrl) detailLines.push(`Secure payment link: ${payUrl}`);
+            $('intlDetails').textContent=payUrl
+              ? 'Open the secure payment link to pay with card or international wallet, then paste your receipt/reference ID below.'
+              : 'Our global card payment link is being updated. Request a direct invoice below, or choose UPI / PayPal.';
+          }else{
+            if(checkout.bankInstructions) detailLines.push(checkout.bankInstructions);
+            $('intlDetails').textContent=checkout.bankInstructions
+              ? 'Transfer the USD amount using the details below, then enter your transfer reference ID for verification.'
+              : 'Bank / Wise transfer details are shared directly by email for security. Request details below.';
+          }
+          if(detailLines.length){
+            cardEl.textContent=detailLines.join('\n');
+            cardEl.hidden=false;
+          }else{
+            cardEl.textContent='';
+            cardEl.hidden=true;
+          }
+          if(payUrl){
+            payLinkEl.href=payUrl;
+            payLinkEl.textContent=method==='paypal'?'Pay with PayPal ↗':'Open payment link ↗';
+            payLinkEl.hidden=false;
+            invLinkEl.hidden=true;
+          }else{
+            payLinkEl.hidden=true;
+            invLinkEl.hidden=false;
+          }
+          $('intlPhone').value=[d.phoneCode,d.phoneNumber].filter(Boolean).join(' ');
+          $('intlPayer').value=email||'';
+          quote={id:checkout.id,method,name:d.name,address:d.location};
+          $('upiBox').hidden=true;
+          $('intlPayBox').hidden=false;
+          $('payPublishBtn').hidden=true;
+          $('payPublishBtn').disabled=false;
+          startingCheckout=false;
+          $('step5').inert=false;
+          notice.textContent='';
+          $('intlPayBox').scrollIntoView({block:'start'});
           return;
         }
         if(new URL(checkout.url).protocol!=='https:') throw Error('Invalid checkout address');
@@ -1416,15 +1550,11 @@ if ($('dashForm')) {
 // Language + currency selectors (header), country-based pricing
 (function () {
   const LANGS = [['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['it','Italiano'],['nl','Nederlands'],['ru','Русский'],['tr','Türkçe'],['ar','العربية'],['hi','हिन्दी'],['bn','বাংলা'],['ta','தமிழ்'],['te','తెలుగు'],['ur','اردو'],['id','Bahasa Indonesia'],['ja','日本語'],['ko','한국어'],['zh-CN','中文'],['vi','Tiếng Việt'],['th','ไทย'],['pl','Polski'],['sv','Svenska'],['da','Dansk'],['no','Norsk'],['fi','Suomi'],['el','Ελληνικά'],['he','עברית'],['fa','فارسی'],['ms','Bahasa Melayu']];
-  // currency: [code, symbol, approx rate per USD, label]
-  const CUR = {
-    USD:['$','1','USA $'], EUR:['€','0.92','Europe €'], GBP:['£','0.79','UK £'],
-    INR:['₹','84','India ₹'], AUD:['A$','1.52','Australia A$'], CAD:['C$','1.36','Canada C$'],
-    AED:['د.إ','3.67','UAE د.إ'], SGD:['S$','1.34','Singapore S$'], JPY:['¥','155','Japan ¥'],
-    BRL:['R$','5.1','Brazil R$'], ZAR:['R','18.2','South Africa R'], NZD:['NZ$','1.66','New Zealand NZ$'],
-    CHF:['CHF','0.88','Switzerland CHF'], KRW:['₩','1360','Korea ₩'], MXN:['MX$','17.1','Mexico MX$']
-  };
-  const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN'};
+  // currency: [symbol, approx rate per USD, label]
+  const CUR = Object.fromEntries(
+    Object.entries(EP_CURRENCIES).map(([code, c]) => [code, [c.sym.trim(), String(c.rate), code + ' ' + c.sym.trim()]])
+  );
+  const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN','Asia/Riyadh':'SAR','Asia/Qatar':'QAR','Asia/Kuwait':'KWD','Asia/Kuala_Lumpur':'MYR','Asia/Jakarta':'IDR','Asia/Manila':'PHP','Asia/Bangkok':'THB','Asia/Ho_Chi_Minh':'VND','Asia/Hong_Kong':'HKD','Asia/Karachi':'PKR','Asia/Dhaka':'BDT','Asia/Colombo':'LKR','Asia/Kathmandu':'NPR','Africa/Lagos':'NGN','Africa/Nairobi':'KES','Africa/Cairo':'EGP','Europe/Istanbul':'TRY','Europe/Warsaw':'PLN','Europe/Stockholm':'SEK','Europe/Oslo':'NOK','Europe/Copenhagen':'DKK'};
   let cur = String(localStorage.getItem('enpage_currency') || '').toUpperCase();
   if (!cur || (!CUR[cur] && !Object.hasOwn(EP_CURRENCIES, cur))) {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';

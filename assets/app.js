@@ -124,34 +124,57 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 // Language + currency selectors (header), country-based pricing
 (function () {
   const LANGS = [['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['it','Italiano'],['nl','Nederlands'],['ru','Русский'],['tr','Türkçe'],['ar','العربية'],['hi','हिन्दी'],['bn','বাংলা'],['ta','தமிழ்'],['te','తెలుగు'],['ur','اردو'],['id','Bahasa Indonesia'],['ja','日本語'],['ko','한국어'],['zh-CN','中文'],['vi','Tiếng Việt'],['th','ไทย'],['pl','Polski'],['sv','Svenska'],['da','Dansk'],['no','Norsk'],['fi','Suomi'],['el','Ελληνικά'],['he','עברית'],['fa','فارسی'],['ms','Bahasa Melayu']];
-  // currency: [code, symbol, approx rate per USD, label]
+  // currency: [symbol, approx rate per USD, label]
   const CUR = {
-    USD:['$','1','USA $'], EUR:['€','0.92','Europe €'], GBP:['£','0.79','UK £'],
-    INR:['₹','84','India ₹'], AUD:['A$','1.52','Australia A$'], CAD:['C$','1.36','Canada C$'],
-    AED:['د.إ','3.67','UAE د.إ'], SGD:['S$','1.34','Singapore S$'], JPY:['¥','155','Japan ¥'],
-    BRL:['R$','5.1','Brazil R$'], ZAR:['R','18.2','South Africa R'], NZD:['NZ$','1.66','New Zealand NZ$'],
-    CHF:['CHF','0.88','Switzerland CHF'], KRW:['₩','1360','Korea ₩'], MXN:['MX$','17.1','Mexico MX$']
+    USD:['$','1','USA $'], INR:['₹','84','India ₹'], EUR:['€','0.92','Europe €'],
+    GBP:['£','0.79','UK £'], AED:['د.إ','3.67','UAE د.إ'], AUD:['A$','1.52','Australia A$'],
+    CAD:['C$','1.36','Canada C$'], SGD:['S$','1.34','Singapore S$'], NZD:['NZ$','1.66','New Zealand NZ$'],
+    CHF:['CHF','0.88','Switzerland CHF'], JPY:['¥','155','Japan ¥'], KRW:['₩','1360','Korea ₩'],
+    BRL:['R$','5.1','Brazil R$'], MXN:['MX$','17.1','Mexico MX$'], ZAR:['R','18.2','South Africa R'],
+    SAR:['SAR','3.75','Saudi Arabia SAR'], QAR:['QAR','3.64','Qatar QAR'], KWD:['KD','0.31','Kuwait KD'],
+    MYR:['RM','4.7','Malaysia RM'], IDR:['Rp','15900','Indonesia Rp'], PHP:['₱','57','Philippines ₱'],
+    THB:['฿','36','Thailand ฿'], VND:['₫','25200','Vietnam ₫'], HKD:['HK$','7.8','Hong Kong HK$'],
+    PKR:['Rs','278','Pakistan Rs'], BDT:['৳','119','Bangladesh ৳'], LKR:['Rs','300','Sri Lanka Rs'],
+    NPR:['Rs','134','Nepal Rs'], NGN:['₦','1500','Nigeria ₦'], KES:['KSh','130','Kenya KSh'],
+    EGP:['E£','48','Egypt E£'], TRY:['₺','32','Turkey ₺'], PLN:['zł','4','Poland zł'],
+    SEK:['kr','10.6','Sweden kr'], NOK:['kr','10.8','Norway kr'], DKK:['kr','6.9','Denmark kr']
   };
-  const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN'};
-  let cur = localStorage.getItem('enpage_currency');
-  if (!cur) {
+  window.__ENPAGE_CUR_SYM = Object.fromEntries(Object.entries(CUR).map(([k,v]) => [k, v[0]]));
+  const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN','Asia/Riyadh':'SAR','Asia/Qatar':'QAR','Asia/Kuwait':'KWD','Asia/Kuala_Lumpur':'MYR','Asia/Jakarta':'IDR','Asia/Manila':'PHP','Asia/Bangkok':'THB','Asia/Ho_Chi_Minh':'VND','Asia/Hong_Kong':'HKD','Asia/Karachi':'PKR','Asia/Dhaka':'BDT','Asia/Colombo':'LKR','Asia/Kathmandu':'NPR','Africa/Lagos':'NGN','Africa/Nairobi':'KES','Africa/Cairo':'EGP','Europe/Istanbul':'TRY','Europe/Warsaw':'PLN','Europe/Stockholm':'SEK','Europe/Oslo':'NOK','Europe/Copenhagen':'DKK'};
+  let cur = String(localStorage.getItem('enpage_currency') || '').toUpperCase();
+  if (!cur || !CUR[cur]) {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     cur = TZ_CUR[tz] || (tz.startsWith('Europe/') ? 'EUR' : 'USD');
   }
   const fmt = (usd, code) => {
-    const [sym, rate] = CUR[code];
+    const [sym, rate] = CUR[code] || CUR.USD;
     let v = usd * parseFloat(rate);
     v = v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v);
-    return sym + v.toLocaleString('en-US');
+    const space = sym.length > 2 && !sym.endsWith('$') ? ' ' : '';
+    return sym + space + v.toLocaleString('en-US');
   };
+  function syncHeaderCur(code) {
+    const curSel = document.querySelectorAll('.head-selects select')[1];
+    if (curSel && CUR[code]) curSel.value = code;
+    const curPill = document.querySelectorAll('.pill-btn')[1];
+    if (curPill && CUR[code]) curPill.innerHTML = '<span>' + CUR[code][0] + ' ' + code + '</span><span class="chev">▾</span>';
+    const curMenu = document.querySelectorAll('.pill-menu')[1];
+    if (curMenu && curSel) {
+      curMenu.querySelectorAll('.pill-item').forEach((item, idx) => {
+        item.classList.toggle('sel', curSel.options[idx]?.value === code);
+      });
+    }
+  }
   function applyCurrency(code) {
+    code = String(code || '').toUpperCase();
     if (!CUR[code]) code = 'USD';
     localStorage.setItem('enpage_currency', code);
-    const dial = {USD:'+1',INR:'+91',EUR:'+33',GBP:'+44',AUD:'+61',CAD:'+1',AED:'+971',SGD:'+65',JPY:'+81',BRL:'+55',ZAR:'+27',NZD:'+64',CHF:'+41',KRW:'+82',MXN:'+52'};
-    window.demoCurrency = {code, dial:dial[code], amount(usd){
+    const dial = {USD:'+1',INR:'+91',EUR:'+33',GBP:'+44',AUD:'+61',CAD:'+1',AED:'+971',SGD:'+65',JPY:'+81',BRL:'+55',ZAR:'+27',NZD:'+64',CHF:'+41',KRW:'+82',MXN:'+52',SAR:'+966',QAR:'+974',KWD:'+965',MYR:'+60',IDR:'+62',PHP:'+63',THB:'+66',VND:'+84',HKD:'+852',PKR:'+92',BDT:'+880',LKR:'+94',NPR:'+977',NGN:'+234',KES:'+254',EGP:'+20',TRY:'+90',PLN:'+48',SEK:'+46',NOK:'+47',DKK:'+45'};
+    window.demoCurrency = {code, dial:dial[code] || '+1', amount(usd){
       const value = usd * Number(CUR[code][1]);
       return value>=1000 ? Math.round(value/10)*10 : Math.round(value);
     }};
+    syncHeaderCur(code);
     window.dispatchEvent(new Event('enpage-currency'));
     document.querySelectorAll('[data-usd]').forEach(el => {
       el.textContent = fmt(parseFloat(String(el.dataset.usd).replace(/,/g, '')), code) + (el.dataset.suffix || '');
@@ -212,17 +235,18 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   }
   applyCurrency(cur);
   // Keep currency synced across tabs & bfcache back/forward navigation
+  window.addEventListener('enpage-set-currency', e => {
+    const next = String(e.detail || '').toUpperCase();
+    if (next && CUR[next]) applyCurrency(next);
+  });
   window.addEventListener('storage', e => {
-    if (e.key === 'enpage_currency' && e.newValue && CUR[e.newValue]) {
-      applyCurrency(e.newValue);
-      const curSel = document.querySelectorAll('.head-selects select')[1];
-      if (curSel) curSel.value = e.newValue;
-      const curPill = document.querySelectorAll('.pill-btn')[1];
-      if (curPill) curPill.innerHTML = '<span>' + CUR[e.newValue][0] + ' ' + e.newValue + '</span><span class="chev">▾</span>';
+    const next = String(e.newValue || '').toUpperCase();
+    if (e.key === 'enpage_currency' && next && CUR[next]) {
+      applyCurrency(next);
     }
   });
   window.addEventListener('pageshow', () => {
-    const saved = localStorage.getItem('enpage_currency');
+    const saved = String(localStorage.getItem('enpage_currency') || '').toUpperCase();
     if (saved && CUR[saved]) applyCurrency(saved);
   });
 
@@ -305,7 +329,7 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 (function () {
   const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>';
   const USER = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
-  const SYM = {USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
+  const SYM = window.__ENPAGE_CUR_SYM || {USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
 
   function buildPills() {
     const box = document.querySelector('.head-selects');
@@ -455,7 +479,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     sheet.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
       sheet.classList.remove('open');bd.classList.remove('open');burger.setAttribute('aria-expanded','false');}));
   }
-  const SYM={USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
+  const SYM = window.__ENPAGE_CUR_SYM || {USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$',AED:'د.إ',SGD:'S$',JPY:'¥',BRL:'R$',ZAR:'R',NZD:'NZ$',CHF:'CHF',KRW:'₩',MXN:'MX$'};
   const GLOBE='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>';
   function paintPill(btn,sel,idx){
     const v=sel.value;

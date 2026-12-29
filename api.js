@@ -168,7 +168,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     if (!req.owner) return res.sendStatus(401);
     const row=get('SELECT * FROM access WHERE owner=?',req.owner);
     const page=get('SELECT * FROM pages WHERE owner=?',req.owner);
-    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled||review.enabled,manual:review.enabled,methods:review.enabled?['upi']:methods,
+    res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled||review.enabled,manual:review.enabled,methods:review.enabled?review.methods:methods,
       serverNow:clock(),reviewPending:!!review.pending(req.owner),
       pendingPlan:row.paid===null && row.checkout && (enabled||review.pending(req.owner)) ? row.plan : null,expires:row.expires,
       profile:page?.profile?JSON.parse(page.profile):row.setup?JSON.parse(row.setup):null});
@@ -178,7 +178,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     if (!enabled && !review.enabled) return res.sendStatus(503);
     if (review.pending(req.owner)) return res.sendStatus(409);
     const {plan,details,method}=req.body;
-    if(review.enabled ? method!=='upi' : methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
+    if(review.enabled ? !review.methods.includes(method) : methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
     const page=get('SELECT slug FROM pages WHERE owner=?',req.owner);
     if (!['starter','complete','growth'].includes(plan) || !page?.slug ||
         details?.username!==page.slug || !['name','role','country','headline'].every(key=>
@@ -193,7 +193,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     const checkout=(current.plan===plan && current.checkout) || randomUUID();
     if (!run('UPDATE access SET checkout=?,plan=?,setup=? WHERE owner=? AND paid IS NULL AND expires>?',
         checkout,plan,setup,req.owner,clock()).changes) return res.sendStatus(409);
-    if(review.enabled) return res.json(review.quote(checkout,plan));
+    if(review.enabled) return res.json(review.quote(checkout,plan,method));
     let url;
     try {
       url=new URL(await payments.createCheckout({owner:req.owner,plan,method,checkout,expires:current.expires}));

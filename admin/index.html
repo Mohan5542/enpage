@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=68">
+<link rel="stylesheet" href="../assets/styles.css?v=69">
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="../assets/review.css?v=68">
-<script src="../assets/release.js?v=68" defer></script>
-<link rel="stylesheet" href="../assets/footer.css?v=68">
+<link rel="stylesheet" href="../assets/review.css?v=69">
+<script src="../assets/release.js?v=69" defer></script>
+<link rel="stylesheet" href="../assets/footer.css?v=69">
 </head>
 <body class="ep-admin">
 <main class="wrap">
@@ -38,13 +38,24 @@
 <section id="panel" hidden><div class="kicker">Administrator</div><h1>Accounts &amp; payments</h1><p id="adminWho"></p><p id="totals"></p>
 <div id="linkGoogleWrap" class="ep-access" hidden><span>Connect your authorized Google account (saimohan5942@gmail.com or saimohan5542@gmail.com) to also review and purge Firebase accounts.</span> <button id="linkGoogleBtn" type="button" class="btn btn-ghost">Continue with Google</button></div>
 <div class="account-filter"><input type="search" id="findUser" aria-label="Find account" placeholder="Name, email, mobile or UTR"><select id="paymentFilter" aria-label="Payment status"><option value="">All accounts</option><option>pending</option><option>approved</option><option>unpaid</option><option>rejected</option><option>expired</option></select></div>
-<button id="refresh" type="button" class="btn btn-ghost">Refresh</button> <button id="purgeExpiredBtn" type="button" class="btn btn-ghost">Delete expired unpaid accounts</button> <button id="toggleChangePass" type="button" class="btn btn-ghost">Change admin password</button> <button id="exit" type="button" class="btn btn-ghost">Sign out</button>
+<button id="refresh" type="button" class="btn btn-ghost">Refresh</button> <button id="togglePaySettings" type="button" class="btn btn-ghost">Payment methods (PayPal / UPI)</button> <button id="purgeExpiredBtn" type="button" class="btn btn-ghost">Delete expired unpaid accounts</button> <button id="toggleChangePass" type="button" class="btn btn-ghost">Change admin password</button> <button id="exit" type="button" class="btn btn-ghost">Sign out</button>
+<section id="paymentSettingsBox" class="ep-access ep-auth-form" hidden>
+<div class="kicker">Payment methods</div><h2>Receive payments</h2>
+<p>Configure your receiving details for India (UPI) and international customers (PayPal, Card / Payment link, Bank / Wise). Leave any optional field blank until ready.</p>
+<div class="ep-field"><label for="psUpiVpa">UPI ID (India · INR)</label><input id="psUpiVpa" placeholder="7093320572@kotakbank" maxlength="140"></div>
+<div class="ep-field"><label for="psUpiPayee">UPI Payee Name</label><input id="psUpiPayee" placeholder="Kutikuppala Mohan Rao" maxlength="120"></div>
+<div class="ep-field"><label for="psPaypalMe">PayPal.Me username or https:// link (USD)</label><input id="psPaypalMe" placeholder="yourname or https://www.paypal.me/yourname" maxlength="200"></div>
+<div class="ep-field"><label for="psPaypalEmail">PayPal receiving email (USD)</label><input id="psPaypalEmail" type="email" placeholder="you@gmail.com" maxlength="160"></div>
+<div class="ep-field"><label for="psCardLink">International card / Stripe / Razorpay / Wise payment link (https://)</label><input id="psCardLink" type="url" placeholder="https://buy.stripe.com/..." maxlength="500"></div>
+<div class="ep-field"><label for="psBankInstructions">Bank / Wise / SWIFT transfer instructions (optional)</label><textarea id="psBankInstructions" rows="3" maxlength="500" placeholder="Account name, bank, SWIFT/BIC, Wise tag, etc."></textarea></div>
+<button id="psSaveBtn" type="button" class="btn btn-clay">Save payment settings</button> <button id="psCancelBtn" type="button" class="btn btn-ghost">Close</button>
+</section>
 <section id="changePassBox" class="ep-access ep-auth-form" hidden>
 <div class="ep-field"><label for="cpNewPass">New password (8+ characters)</label><div class="pass-wrap"><input id="cpNewPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="cpNewPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
 <div class="ep-field"><label for="cpConfirmPass">Confirm new password</label><div class="pass-wrap"><input id="cpConfirmPass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye-btn" data-toggle-pass="cpConfirmPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div>
 <button id="cpSaveBtn" type="button" class="btn btn-clay">Save new password</button> <button id="cpCancelBtn" type="button" class="btn btn-ghost">Cancel</button>
 </section>
-<p>Check the UTR, amount and payer against your bank statement before approving.</p>
+<p>Check the transaction reference, amount, method and payer against your bank or PayPal account before approving.</p>
 <div id="requests"></div></section>
 <details id="adminSetup" hidden><summary>First-time Firebase setup</summary>
 <p>Open Google Cloud Shell as the Firebase project owner. Review the changes, then run the command in the Enpage folder.</p>
@@ -72,7 +83,7 @@
     <div class="ep-foot-end"><div><a class="ep-admin-link" href="../admin/" aria-label="Admin sign in">©</a> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=68"></script>
-<script type="module" src="../assets/firebase-db.js?v=68"></script>
-<script type="module" src="../assets/admin.js?v=68"></script>
+<script src="../assets/profile.js?v=69"></script>
+<script type="module" src="../assets/firebase-db.js?v=69"></script>
+<script type="module" src="../assets/admin.js?v=69"></script>
 </body></html>
