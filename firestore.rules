@@ -55,7 +55,7 @@ service cloud.firestore {
     }
 
     function isCreatorDocOwner(slug) {
-      return isVerifiedUser() &&
+      return isVerifiedUser() && paid(request.auth.uid) &&
         exists(/databases/$(database)/documents/creators/$(slug)) &&
         get(/databases/$(database)/documents/creators/$(slug)).data.ownerUid == request.auth.uid;
     }
@@ -73,7 +73,7 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'username', 'selectedPlan', 'role', 'createdAt', 'updatedAt']) &&
         data.uid == uid &&
         data.uid == request.auth.uid &&
-        isValidEmail(data.email) &&
+        isValidEmail(data.email) && data.email == request.auth.token.email &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
         isOptString(data, 'photoURL', 1500) &&
         isValidSlug(data.username) &&
@@ -83,6 +83,9 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function validItems(items,n) {
+      return items is list && items.size() <= n && (items.size()==0 || items[0] is map);
+    }
     function isValidCreatorDraft(data, uid, slug) {
       return data.keys().hasAll(['ownerUid', 'username', 'name', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
@@ -105,69 +108,22 @@ service cloud.firestore {
         data.username == slug &&
         isValidSlug(data.username) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-        isOptString(data, 'role', 120) &&
-        isOptString(data, 'roleSuggestion', 240) &&
-        isOptString(data, 'introSuggestion', 600) &&
-        isOptString(data, 'country', 10) &&
-        isOptString(data, 'countryName', 80) &&
-        isOptString(data, 'city', 80) &&
-        isOptString(data, 'location', 140) &&
-        isOptString(data, 'currency', 3) &&
-        isOptString(data, 'phoneCode', 10) &&
-        isOptString(data, 'phoneNumber', 40) &&
-        isOptString(data, 'waCode', 10) &&
-        isOptString(data, 'waNumber', 40) &&
-        isOptString(data, 'whatsapp', 40) &&
-        isOptString(data, 'publicEmail', 160) &&
-        isOptString(data, 'publicPhone', 40) &&
-        isOptString(data, 'headline', 240) &&
-        isOptString(data, 'about', 2500) &&
-        isOptString(data, 'program', 160) &&
-        isOptString(data, 'priceType', 20) &&
-        (!('priceAmount' in data) || data.priceAmount is number || (data.priceAmount is string && data.priceAmount.size() <= 30)) &&
-        isOptString(data, 'price', 60) &&
-        isOptString(data, 'duration', 80) &&
-        isOptString(data, 'spots', 80) &&
-        (!('noResults' in data) || data.noResults is bool) &&
-        (!('phoneManual' in data) || data.phoneManual is bool) &&
-        (!('currencyManual' in data) || data.currencyManual is bool) &&
-        (!('waManual' in data) || data.waManual is bool) &&
-        (!('primaryRemoved' in data) || data.primaryRemoved is bool) &&
-        (!('isStarterSeed' in data) || data.isStarterSeed is bool) &&
-        (!('samplesCleared' in data) || data.samplesCleared is bool) &&
-        (!('schemaVersion' in data) || data.schemaVersion is int) &&
-        isOptString(data, 'results', 2000) &&
-        isOptString(data, 'instagram', 300) &&
-        isOptString(data, 'youtube', 300) &&
-        isOptString(data, 'linkedin', 300) &&
-        isOptString(data, 'website', 300) &&
-        isOptString(data, 'calendar', 300) &&
-        isOptString(data, 'botTone', 30) &&
-        isOptString(data, 'botHours', 160) &&
-        isOptString(data, 'botGreeting', 400) &&
-        isOptString(data, 'botIdeal', 600) &&
-        isOptString(data, 'botIncluded', 1000) &&
-        isOptString(data, 'botSchedule', 600) &&
-        isOptString(data, 'botPaymentInfo', 600) &&
-        isOptString(data, 'botPrereq', 600) &&
-        isOptString(data, 'botLanguages', 200) &&
-        isOptString(data, 'extra', 2000) &&
-        isOptString(data, 'avatarUrl', 450000) &&
-        isOptString(data, 'availabilityStatus', 140) &&
-        isOptString(data, 'nextOpening', 140) &&
-        isOptString(data, 'responseTime', 140) &&
-        isOptString(data, 'clientsHelped', 80) &&
-        isOptString(data, 'yearsExp', 80) &&
-        isOptArrayOfMaps(data, 'resultsList', 20) &&
-        isOptArrayOfMaps(data, 'faqs', 30) &&
-        isOptArrayOfMaps(data, 'customQa', 30) &&
-        isOptArrayOfMaps(data, 'services', 30) &&
-        isOptArrayOfMaps(data, 'videos', 30) &&
-        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
-        isOptArrayOfMaps(data, 'credentials', 20) &&
-        isOptArrayOfMaps(data, 'processSteps', 12) &&
-        isOptArrayOfMaps(data, 'guarantees', 12) &&
-        isOptArrayOfMaps(data, 'guides', 20) &&
+        data.get('role', '').matches('(?s).{0,120}') &&
+        data.get('headline', '').matches('(?s).{0,240}') &&
+        data.get('country', '').matches('(?s).{0,10}') &&
+        data.get('currency', '').matches('(?s).{0,3}') &&
+        data.get('avatarUrl', '').size() <= 450000 &&
+        data.get('about', '').size() <= 2500 &&
+        validItems(data.get('services', []),20) &&
+        validItems(data.get('videos', []),30) &&
+        validItems(data.get('portfolioItems', []),30) &&
+        validItems(data.get('resultsList', []),20) &&
+        validItems(data.get('customQa', []),30) &&
+        validItems(data.get('faqs', []),30) &&
+        validItems(data.get('credentials', []),20) &&
+        validItems(data.get('processSteps', []),12) &&
+        validItems(data.get('guarantees', []),12) &&
+        validItems(data.get('guides', []),20) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -190,45 +146,45 @@ service cloud.firestore {
         isValidSlug(data.slug) &&
         data.published is bool &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-        isOptString(data, 'role', 120) &&
-        isOptString(data, 'city', 80) &&
-        isOptString(data, 'location', 140) &&
-        isOptString(data, 'currency', 3) &&
-        isOptString(data, 'phoneCode', 10) &&
-        isOptString(data, 'botHours', 160) &&
-        isOptString(data, 'botTone', 30) &&
-        isOptString(data, 'avatarUrl', 450000) &&
-        isOptString(data, 'headline', 240) &&
-        isOptString(data, 'about', 2500) &&
-        isOptString(data, 'instagram', 300) &&
-        isOptString(data, 'website', 300) &&
-        isOptString(data, 'linkedin', 300) &&
-        isOptString(data, 'youtube', 300) &&
-        isOptString(data, 'calendar', 300) &&
-        isOptString(data, 'whatsapp', 40) &&
-        isOptString(data, 'publicEmail', 160) &&
-        isOptString(data, 'publicPhone', 40) &&
-        isOptString(data, 'availabilityStatus', 140) &&
-        isOptString(data, 'nextOpening', 140) &&
-        isOptString(data, 'responseTime', 140) &&
-        isOptString(data, 'clientsHelped', 80) &&
-        isOptString(data, 'yearsExp', 80) &&
-        isOptString(data, 'botLanguages', 200) &&
-        isOptString(data, 'botPaymentInfo', 600) &&
-        isOptString(data, 'botSchedule', 600) &&
-        isOptString(data, 'botPrereq', 600) &&
-        isOptString(data, 'botGreeting', 400) &&
-        isOptString(data, 'botIncluded', 1000) &&
-        isOptString(data, 'botIdeal', 600) &&
-        isOptArrayOfMaps(data, 'services', 30) &&
-        isOptArrayOfMaps(data, 'videos', 30) &&
-        isOptArrayOfMaps(data, 'guides', 20) &&
-        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
-        isOptArrayOfMaps(data, 'credentials', 20) &&
-        isOptArrayOfMaps(data, 'processSteps', 12) &&
-        isOptArrayOfMaps(data, 'guarantees', 12) &&
-        isOptArrayOfMaps(data, 'resultsList', 20) &&
-        isOptArrayOfMaps(data, 'customQa', 30) &&
+        data.get('role', '').matches('(?s).{0,120}') &&
+        data.get('city', '').matches('(?s).{0,80}') &&
+        data.get('location', '').matches('(?s).{0,140}') &&
+        data.get('currency', '').matches('(?s).{0,3}') &&
+        data.get('phoneCode', '').matches('(?s).{0,10}') &&
+        data.get('botHours', '').matches('(?s).{0,160}') &&
+        data.get('botTone', '').matches('(?s).{0,30}') &&
+        (data.get('avatarUrl', '') is string && data.get('avatarUrl', '').size() <= 450000) &&
+        data.get('headline', '').matches('(?s).{0,240}') &&
+        (data.get('about', '') is string && data.get('about', '').size() <= 2500) &&
+        data.get('instagram', '').matches('(?s).{0,300}') &&
+        data.get('website', '').matches('(?s).{0,300}') &&
+        data.get('linkedin', '').matches('(?s).{0,300}') &&
+        data.get('youtube', '').matches('(?s).{0,300}') &&
+        data.get('calendar', '').matches('(?s).{0,300}') &&
+        data.get('whatsapp', '').matches('(?s).{0,40}') &&
+        data.get('publicEmail', '').matches('(?s).{0,160}') &&
+        data.get('publicPhone', '').matches('(?s).{0,40}') &&
+        data.get('availabilityStatus', '').matches('(?s).{0,140}') &&
+        data.get('nextOpening', '').matches('(?s).{0,140}') &&
+        data.get('responseTime', '').matches('(?s).{0,140}') &&
+        data.get('clientsHelped', '').matches('(?s).{0,80}') &&
+        data.get('yearsExp', '').matches('(?s).{0,80}') &&
+        data.get('botLanguages', '').matches('(?s).{0,200}') &&
+        data.get('botPaymentInfo', '').matches('(?s).{0,600}') &&
+        data.get('botSchedule', '').matches('(?s).{0,600}') &&
+        data.get('botPrereq', '').matches('(?s).{0,600}') &&
+        data.get('botGreeting', '').matches('(?s).{0,400}') &&
+        data.get('botIncluded', '').matches('(?s).{0,1000}') &&
+        data.get('botIdeal', '').matches('(?s).{0,600}') &&
+        validItems(data.get('services', []),30) &&
+        validItems(data.get('videos', []),30) &&
+        validItems(data.get('guides', []),20) &&
+        validItems(data.get('portfolioItems', []),30) &&
+        validItems(data.get('credentials', []),20) &&
+        validItems(data.get('processSteps', []),12) &&
+        validItems(data.get('guarantees', []),12) &&
+        validItems(data.get('resultsList', []),20) &&
+        validItems(data.get('customQa', []),30) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -307,10 +263,68 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    function isReviewer() {
+      return isVerifiedUser() && request.auth.token.email == 'saimohan5942@gmail.com';
+    }
+    function paid(uid) {
+      return get(/databases/$(database)/documents/manualPayments/$(uid)).data.state == 'approved';
+    }
+    function timely(uid) {
+      return request.time < get(/databases/$(database)/documents/users/$(uid)).data.createdAt + duration.value(7, 'd');
+    }
+    function validReceipt(uid, d) {
+      let owner = get(/databases/$(database)/documents/users/$(uid)).data;
+      let draft = get(/databases/$(database)/documents/users/$(uid)/drafts/$(d.slug)).data;
+      return isOwner(uid) && timely(uid) && d.uid == uid && d.slug == owner.username
+        && d.email == request.auth.token.email && d.state == 'pending'
+        && d.keys().hasOnly(['uid','slug','email','plan','amount','state','utr','name','phone','address','payer','submitted'])
+        && d.submitted == request.time && d.utr.matches('^[0-9]{12}$')
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.phone.matches('^[+]?[0-9 -]{7,24}$') && d.address is string && d.address.size() <= 200
+        && d.payer is string && d.payer.size() <= 140
+        && draft.role.size()>0 && draft.headline.size()>0 && draft.country.size()>0
+        && ((d.plan == 'starter' && d.amount == 19160) || (d.plan == 'complete' && d.amount == 46040)
+          || (d.plan == 'growth' && d.amount == 83840))
+        && !exists(/databases/$(database)/documents/upiClaims/$(d.utr))
+        && getAfter(/databases/$(database)/documents/upiClaims/$(d.utr)).data.uid == uid;
+    }
+    match /manualPayments/{uid} {
+      allow get: if isOwner(uid) || isReviewer();
+      allow list: if isReviewer();
+      allow create: if validReceipt(uid, incoming());
+      allow update: if (existing().state == 'rejected' && validReceipt(uid,incoming())) ||
+        (isReviewer() && existing().state == 'pending' && request.auth.uid != uid
+         && incoming().state in ['approved','rejected'] && incoming().reviewed == request.time
+         && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed']));
+    }
+    match /upiClaims/{utr} {
+      allow read: if isReviewer();
+      allow create: if isVerifiedUser() && incoming().keys().hasOnly(['uid','submitted','amount','plan']) &&
+        incoming().uid == request.auth.uid && utr.matches('^[0-9]{12}$') &&
+        incoming().submitted == request.time &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.utr == utr &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.plan == incoming().plan &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.amount == incoming().amount;
+    }
+    match /paymentSettings/upi {
+      allow get: if isVerifiedUser();
+      allow create, update: if isReviewer() && incoming().keys().hasOnly(['enabled']) && incoming().enabled == true;
+    }
+
+    match /loginActivity/{uid} {
+      allow get: if isOwner(uid) || isReviewer();
+      allow list: if isReviewer();
+      allow create,update: if isOwner(uid) &&
+        incoming().keys().hasOnly(['authTime','provider','lastLogin','phone','address']) &&
+        isOptString(incoming(),'phone',60) && isOptString(incoming(),'address',200) &&
+        ((incoming().authTime == request.auth.token.auth_time &&
+          incoming().provider == request.auth.token.firebase.sign_in_provider && incoming().lastLogin == request.time)
+         || (resource != null && incoming().diff(existing()).affectedKeys().hasOnly(['phone','address'])));
+    }
     // Private creator user accounts
     match /users/{uid} {
-      allow get: if isValidId(uid) && isOwner(uid);
-      allow list: if false;
+      allow get: if isValidId(uid) && (isOwner(uid) || isReviewer());
+      allow list: if isReviewer();
       allow create: if isOwner(uid) && isValidId(uid) &&
         isValidUserAccount(incoming(), uid) &&
         incoming().createdAt == request.time &&
@@ -323,7 +337,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
         );
-      allow delete: if isOwner(uid) && isValidId(uid);
+      allow delete: if false;
 
       // Private working draft per creator handle
       match /drafts/{slug} {
@@ -338,22 +352,7 @@ service cloud.firestore {
           incoming().ownerUid == existing().ownerUid &&
           incoming().username == existing().username &&
           incoming().createdAt == existing().createdAt &&
-          incoming().updatedAt == request.time && (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
-              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
-              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
-              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
-              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
-              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
-              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
-              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
-              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
-              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
-              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
-              'samplesCleared', 'schemaVersion', 'updatedAt'
-            ])
-          );
+          incoming().updatedAt == request.time;
         allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
       }
     }
@@ -367,27 +366,16 @@ service cloud.firestore {
       );
       allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
       allow create: if isVerifiedUser() && isValidSlug(slug) &&
-        isValidCreatorPublic(incoming(), slug) &&
+        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidSlug(slug) &&
-        isValidCreatorPublic(incoming(), slug) &&
+        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
         existing().ownerUid == request.auth.uid &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().slug == existing().slug &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'published', 'name', 'role', 'city', 'location', 'currency', 'phoneCode',
-            'botHours', 'botTone', 'avatarUrl', 'headline', 'about', 'instagram',
-            'website', 'linkedin', 'youtube', 'calendar', 'whatsapp', 'publicEmail',
-            'publicPhone', 'availabilityStatus', 'nextOpening', 'responseTime',
-            'clientsHelped', 'yearsExp', 'botLanguages', 'botPaymentInfo',
-            'botSchedule', 'botPrereq', 'botGreeting', 'botIncluded', 'botIdeal',
-            'services', 'videos', 'guides', 'portfolioItems', 'credentials',
-            'processSteps', 'guarantees', 'resultsList', 'customQa', 'updatedAt'
-          ])
-        );
+        incoming().updatedAt == request.time;
       allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
 
       // Private visitor leads subcollection

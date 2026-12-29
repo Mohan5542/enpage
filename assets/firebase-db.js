@@ -176,35 +176,17 @@ async function initEnpageFirebase() {
     serverTimestamp,
   } = fsMod;
 
-  const app = getApps().length ? getApps()[0] : initializeApp(config);
+  const isAdmin=document.body.classList.contains('ep-admin');
+  const app = isAdmin ? initializeApp(config,'reviewer') : (getApps().find(a=>a.name==='[DEFAULT]') || initializeApp(config));
   const auth = getAuth(app);
+  if(isAdmin) await authMod.setPersistence(auth,authMod.browserSessionPersistence);
   const db = getFirestore(app, config.firestoreDatabaseId);
   const googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
 
   function handleFirestoreError(error, operationType, path) {
-    const errInfo = {
-      error: error instanceof Error ? error.message : String(error),
-      authInfo: {
-        userId: auth.currentUser ? auth.currentUser.uid : undefined,
-        email: auth.currentUser ? auth.currentUser.email : undefined,
-        emailVerified: auth.currentUser ? auth.currentUser.emailVerified : undefined,
-        isAnonymous: auth.currentUser ? auth.currentUser.isAnonymous : undefined,
-        tenantId: auth.currentUser ? auth.currentUser.tenantId : undefined,
-        providerInfo: (auth.currentUser && auth.currentUser.providerData)
-          ? auth.currentUser.providerData.map((provider) => ({
-              providerId: provider.providerId,
-              displayName: provider.displayName,
-              email: provider.email,
-              photoUrl: provider.photoURL,
-            }))
-          : [],
-      },
-      operationType,
-      path,
-    };
-    console.error('Firestore Error: ', JSON.stringify(errInfo));
-    throw new Error(JSON.stringify(errInfo));
+    console.error('Firestore', operationType, error.code || 'request failed');
+    throw error;
   }
 
   // Startup connection validation to verify Firestore reaches enpage-database backend
@@ -241,6 +223,7 @@ async function initEnpageFirebase() {
     const base = slugify(baseName) || 'creator';
     let candidate = base;
     for (let i = 1; i <= 25; i++) {
+      if(candidate==='mohan'||!ProfilePolicy.validUsername(candidate)){candidate=base.slice(0,32)+'-'+(i+1);continue;}
       const ref = doc(db, 'creators', candidate);
       try {
         const snap = await getDoc(ref);
@@ -266,7 +249,7 @@ async function initEnpageFirebase() {
     const slug = (userDocData && userDocData.username) || (draftData && draftData.username) || slugify(firebaseUser.displayName || email.split('@')[0]) || 'creator';
 
     const usersMap = getLocalJson('enpage_users', {});
-    const existing = usersMap[email] || {};
+    const existing = usersMap[email]?.firebaseUid === firebaseUser.uid ? usersMap[email] : {};
     usersMap[email] = {
       ...existing,
       firebaseUid: firebaseUser.uid,
@@ -343,7 +326,7 @@ async function initEnpageFirebase() {
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `users/${uid}`);
       }
-      userDoc = newUserPayload;
+      userDoc = (await getDocFromServer(userRef)).data();
     }
 
     // Ensure private creator draft exists
@@ -406,6 +389,15 @@ async function initEnpageFirebase() {
       draftData.published = Boolean(creatorSnap.data().published);
     }
 
+    const token=await firebaseUser.getIdTokenResult();
+    const loginRef=doc(db,'loginActivity',uid);
+    const loginTime=Number(token.claims.auth_time);
+    try{
+      const last=await getDocFromServer(loginRef);
+      if(!last.exists() || last.data().authTime!==loginTime){
+        await setDoc(loginRef,{authTime:loginTime,provider:token.signInProvider||'password',lastLogin:serverTimestamp()},{merge:true});
+      }
+    }catch(err){if(err.code!=='permission-denied')throw err;}
     await syncSessionToLocalCache(firebaseUser, userDoc, draftData);
     return {
       user: firebaseUser,
@@ -413,6 +405,112 @@ async function initEnpageFirebase() {
       slug,
       draft: draftData,
     };
+  }
+
+  const billRef=uid=>doc(db,'manualPayments',uid);
+  const adminMail='saimohan5942@gmail.com';
+  const prices={starter:19160,complete:46040,growth:83840};
+  const settings=doc(db,'paymentSettings','upi');
+  async function emailLogin(email,password,options){
+    const key='ep-registration:'+email;
+    let result;
+    if(options){
+      if(email===adminMail) throw Error('Use the admin sign-in page.');
+      result=await authMod.createUserWithEmailAndPassword(auth,email,password);
+      setLocalJson(key,options);
+    }else result=await authMod.signInWithEmailAndPassword(auth,email,password);
+    if(!result.user.emailVerified){
+      try{await authMod.sendEmailVerification(result.user);}
+      finally{await signOut();}
+      return {verify:true};
+    }
+    const profile=await ensureUserAndCreator(result.user,options||getLocalJson(key,{}));
+    localStorage.removeItem(key);
+    return profile;
+  }
+  async function accountState(user){
+    const [record,bill,setting]=await Promise.all([
+      getDocFromServer(doc(db,'users',user.uid)),getDocFromServer(billRef(user.uid)),getDocFromServer(settings)
+    ]);
+    const state=bill.data()?.state || 'unpaid';
+    return {state,expires:record.data().createdAt.toMillis()+604800000,ready:setting.data()?.enabled===true};
+  }
+  async function quote(plan){
+    const user=auth.currentUser;
+    const status=await accountState(user);
+    if(!status.ready || !['unpaid','rejected'].includes(status.state)||Date.now()>=status.expires||!Object.hasOwn(prices,plan)) throw Error('Checkout unavailable');
+    await updateDoc(doc(db,'users',user.uid),{selectedPlan:plan,updatedAt:serverTimestamp()});
+    return {id:crypto.randomUUID(),amount:prices[plan],vpa:'7093320572@kotakbank',payee:'Kutikuppala Mohan Rao'};
+  }
+  async function receipt({plan,slug,utr,phone,payer,name,address}){
+    const {uid,email}=auth.currentUser;
+    const batch=fsMod.writeBatch(db);
+    batch.set(doc(db,'upiClaims',utr),{uid,plan,amount:prices[plan],submitted:serverTimestamp()});
+    batch.set(billRef(uid),{uid,slug,email,utr,plan,amount:prices[plan],state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
+    await batch.commit();
+  }
+  function watchPayment(uid,initial){
+    return fsMod.onSnapshot(billRef(uid),snap=>{
+      if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites && (snap.data()?.state||'unpaid')!==initial)location.reload();
+    },()=>{});
+  }
+  function watchAdmin(change){
+    let t;
+    const unsubscribe=['users','manualPayments','loginActivity'].map(path=>{
+      return fsMod.onSnapshot(collection(db,path),{includeMetadataChanges:true},snap=>{
+        if(snap.metadata.fromCache || snap.metadata.hasPendingWrites)return;
+        clearTimeout(t);t=setTimeout(change,350);
+      },()=>{});
+    });
+    return ()=>{clearTimeout(t);unsubscribe.forEach(stop=>stop());};
+  }
+  async function reviewer(action,data={}){
+    await waitForAuth();
+    if(action==='logout')return fbSignOut(auth);
+    if(action==='reset')return authMod.sendPasswordResetEmail(auth,adminMail);
+    if(action==='login'){
+      if(data.google) await signInWithPopup(auth,googleProvider);
+      else {
+        if(data.email.trim().toLowerCase()!==adminMail) throw Error('Use the administrator account.');
+        await authMod.signInWithEmailAndPassword(auth,adminMail,data.password);
+      }
+    }
+    const current=auth.currentUser;
+    if(!current)throw Object.assign(Error('Sign in'),{status:401});
+    if(current.email!==adminMail || !current.emailVerified){
+      if(current.email===adminMail)await authMod.sendEmailVerification(current).catch(()=>{});
+      await fbSignOut(auth);
+      throw Error('Use the verified administrator email or sign in with Google.');
+    }
+    if(action==='login')return;
+    if(action==='review'){
+      return fsMod.runTransaction(db,async tx=>{
+        const ref=billRef(data.id),snap=await tx.get(ref);
+        if(snap.data()?.state!=='pending'||snap.data().utr!==data.utr)throw Error('Refresh the payment list first.');
+        tx.update(ref,{state:data.decision==='approve'?'approved':'rejected',reviewed:serverTimestamp()});
+      });
+    }
+    if(action!=='reviews')throw Error('Invalid action');
+    const [people,bills,logins,claims]=await Promise.all(['users','manualPayments','loginActivity','upiClaims'].map(path=>fsMod.getDocsFromServer(collection(db,path))));
+    const byUid=new Map(bills.docs.map(d=>[d.id,d.data()]));
+    const activity=new Map(logins.docs.map(d=>[d.id,d.data()]));
+    const history=new Map();
+    for(const claim of claims.docs){
+      const item=claim.data();
+      if(byUid.get(item.uid)?.utr===claim.id)continue;
+      if(!history.has(item.uid))history.set(item.uid,[]);
+      history.get(item.uid).push({utr:claim.id,plan:item.plan,amount:item.amount,submitted:item.submitted?.toMillis()});
+    }
+    const rows=people.docs.map(d=>{
+      const u=d.data(),b=byUid.get(d.id),login=activity.get(d.id);
+      return {id:d.id,history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
+        created:u.createdAt.toMillis(),last:login?.lastLogin?.toMillis(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
+        state:b?.state||(Date.now()>=u.createdAt.toMillis()+604800000?'expired':'unpaid'),
+        amount:b?.amount||prices[u.selectedPlan],utr:b?.utr,payer:b?.payer,submitted:b?.submitted.toMillis(),reviewed:b?.reviewed?.toMillis()};
+    });
+    const ready=await getDocFromServer(settings);
+    if(!ready.exists())await setDoc(settings,{enabled:true});
+    return {rows:rows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created))};
   }
 
   async function signInWithGoogle(options = {}) {
@@ -514,6 +612,10 @@ async function initEnpageFirebase() {
       : mergedRaw;
 
     const cleanDraft = sanitizeDraftPayload(normalized, user.uid, key);
+    // A full document replacement drops cleared optional fields.
+    for(const [field,value] of Object.entries(cleanDraft)){
+      if(value==='' || (Array.isArray(value)&&!value.length))delete cleanDraft[field];
+    }
     const payload = {
       ...cleanDraft,
       createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
@@ -522,6 +624,8 @@ async function initEnpageFirebase() {
 
     try {
       await setDoc(draftRef, payload);
+      const phone=[record.phoneCode,record.phoneNumber].filter(Boolean).join(' ');
+      await setDoc(doc(db,'loginActivity',user.uid),{phone:record.phoneNumber?phone:'',address:record.location||''},{merge:true});
     } catch (err) {
       handleFirestoreError(err, existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE, `users/${user.uid}/drafts/${key}`);
     }
@@ -912,24 +1016,7 @@ async function initEnpageFirebase() {
     if (!globalThis.EnpageStore || globalThis.__enpageFirestoreDriverInstalled) return;
     globalThis.__enpageFirestoreDriverInstalled = true;
 
-    const fallbackDriver = {
-      getAllCreators: () => globalThis.EnpageStore.getAllCreators(),
-      getCreator: (u) => globalThis.EnpageStore.getCreator(u),
-      saveCreator: (u, r) => globalThis.EnpageStore.saveCreator(u, r),
-      migrateCreatorSlug: (o, n) => globalThis.EnpageStore.migrateCreatorSlug(o, n),
-      listOrders: (u) => globalThis.EnpageStore.listOrders(u),
-      createOrder: (u, o) => globalThis.EnpageStore.createOrder(u, o),
-      updateOrderStatus: (u, id, s) => globalThis.EnpageStore.updateOrderStatus(u, id, s),
-      deleteOrder: (u, id) => globalThis.EnpageStore.deleteOrder(u, id),
-      listLeads: (u) => globalThis.EnpageStore.listLeads(u),
-      createLead: (u, l) => globalThis.EnpageStore.createLead(u, l),
-      updateLeadStatus: (u, id, s) => globalThis.EnpageStore.updateLeadStatus(u, id, s),
-      getAnalytics: (u) => globalThis.EnpageStore.getAnalytics(u),
-      recordPageView: (u, m) => globalThis.EnpageStore.recordPageView(u, m),
-      recordServiceInterest: (u, s) => globalThis.EnpageStore.recordServiceInterest(u, s),
-      exportCreatorBundle: (u) => globalThis.EnpageStore.exportCreatorBundle(u),
-      importCreatorBundle: (b) => globalThis.EnpageStore.importCreatorBundle(b),
-    };
+    const fallbackDriver = globalThis.EnpageStore.browserDriver;
 
     const isFirebaseSession = () => Boolean(auth.currentUser);
 
@@ -1074,7 +1161,8 @@ async function initEnpageFirebase() {
     currentUser: () => auth.currentUser || null,
     waitForAuth,
     ensureUserAndCreator,
-    signInWithGoogle,
+    signInWithGoogle,emailLogin,accountState,quote,receipt,reviewer,watchPayment,watchAdmin,
+    resetEmail:email=>authMod.sendPasswordResetEmail(auth,email),
     signOut,
     getCreatorForOwner,
     getPublicCreator,

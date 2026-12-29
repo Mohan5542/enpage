@@ -50,11 +50,12 @@ try{
   await page.waitForSelector('#reviewHold');
   assert.equal(await page.isVisible('#liveWorkspace'),false);
   const admin=await open();
+  admin.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,240))});
   await admin.goto('/');
   await admin.click('.ep-admin-link');
   await admin.fill('#adminMail','admin@example.test');
   await admin.fill('#adminPass','test-review-pass');
-  await admin.click('#adminLogin button');
+  await admin.click('#adminLogin button[type=submit]');
   await admin.getByText('123456789012').waitFor();
   admin.on('dialog',dialog=>dialog.accept());
   await admin.getByText('Approve payment').click();

@@ -2,6 +2,18 @@
 
 Coaching service pages, enquiries and an owner dashboard. GitHub Pages serves the static version.
 
+## GitHub Pages with Firebase
+
+The public app uses Firebase Auth and the named Firestore database from firebase-applet-config.json. The Express/SQLite instructions below describe a separate hosting option. Never put an administrator password, service account file or private key in the website.
+
+1. In Firebase Authentication enable Google and Email/Password and add mohan5542.github.io to Authorized domains. Verify the administrator mailbox using Firebase. A Google sign-in creates the identity if needed. Use Set or reset password to set a password privately.
+2. Review firestore.rules and deploy to the named database in firebase.json. From an authorized Firebase CLI session run `firebase deploy --only firestore:rules --project enpage-database`. Check that you selected the named database, not the default. Preserve any unrelated deployed rules.
+3. Visit /enpage/admin/ with the verified administrator email defined in the rules. The first successful account list read initializes paymentSettings/upi. The checkout checks this document before showing a payable QR. No customer UTR can grant access by itself.
+4. Each payment must be reconciled with the bank by the administrator. Review the reference, total and payer before granting permanent account access. A rejected reference can be corrected within the original seven days. No automatic UPI settlement or refunds.
+5. Login activity covers accounts using this integration, starting at the next successful verified sign-in. Authentication-only identities and historical sign-ins are not available through the client SDK. The seven-day Firebase deadline blocks checkout and owner access. A separate trusted scheduled worker is required to purge Auth identities and release their usernames. Never delete users with a pending receipt.
+
+To test locally with dummy accounts, install playwright, firebase@11.4.0, firebase-tools@14 and esbuild as development tools and run `npx firebase emulators:exec --only auth,firestore --project demo-enpage --config firebase.test.json 'node tests/firebase.mjs'`. This test does not send funds.
+
 ## Run and verify
 
 Use Node 24 with npm. Run `npm install`, `npm run build`, `npm test` and `npm start`. Open http://localhost:3000. For a disposable test database use `ENPAGE_DB=:memory: npm start`. Install Playwright and Chromium and run `node tests/browser.mjs`. This starts an isolated in-memory server with simulated payment confirmation.

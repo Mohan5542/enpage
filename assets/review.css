@@ -259,3 +259,9 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 .ep-admin .btn{margin:12px 6px 12px 0}
 .ep-admin #status{text-align:center}
 .ep-admin [hidden],#accessNotice[hidden],#upiBox[hidden],#payPublishBtn[hidden],#reviewHold[hidden]{display:none!important}
+
+.account-filter{display:flex;flex-wrap:wrap;gap:12px;margin-block:20px}
+.account-filter>*{border:1px solid var(--line);padding:12px 16px;border-radius:14px;font:inherit;max-width:100%;background:var(--paper)}
+.account-filter input{flex:1 1 260px}
+#firebaseAdmin .btn{width:100%;margin:4px 0}
+.ep-admin article dd{font-variant-numeric:tabular-nums}
