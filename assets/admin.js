@@ -2,7 +2,7 @@
   const $=id=>document.getElementById(id);
   const login=$('adminLogin'),panel=$('panel'),list=$('requests'),status=$('status');
   const resetBox=$('resetBox'),changePassBox=$('changePassBox');
-  let generation=0,records=[],stopWatching,hasServerCached=false;
+  let generation=0,records=[],stopWatching,hasServerCached=false,fbCached=null;
 
   async function checkBackend(){
     if(location.hostname.endsWith('.github.io'))return false;
@@ -10,7 +10,7 @@
       await epRequest('status');
       return true;
     }catch(e){
-      if(e.status===404)return false;
+      if(e.status===404||e.status===405)return false;
       throw e;
     }
   }
@@ -23,12 +23,72 @@
   }
 
   async function getFirebase(){
+    if(fbCached?.available)return fbCached;
     try{
-      return await Promise.race([
+      const api=await Promise.race([
         Promise.resolve(window.EnpageFirebaseReady),
-        new Promise(resolve=>setTimeout(()=>resolve(null),5000))
+        new Promise(resolve=>setTimeout(()=>resolve(null),15000))
       ]);
-    }catch{return null;}
+      if(api?.available)fbCached=api;
+      return api;
+    }catch(err){
+      return {available:false,error:err};
+    }
+  }
+
+  function showDomainHelp(){
+    const box=$('domainHelp');
+    if(!box)return;
+    box.hidden=false;
+    if(!box.dataset.hostShown && location.hostname){
+      const note=document.createElement('span');
+      note.textContent=' Current domain: '+location.hostname+'.';
+      box.append(note);
+      box.dataset.hostShown='1';
+    }
+  }
+
+  function formatLoginError(err,{google=false,hasServer=false,email=''}={}){
+    const code=String(err?.code||'');
+    const msg=String(err?.message||'');
+    if(err?.status===401){
+      return google
+        ? 'Google account verification failed on the server. Make sure you chose saimohan5942@gmail.com or saimohan5542@gmail.com.'
+        : 'Wrong administrator email or password. Use the eye button to check your password, or continue with Google.';
+    }
+    if(err?.status===403) return 'Sign-in request was blocked (403). Open /admin/ in a normal browser tab and try again.';
+    if(err?.status===429) return 'Too many attempts. Wait a few minutes and retry.';
+    if(err?.status===503) return 'Server admin credentials are not configured yet.';
+    if(err?.status>=500) return 'Server error ('+err.status+') during sign-in. Please retry shortly.';
+    if(code==='auth/popup-blocked') return 'Your browser blocked the Google sign-in popup. Allow popups for this site and click Continue with Google again (or open /admin/ in a new browser tab).';
+    if(code==='auth/popup-closed-by-user') return 'Google sign-in popup was closed before finishing. Click Continue with Google and complete sign-in.';
+    if(code==='auth/cancelled-popup-request') return 'Another sign-in popup interrupted this one. Click Continue with Google again.';
+    if(code==='auth/unauthorized-domain') return 'Add this domain ('+(location.hostname||'current site')+') to Firebase Authentication Authorized domains below.';
+    if(code==='auth/operation-not-allowed'){
+      return google
+        ? 'Google sign-in is disabled in Firebase Authentication. Enable Google under Sign-in method.'
+        : 'Email/password sign-in is disabled in Firebase Authentication. Enable Email/Password under Sign-in method, or continue with Google.';
+    }
+    if(code==='auth/network-request-failed') return 'Network error contacting Firebase. Check your internet connection and retry.';
+    if(code==='auth/too-many-requests') return 'Too many failed attempts. Wait a few minutes, or use Set or reset password / Continue with Google.';
+    if(code==='auth/user-disabled') return 'This administrator account is disabled in Firebase Authentication.';
+    if(code==='auth/invalid-email') return 'Enter a valid administrator email address.';
+    if(code==='auth/web-storage-unsupported'||code==='auth/operation-not-supported-in-this-environment'){
+      return 'This browser window blocks sign-in storage. Open /admin/ in a regular browser tab and retry.';
+    }
+    if(code==='auth/invalid-api-key'||code.startsWith('auth/api-key-not-valid')){
+      return 'Firebase configuration error ('+code+'). Check firebase-applet-config.json.';
+    }
+    if(code==='auth/invalid-credential'||code==='auth/user-not-found'||code==='auth/wrong-password'){
+      return hasServer
+        ? 'Wrong administrator email or password. Use the eye button to check your password, or continue with Google.'
+        : 'Firebase could not match that email and password. If you have not set a Firebase password for '+(email||'this admin email')+' yet, click "Set or reset password" → "Send Firebase reset email", or use Continue with Google.';
+    }
+    if(/^(Use |Verify |Google |Firebase |Cannot reach )/.test(msg)) return msg;
+    const detail=code||err?.status||msg;
+    return detail
+      ? 'Sign-in failed ('+detail+'). Please retry or continue with Google.'
+      : 'Check your administrator email and password, or continue with Google.';
   }
 
   function wirePasswordEyes(){
@@ -265,18 +325,32 @@
     const signInBtn=$('adminSignInBtn'),googleBtn=$('googleAdmin');
     if(signInBtn)signInBtn.disabled=true;
     if(googleBtn)googleBtn.disabled=true;
-    status.textContent='Signing in…';
+    status.textContent=google?'Opening Google sign-in…':'Signing in…';
+    let hasServer=hasServerCached;
     try{
-      const hasServer=await getBackend();
       if(google){
-        const fb=await getFirebase();
-        if(!fb?.available)throw Error('Google sign-in is currently unavailable. Check your connection or sign in with email and password.');
-        const res=await fb.reviewer('login',{google:true});
+        const backendWait=getBackend();
+        let res;
+        if(fbCached?.available){
+          // Invoke popup before any await so browsers do not block it.
+          res=await fbCached.reviewer('login',{google:true});
+        }else{
+          const fb=await getFirebase();
+          if(!fb?.available){
+            const reason=fb?.error?.code||fb?.error?.message||'';
+            throw Error('Google sign-in is currently unavailable'+(reason?' ('+reason+')':'')+'. Check your connection and reload.');
+          }
+          res=await fb.reviewer('login',{google:true});
+        }
+        hasServer=await backendWait.catch(()=>false);
+        hasServerCached=Boolean(hasServer);
         if(hasServer) await epRequest('admin/login','POST',{google:true,idToken:res.idToken});
         await refresh({justSignedIn:true});
         return;
       }
 
+      hasServer=await getBackend();
+      hasServerCached=Boolean(hasServer);
       if(hasServer){
         await epRequest('admin/login','POST',{email,password});
         $('adminPass').value='';
@@ -285,21 +359,17 @@
       }
 
       const fb=await getFirebase();
-      if(!fb?.available)throw Error('Cannot reach Firebase. Please retry.');
+      if(!fb?.available){
+        const reason=fb?.error?.code||fb?.error?.message||'';
+        throw Error('Cannot reach Firebase'+(reason?' ('+reason+')':'')+'. Check your connection and retry.');
+      }
       await fb.reviewer('login',{email,password});
       $('adminPass').value='';
       await refresh({justSignedIn:true});
     }catch(err){
-      $('domainHelp').hidden=err?.code!=='auth/unauthorized-domain';
-      if(err?.status===401){
-        status.textContent='Wrong administrator email or password. Use the eye button to verify your password, or use Google sign-in.';
-        return;
-      }
-      if(err?.code==='auth/invalid-credential'||err?.code==='auth/user-not-found'||err?.code==='auth/wrong-password'){
-        status.textContent='Check your administrator email and password. Use Set or reset password or Google sign-in.';
-        return;
-      }
-      status.textContent=err?.status===429?'Too many attempts. Wait a few minutes and retry.':err?.status===503?'Server admin credentials are not configured yet.':err?.code==='auth/unauthorized-domain'?'Add this site to Firebase Authentication authorized domains.':err?.code==='auth/operation-not-allowed'?'Enable Google sign-in in Firebase Authentication.':err?.message?.startsWith('Use ')||err?.message?.startsWith('Google sign-in')?err.message:'Check your administrator email and password, or continue with Google.';
+      if(err?.code==='auth/unauthorized-domain') showDomainHelp();
+      else $('domainHelp').hidden=true;
+      status.textContent=formatLoginError(err,{google,hasServer,email});
     }finally{
       if(signInBtn)signInBtn.disabled=false;
       if(googleBtn)googleBtn.disabled=false;
@@ -329,28 +399,31 @@
 
   if($('resetGoogleBtn')){
     $('resetGoogleBtn').onclick=async()=>{
-      const hasServer=await getBackend();
       const email=$('resetMail').value.trim().toLowerCase();
       const newPassword=$('resetNewPass').value;
       const confirmPass=$('resetConfirmPass').value;
-      if(!hasServer){
-        status.textContent='Server password reset is only needed when running with the backend. Use Firebase reset email for static hosting.';
-        return;
-      }
       if(newPassword.length<8){status.textContent='New password must be at least 8 characters.';return;}
       if(newPassword!==confirmPass){status.textContent='Passwords do not match.';return;}
-      const fb=await getFirebase();
-      if(!fb?.available){status.textContent='Google sign-in is unavailable. Check your connection.';return;}
       status.textContent='Verifying Google account…';
       try{
+        const backendWait=getBackend();
+        const fb=fbCached?.available?fbCached:await getFirebase();
+        if(!fb?.available){status.textContent='Google sign-in is unavailable. Check your connection.';return;}
         const res=await fb.reviewer('login',{google:true});
+        const hasServer=await backendWait.catch(()=>false);
+        hasServerCached=Boolean(hasServer);
+        if(!hasServer){
+          status.textContent='Server password reset is only needed when running with the backend. Use Firebase reset email for static hosting.';
+          return;
+        }
         await epRequest('admin/reset','POST',{email:email||res.email,newPassword,idToken:res.idToken});
         $('resetNewPass').value='';$('resetConfirmPass').value='';
         resetBox.hidden=true;
         status.textContent='Password updated and signed in.';
         await refresh({justSignedIn:true});
       }catch(err){
-        status.textContent=err?.status===403?'Only authorized administrator emails can be reset.':err?.message||'Could not reset password via Google.';
+        if(err?.code==='auth/unauthorized-domain') showDomainHelp();
+        status.textContent=formatLoginError(err,{google:true,hasServer:hasServerCached,email});
       }
     };
   }
@@ -441,6 +514,10 @@
   };
   window.addEventListener('pagehide',()=>hide(''));
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
+
+  getFirebase().then(fb=>{
+    if(fb?.available)fbCached=fb;
+  });
 
   getBackend().then(async server=>{
     hasServerCached=Boolean(server);

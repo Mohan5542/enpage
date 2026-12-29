@@ -68,10 +68,28 @@ if (fs.existsSync(creatorShell)) {
   fs.writeFileSync(creatorShell, html);
 }
 
-// Validate Firebase config and service worker release manifest in dist/.
+// Validate/generate Firebase config in dist/ (local file or FIREBASE_* env vars on Vercel/CI).
 const fbCfgPath = path.join(OUT, 'firebase-applet-config.json');
 if (!fs.existsSync(fbCfgPath)) {
-  throw new Error('Missing firebase-applet-config.json in dist/');
+  const envCfg = {
+    projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '',
+    appId: process.env.FIREBASE_APP_ID || process.env.VITE_FIREBASE_APP_ID || '',
+    apiKey: process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || '',
+    authDomain: process.env.FIREBASE_AUTH_DOMAIN || process.env.VITE_FIREBASE_AUTH_DOMAIN || '',
+    firestoreDatabaseId: process.env.FIREBASE_FIRESTORE_DATABASE_ID || process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '',
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || process.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+    messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+    measurementId: process.env.FIREBASE_MEASUREMENT_ID || process.env.VITE_FIREBASE_MEASUREMENT_ID || '',
+    oAuthClientId: process.env.FIREBASE_OAUTH_CLIENT_ID || process.env.VITE_FIREBASE_OAUTH_CLIENT_ID || '',
+    recaptchaSiteKey: process.env.FIREBASE_RECAPTCHA_SITE_KEY || process.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY || '',
+  };
+  if (envCfg.projectId && envCfg.apiKey && envCfg.firestoreDatabaseId) {
+    fs.writeFileSync(fbCfgPath, JSON.stringify(envCfg, null, 2) + '\n');
+  } else {
+    throw new Error(
+      'Missing firebase-applet-config.json. Add local firebase-applet-config.json or set FIREBASE_PROJECT_ID, FIREBASE_API_KEY, FIREBASE_APP_ID, FIREBASE_AUTH_DOMAIN, and FIREBASE_FIRESTORE_DATABASE_ID in your deployment environment.'
+    );
+  }
 }
 const swContent = fs.readFileSync(path.join(OUT, 'sw.js'), 'utf8');
 const verMatch = swContent.match(/const version = '([^']+)';/);

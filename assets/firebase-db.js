@@ -177,9 +177,13 @@ async function initEnpageFirebase() {
   } = fsMod;
 
   const isAdmin=document.body.classList.contains('ep-admin');
-  const app = isAdmin ? initializeApp(config,'reviewer') : (getApps().find(a=>a.name==='[DEFAULT]') || initializeApp(config));
+  const app = isAdmin
+    ? (getApps().find(a=>a.name==='reviewer') || initializeApp(config,'reviewer'))
+    : (getApps().find(a=>a.name==='[DEFAULT]') || initializeApp(config));
   const auth = getAuth(app);
-  if(isAdmin) await authMod.setPersistence(auth,authMod.browserSessionPersistence);
+  if(isAdmin){
+    try{await authMod.setPersistence(auth,authMod.browserSessionPersistence);}catch{}
+  }
   const db = getFirestore(app, config.firestoreDatabaseId);
   const googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -199,7 +203,7 @@ async function initEnpageFirebase() {
       }
     }
   }
-  const connectionCheckPromise = testConnection();
+  testConnection().catch(()=>{});
 
   let authResolved = false;
   let resolveAuthReady;
@@ -564,26 +568,33 @@ async function initEnpageFirebase() {
     return ()=>{clearTimeout(t);unsubscribe.forEach(stop=>stop());};
   }
   async function reviewer(action,data={}){
-    await waitForAuth();
-    if(action==='logout')return fbSignOut(auth);
-    if(action==='reset'){
-      const target=isAdminEmail(data.email)?data.email.trim().toLowerCase():adminMail;
-      return authMod.sendPasswordResetEmail(auth,target);
-    }
-    if(action==='login'){
-      if(data.google) await signInWithPopup(auth,googleProvider);
-      else {
+    let cred=null;
+    if(action==='login' && data.google){
+      // Call popup synchronously before any await to preserve the browser click gesture.
+      cred=await signInWithPopup(auth,googleProvider);
+    }else{
+      await waitForAuth();
+      if(action==='logout')return fbSignOut(auth);
+      if(action==='reset'){
+        const target=isAdminEmail(data.email)?data.email.trim().toLowerCase():adminMail;
+        return authMod.sendPasswordResetEmail(auth,target);
+      }
+      if(action==='login'){
         const loginEmail=String(data.email||'').trim().toLowerCase();
-        if(!isAdminEmail(loginEmail)) throw Error('Use the administrator account.');
-        await authMod.signInWithEmailAndPassword(auth,loginEmail,data.password);
+        if(!isAdminEmail(loginEmail)) throw Error('Use saimohan5942@gmail.com or saimohan5542@gmail.com as the administrator email.');
+        cred=await authMod.signInWithEmailAndPassword(auth,loginEmail,data.password);
       }
     }
-    const current=auth.currentUser;
+    const current=cred?.user||auth.currentUser;
     if(!current)throw Object.assign(Error('Sign in'),{status:401});
-    if(!isAdminEmail(current.email) || !current.emailVerified){
-      if(isAdminEmail(current.email))await authMod.sendEmailVerification(current).catch(()=>{});
+    if(!isAdminEmail(current.email)){
       await fbSignOut(auth);
-      throw Error('Use an authorized administrator email or sign in with Google.');
+      throw Error('Use saimohan5942@gmail.com or saimohan5542@gmail.com to sign in as administrator.');
+    }
+    if(!current.emailVerified){
+      await authMod.sendEmailVerification(current).catch(()=>{});
+      await fbSignOut(auth);
+      throw Error('Verify your administrator email from the link we just sent, or continue with Google.');
     }
     if(action==='login')return {ok:true,email:current.email,idToken:await current.getIdToken()};
     if(action==='review'){
@@ -1283,7 +1294,6 @@ async function initEnpageFirebase() {
   }
 
   installFirestoreDriver();
-  await connectionCheckPromise;
 
   return {
     available: true,
