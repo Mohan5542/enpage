@@ -8,22 +8,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=62">
+<link rel="stylesheet" href="../assets/styles.css?v=63">
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="../assets/review.css?v=62">
-<script src="../assets/release.js?v=62" defer></script>
-<link rel="stylesheet" href="../assets/footer.css?v=62">
+<link rel="stylesheet" href="../assets/review.css?v=63">
+<script src="../assets/release.js?v=63" defer></script>
+<link rel="stylesheet" href="../assets/footer.css?v=63">
 </head>
 <body class="ep-admin">
 <main class="wrap">
 <a class="logo notranslate" href="../">En<span>page</span></a>
-<form id="adminLogin" class="ep-auth-form" hidden>
+<form id="adminLogin" class="ep-auth-form">
 <div class="kicker">Administrator</div><h1>Sign in</h1>
 <div class="ep-field"><label for="adminMail">Email</label><input id="adminMail" type="email" autocomplete="username" required></div>
 <div class="ep-field"><label for="adminPass">Password</label><input id="adminPass" type="password" autocomplete="current-password" required></div>
 <button class="btn btn-clay" type="submit">Sign in</button>
+<div id="firebaseAdmin" hidden><button type="button" class="btn btn-ghost" id="googleAdmin">Continue with Google</button><button type="button" class="btn btn-ghost" id="resetAdmin">Set or reset password</button></div>
 </form>
-<section id="panel" hidden><div class="kicker">Administrator</div><h1>Payment reviews</h1>
+<section id="panel" hidden><div class="kicker">Administrator</div><h1>Accounts &amp; payments</h1><p id="totals"></p>
+<div class="account-filter"><input type="search" id="findUser" aria-label="Find account" placeholder="Name, email, mobile or UTR"><select id="paymentFilter" aria-label="Payment status"><option value="">All accounts</option><option>pending</option><option>approved</option><option>unpaid</option><option>rejected</option><option>expired</option></select></div>
 <button id="refresh" class="btn btn-ghost">Refresh</button> <button id="exit" class="btn btn-ghost">Sign out</button>
 <p>Check the UTR, amount and payer against your bank statement before approving.</p>
 <div id="requests"></div></section>
@@ -44,6 +46,7 @@
     <div class="ep-foot-end"><div><a class="ep-admin-link" href="../admin/" aria-label="Admin sign in">©</a> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=62"></script>
-<script src="../assets/admin.js?v=62"></script>
+<script src="../assets/profile.js?v=63"></script>
+<script type="module" src="../assets/firebase-db.js?v=63"></script>
+<script type="module" src="../assets/admin.js?v=63"></script>
 </body></html>

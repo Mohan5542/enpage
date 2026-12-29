@@ -779,6 +779,7 @@
     defaultProcessSteps,
 
 
+    browserDriver: BrowserStorageDriver,
     useDriver(customDriver) {
       if (!customDriver || typeof customDriver.getCreator !== 'function') {
         throw new Error('Custom driver must implement EnpageStore repository methods.');

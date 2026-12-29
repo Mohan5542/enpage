@@ -310,7 +310,14 @@ if ($('authForm')) {
     $('passMeterText').textContent = labels[v ? Math.max(1, score) : 0];
   });
 
-  $('forgotBtn').onclick = () => {
+  $('forgotBtn').onclick = async () => {
+    const fb=await window.EnpageStore?.getFirebase?.();
+    if(fb?.available){
+      if(!$('email').value.trim())return showErr('Enter your email first.');
+      try{await fb.resetEmail($('email').value.trim());showOk('Check your email for a password reset link.');}
+      catch{showErr('Could not request a reset. Try again later.');}
+      return;
+    }
     $('forgotNote').hidden = !$('forgotNote').hidden;
   };
 
@@ -445,6 +452,19 @@ if ($('authForm')) {
       }
       return;
     }
+    const fb=await window.EnpageStore?.getFirebase?.();
+    if(fb?.available){
+      try{
+        const result=await fb.emailLogin(email,pass,mode==='up'?{preferredUsername:username,displayName:name,selectedPlan:reqPlan}:null);
+        if(result.verify)return showOk('Open the verification link in your email, then sign in.');
+        location.href=siteUrl('dashboard/');
+      } catch(err){
+        const messages={'auth/email-already-in-use':'Account already exists. Sign in or reset your password.','auth/operation-not-allowed':'Email sign-in is unavailable. Continue with Google.','permission-denied':'Firebase denied access. Verify your email or continue with Google.','auth/too-many-requests':'Too many attempts. Please try again later.'};
+        showErr(messages[err.code]||'Check your email and password, or continue with Google.');
+      }
+      return;
+    }
+    if(location.hostname.endsWith('.github.io'))return showErr('Firebase is unavailable. Reload to retry sign-in.');
     if (!window.crypto?.subtle) return showErr('Sign in requires HTTPS or localhost.');
     if (mode === 'up') {
       if (all[email]) return showErr('An account with this email already exists. Switch to Sign in.');
@@ -697,6 +717,7 @@ if ($('dashForm')) {
 
     // Persist draft + keep live creator storefront & rich arrays synchronized
     let saveTimer;
+    let writeQueue=Promise.resolve();
     const persistDraft = (immediate = false) => {
       if (paid || session()!==email) return;
       const doSave = async () => {
@@ -726,6 +747,13 @@ if ($('dashForm')) {
           const merged = { ...prev, ...d, ...draftExtra, email, leads: prev.leads || [], updatedAt: new Date().toISOString() };
           p[nextSlug] = window.EnpageStore ? window.EnpageStore.normalizeCreatorRecord(merged, nextSlug) : merged;
           store.set('enpage_pages', p);
+          if(window.enpageFirebaseMode){
+            writeQueue=writeQueue.catch(()=>{}).then(()=>window.EnpageFirebase.saveCreatorDraft(nextSlug,p[nextSlug]));
+            try{await writeQueue;}catch{
+              $('saveState').textContent='Cloud save failed. Please retry.';
+              return false;
+            }
+          }
         }
         const st = $('saveState');
         if (st) st.textContent = 'All changes saved';
@@ -855,6 +883,8 @@ if ($('dashForm')) {
     $('paymentNotice').textContent=manual?'UPI payments are reviewed before activation.':!checkoutEnabled?'UPI is currently unavailable.':pending?
       'Checking payment status. If you have paid, wait for confirmation before trying again.':'After payment is confirmed, Portfolio & orders opens automatically.';
     $('payPublishBtn').disabled=!checkoutEnabled;
+    if(window.enpageBillingState==='rejected')$('paymentNotice').textContent='The reference could not be verified. Check your receipt or contact support before paying again.';
+    if(window.enpageFirebaseMode&&!checkoutEnabled)$('paymentNotice').textContent='UPI verification is not connected yet. Please check back before paying.';
     let startingCheckout=false;
     // Client results repeater
     const renderResultsBuilder = () => {
@@ -1248,7 +1278,9 @@ if ($('dashForm')) {
       $('sendReference').disabled=true;
       notice.textContent='Submitting…';
       try {
-        await epRequest('upi/submit','POST',{id:quote.id,utr,phone,payer,name:quote.name,address:quote.address});
+        const submission={id:quote.id,utr,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
+        if(window.enpageFirebaseMode)await window.EnpageFirebase.receipt(submission);
+        else await epRequest('upi/submit','POST',submission);
         location.replace(location.pathname);
       } catch(error){
         notice.textContent=error.status===409?'Reference already submitted or checkout expired. Check your account before paying again.':'Could not submit. Keep your receipt and retry without paying again.';
@@ -1256,7 +1288,7 @@ if ($('dashForm')) {
       }
     };
     $('payPublishBtn').onclick = async () => {
-      if(paid || startingCheckout || !checkoutEnabled) return;
+      if(paid || startingCheckout || !checkoutEnabled) return; 
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
       const notice=$('paymentNotice');
       const method=$('methodOptions').querySelector(':checked').value;
@@ -1268,7 +1300,7 @@ if ($('dashForm')) {
         if(!await persistDraft(true)) throw Error('Save failed');
         const details=await window.EnpageStore.getCreator(committedUsername);
         if(details?.email!==email) throw Error('Session mismatch');
-        const checkout=await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
+        const checkout=window.enpageFirebaseMode?await window.EnpageFirebase.quote(selectedPlan):await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
         if(manual){
           const uri=upiURI(checkout);
           const qr=qrcode(0,'M');

@@ -55,7 +55,7 @@ service cloud.firestore {
     }
 
     function isCreatorDocOwner(slug) {
-      return isVerifiedUser() &&
+      return isVerifiedUser() && paid(request.auth.uid) &&
         exists(/databases/$(database)/documents/creators/$(slug)) &&
         get(/databases/$(database)/documents/creators/$(slug)).data.ownerUid == request.auth.uid;
     }
@@ -73,7 +73,7 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'username', 'selectedPlan', 'role', 'createdAt', 'updatedAt']) &&
         data.uid == uid &&
         data.uid == request.auth.uid &&
-        isValidEmail(data.email) &&
+        isValidEmail(data.email) && data.email == request.auth.token.email &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
         isOptString(data, 'photoURL', 1500) &&
         isValidSlug(data.username) &&
@@ -305,6 +305,480 @@ service cloud.firestore {
     match /test/{checkId} {
       allow get: if checkId == 'connection';
       allow list, create, update, delete: if false;
+    }
+
+    function isReviewer() {
+      return isVerifiedUser() && request.auth.token.email == 'saimohan5942@gmail.com';
+    }
+    function paid(uid) {
+      return get(/databases/$(database)/documents/manualPayments/$(uid)).data.state == 'approved';
+    }
+    function timely(uid) {
+      return request.time < get(/databases/$(database)/documents/users/$(uid)).data.createdAt + duration.value(7, 'd');
+    }
+    function validReceipt(uid, d) {
+      let owner = get(/databases/$(database)/documents/users/$(uid)).data;
+      let draft = get(/databases/$(database)/documents/users/$(uid)/drafts/$(d.slug)).data;
+      return isOwner(uid) && timely(uid) && d.uid == uid && d.slug == owner.username
+        && d.email == request.auth.token.email && d.state == 'pending'
+        && d.keys().hasOnly(['uid','slug','email','plan','amount','state','utr','name','phone','address','payer','submitted'])
+        && d.submitted == request.time && d.utr.matches('^[0-9]{12}
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isReviewer());
+      allow list: if isReviewer();
+      allow create: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Private working draft per creator handle
+      match /drafts/{slug} {
+        allow get: if isValidId(uid) && isValidSlug(slug) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().username == existing().username &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
+              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
+              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
+              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
+              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
+              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
+              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
+              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
+              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
+              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
+              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
+              'samplesCleared', 'schemaVersion', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
+      }
+    }
+
+    // Public creator portfolio projection
+    match /creators/{slug} {
+      allow get: if isValidSlug(slug) && (
+        resource == null ||
+        existing().published == true ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().slug == existing().slug &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'name', 'role', 'city', 'location', 'currency', 'phoneCode',
+            'botHours', 'botTone', 'avatarUrl', 'headline', 'about', 'instagram',
+            'website', 'linkedin', 'youtube', 'calendar', 'whatsapp', 'publicEmail',
+            'publicPhone', 'availabilityStatus', 'nextOpening', 'responseTime',
+            'clientsHelped', 'yearsExp', 'botLanguages', 'botPaymentInfo',
+            'botSchedule', 'botPrereq', 'botGreeting', 'botIncluded', 'botIdeal',
+            'services', 'videos', 'guides', 'portfolioItems', 'credentials',
+            'processSteps', 'guarantees', 'resultsList', 'customQa', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+
+      // Private visitor leads subcollection
+      match /leads/{leadId} {
+        allow get: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          incoming().status == 'new' &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          existing().status != 'archived' &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+      }
+
+      // Private buyer orders subcollection
+      match /orders/{orderId} {
+        allow get: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          incoming().fulfillmentStatus == 'new' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isCreatorPublished(slug) || isCreatorDocOwner(slug));
+        allow update: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          existing().fulfillmentStatus != 'refunded' &&
+          incoming().id == existing().id &&
+          incoming().orderRef == existing().orderRef &&
+          incoming().creatorSlug == existing().creatorSlug &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'paymentState', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+      }
+
+      // Immutable visitor analytics events
+      match /visits/{visitId} {
+        allow get: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(visitId) &&
+          isValidVisit(incoming(), visitId) &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if false;
+        allow delete: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+      }
+    }
+  }
+}
+)
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.phone.matches('^[+]?[0-9 -]{7,24}
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
+        );
+      allow delete: if isOwner(uid) && isValidId(uid);
+
+      // Private working draft per creator handle
+      match /drafts/{slug} {
+        allow get: if isValidId(uid) && isValidSlug(slug) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().username == existing().username &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
+              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
+              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
+              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
+              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
+              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
+              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
+              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
+              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
+              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
+              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
+              'samplesCleared', 'schemaVersion', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
+      }
+    }
+
+    // Public creator portfolio projection
+    match /creators/{slug} {
+      allow get: if isValidSlug(slug) && (
+        resource == null ||
+        existing().published == true ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().slug == existing().slug &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'name', 'role', 'city', 'location', 'currency', 'phoneCode',
+            'botHours', 'botTone', 'avatarUrl', 'headline', 'about', 'instagram',
+            'website', 'linkedin', 'youtube', 'calendar', 'whatsapp', 'publicEmail',
+            'publicPhone', 'availabilityStatus', 'nextOpening', 'responseTime',
+            'clientsHelped', 'yearsExp', 'botLanguages', 'botPaymentInfo',
+            'botSchedule', 'botPrereq', 'botGreeting', 'botIncluded', 'botIdeal',
+            'services', 'videos', 'guides', 'portfolioItems', 'credentials',
+            'processSteps', 'guarantees', 'resultsList', 'customQa', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+
+      // Private visitor leads subcollection
+      match /leads/{leadId} {
+        allow get: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          incoming().status == 'new' &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          existing().status != 'archived' &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+      }
+
+      // Private buyer orders subcollection
+      match /orders/{orderId} {
+        allow get: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          incoming().fulfillmentStatus == 'new' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isCreatorPublished(slug) || isCreatorDocOwner(slug));
+        allow update: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          existing().fulfillmentStatus != 'refunded' &&
+          incoming().id == existing().id &&
+          incoming().orderRef == existing().orderRef &&
+          incoming().creatorSlug == existing().creatorSlug &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'paymentState', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+      }
+
+      // Immutable visitor analytics events
+      match /visits/{visitId} {
+        allow get: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(visitId) &&
+          isValidVisit(incoming(), visitId) &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if false;
+        allow delete: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+      }
+    }
+  }
+}
+) && d.address is string && d.address.size() <= 200
+        && d.payer is string && d.payer.size() <= 140
+        && draft.role.size()>0 && draft.headline.size()>0 && draft.country.size()>0
+        && ((d.plan == 'starter' && d.amount == 19160) || (d.plan == 'complete' && d.amount == 46040)
+          || (d.plan == 'growth' && d.amount == 83840))
+        && !exists(/databases/$(database)/documents/upiClaims/$(d.utr))
+        && getAfter(/databases/$(database)/documents/upiClaims/$(d.utr)).data.uid == uid;
+    }
+    match /loginActivity/{uid} {
+      allow get: if isOwner(uid) || isReviewer();
+      allow list: if isReviewer();
+      allow create,update: if isOwner(uid) &&
+        incoming().keys().hasOnly(['authTime','provider','lastLogin','phone','address']) &&
+        isOptString(incoming(),'phone',60) && isOptString(incoming(),'address',200) &&
+        ((incoming().authTime == request.auth.token.auth_time &&
+          incoming().provider == request.auth.token.firebase.sign_in_provider && incoming().lastLogin == request.time)
+         || (resource != null && incoming().diff(existing()).affectedKeys().hasOnly(['phone','address'])));
+    }
+    match /manualPayments/{uid} {
+      allow get: if isOwner(uid) || isReviewer();
+      allow list: if isReviewer();
+      allow create: if validReceipt(uid, incoming());
+      allow update: if (existing().state == 'rejected' && validReceipt(uid,incoming())) ||
+        (isReviewer() && existing().state == 'pending' && request.auth.uid != uid
+         && incoming().state in ['approved','rejected'] && incoming().reviewed == request.time
+         && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed']));
+    }
+    match /upiClaims/{utr} {
+      allow create: if isVerifiedUser() && incoming().keys().hasOnly(['uid']) &&
+        incoming().uid == request.auth.uid && utr.matches('^[0-9]{12}
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'selectedPlan', 'updatedAt'])
+        );
+      allow delete: if isOwner(uid) && isValidId(uid);
+
+      // Private working draft per creator handle
+      match /drafts/{slug} {
+        allow get: if isValidId(uid) && isValidSlug(slug) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) && isValidId(uid) && isValidSlug(slug) &&
+          isValidCreatorDraft(incoming(), uid, slug) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().username == existing().username &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
+              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
+              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
+              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
+              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
+              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
+              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
+              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
+              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
+              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
+              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
+              'samplesCleared', 'schemaVersion', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
+      }
+    }
+
+    // Public creator portfolio projection
+    match /creators/{slug} {
+      allow get: if isValidSlug(slug) && (
+        resource == null ||
+        existing().published == true ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidSlug(slug) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().slug == existing().slug &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'name', 'role', 'city', 'location', 'currency', 'phoneCode',
+            'botHours', 'botTone', 'avatarUrl', 'headline', 'about', 'instagram',
+            'website', 'linkedin', 'youtube', 'calendar', 'whatsapp', 'publicEmail',
+            'publicPhone', 'availabilityStatus', 'nextOpening', 'responseTime',
+            'clientsHelped', 'yearsExp', 'botLanguages', 'botPaymentInfo',
+            'botSchedule', 'botPrereq', 'botGreeting', 'botIncluded', 'botIdeal',
+            'services', 'videos', 'guides', 'portfolioItems', 'credentials',
+            'processSteps', 'guarantees', 'resultsList', 'customQa', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidSlug(slug) && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+
+      // Private visitor leads subcollection
+      match /leads/{leadId} {
+        allow get: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          incoming().status == 'new' &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if isValidSlug(slug) && isValidId(leadId) &&
+          isValidLead(incoming(), leadId) &&
+          existing().status != 'archived' &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(leadId) && isCreatorDocOwner(slug);
+      }
+
+      // Private buyer orders subcollection
+      match /orders/{orderId} {
+        allow get: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          incoming().fulfillmentStatus == 'new' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isCreatorPublished(slug) || isCreatorDocOwner(slug));
+        allow update: if isValidSlug(slug) && isValidId(orderId) &&
+          isValidOrder(incoming(), orderId, slug) &&
+          existing().fulfillmentStatus != 'refunded' &&
+          incoming().id == existing().id &&
+          incoming().orderRef == existing().orderRef &&
+          incoming().creatorSlug == existing().creatorSlug &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'paymentState', 'updatedAt']) &&
+          isCreatorDocOwner(slug);
+        allow delete: if isValidSlug(slug) && isValidId(orderId) && isCreatorDocOwner(slug);
+      }
+
+      // Immutable visitor analytics events
+      match /visits/{visitId} {
+        allow get: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+        allow list: if isValidSlug(slug) && isCreatorDocOwner(slug);
+        allow create: if isValidSlug(slug) && isValidId(visitId) &&
+          isValidVisit(incoming(), visitId) &&
+          incoming().createdAt == request.time &&
+          isCreatorPublished(slug);
+        allow update: if false;
+        allow delete: if isValidSlug(slug) && isValidId(visitId) && isCreatorDocOwner(slug);
+      }
+    }
+  }
+}
+) &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.utr == utr;
+    }
+    match /paymentSettings/upi {
+      allow get: if isVerifiedUser();
+      allow create, update: if isReviewer() && incoming().keys().hasOnly(['enabled']) && incoming().enabled == true;
     }
 
     // Private creator user accounts

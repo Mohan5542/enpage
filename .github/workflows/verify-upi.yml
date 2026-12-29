@@ -1,0 +1,56 @@
+name: Verify Enpage checkout
+on:
+  push:
+    branches: [verify-firebase-63]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright
+      - run: npm run build && npm test
+      - run: npx playwright install chromium
+      - run: node tests/browser.mjs
+      - run: node tests/upi.mjs
+      - run: |
+          mkdir -p "$RUNNER_TEMP/preview"
+          ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/preview/enpage"
+          python3 -m http.server 3160 --directory "$RUNNER_TEMP/preview" >/tmp/web.log 2>&1 &
+          node tests/share.mjs
+          node tests/short.mjs
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const config=JSON.parse(fs.readFileSync('firebase-applet-config.json'));
+          const info=await fetch('https://identitytoolkit.googleapis.com/v1/projects?key='+config.apiKey,{headers:{Referer:'https://mohan5542.github.io/enpage/'}});
+          const data=await info.json();
+          console.log("Firebase Auth project",info.status,data.authorizedDomains?.includes('mohan5542.github.io'),data.error?.message);
+          const db=await fetch('https://firestore.googleapis.com/v1/projects/'+config.projectId+'/databases/'+config.firestoreDatabaseId+'/documents/test/connection');
+          console.log("Firestore connection check",db.status);
+          JS
+        continue-on-error: true
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright firebase@11.4.0 firebase-tools@14 esbuild
+      - run: npx playwright install chromium
+      - run: npx firebase emulators:exec --only auth,firestore --project demo-enpage --config firebase.test.json 'node tests/firebase.mjs'

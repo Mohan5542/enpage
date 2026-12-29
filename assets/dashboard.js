@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=62';
+    script.src = '../assets/'+file+'.js?v=63';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);
@@ -67,12 +67,31 @@
       const fb = await window.EnpageStore?.getFirebase?.();
       const fbUser = fb?.available ? await fb.waitForAuth() : null;
       if (fbUser) {
+        if(!fbUser.emailVerified){await fb.signOut();return signIn();}
         const synced = await fb.ensureUserAndCreator(fbUser);
         email = JSON.parse(localStorage.getItem('enpage_session'));
         user = JSON.parse(localStorage.getItem('enpage_users') || '{}')[email];
         if (!email || !user || !synced) return signIn();
         window.enpageFirebaseMode = true;
-        window.enpagePaid = true;
+        const state=await fb.accountState(fbUser).catch(err=>{
+          if(err.code!=='permission-denied')throw err;
+          return {state:'unconfigured',ready:false,expires:synced.profile.createdAt.toMillis()+604800000};
+        });
+        window.enpagePaid=state.state==='approved';
+        window.enpageHold=state.state==='pending';
+        window.enpageCheckout=window.enpageManual=state.ready;
+        window.enpageMethods=['upi'];
+        window.enpageBillingState=state.state;
+        if(state.state!=='unconfigured')fb.watchPayment(fbUser.uid,state.state);
+        if(!window.enpagePaid&&!window.enpageHold){
+          window.enpageExpires=state.expires;
+          if(state.expires<=Date.now()){
+            await fb.signOut();
+            location.replace('../signin/?expired=1');
+            return;
+          }
+          setTimeout(()=>location.reload(),state.expires-Date.now()+500);
+        }
         window.enpageReservedSlug = synced.slug;
       } else {
         if (!email || !user || user.firebaseUid) return signIn();
@@ -101,7 +120,8 @@
       document.getElementById('hello').textContent='Account on hold';
       document.getElementById('dashSub').textContent='';
       document.getElementById('signOut').onclick=async()=>{
-        await epRequest('logout','POST');
+        if(window.enpageFirebaseMode)await window.EnpageFirebase.signOut();
+        else await epRequest('logout','POST');
         signIn();
       };
       main.hidden=false;
@@ -114,6 +134,6 @@
     status.remove();
   } catch(error) {
     if(error.status===401) return signIn();
-    status.textContent='Unable to open the dashboard. Please reload to retry.';
+    status.textContent=error.code==='permission-denied'?'Firebase denied access to this account. Check your verified sign-in and database permissions.':'Unable to open the dashboard. Please reload to retry.';
   }
 })();

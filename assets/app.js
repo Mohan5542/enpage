@@ -509,36 +509,3 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   addEventListener('resize',syncPills);
 })();
 
-// v44 interactive hero showcase mini-chatbot (currency-synced)
-(function(){
-  const stage=document.getElementById('hsShowcase');
-  if(!stage)return;
-  const QA={
-    price:{q:'How much is the program?',a:"It's $499 for 12 weeks, or 2 payments of $260. Want me to save your spot?"},
-    duration:{q:'How long is the program?',a:'12 weeks with custom food & training, weekly check-ins, and daily chat support.'},
-    spots:{q:'Are spots still open?',a:'Yes — 5 spots left in this batch. Tap Book my spot to lock yours in under 1 min.'}
-  };
-  const qEl=stage.querySelector('[data-hs-q]');
-  const aEl=stage.querySelector('[data-hs-a]');
-  function renderAnswer(el,text){
-    el.innerHTML='';
-    text.split(/(\$[0-9][0-9,]*)/g).forEach(part=>{
-      const m=part.match(/^\$([0-9][0-9,]*)$/);
-      if(m){const s=document.createElement('span');s.dataset.usd=m[1];s.textContent=part;el.appendChild(s);}
-      else el.appendChild(document.createTextNode(part));
-    });
-    const sel=document.querySelectorAll('.head-selects select')[1];
-    if(sel)sel.dispatchEvent(new Event('change'));
-  }
-  stage.querySelectorAll('[data-hs-chip]').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const item=QA[btn.dataset.hsChip];
-      if(!item||!qEl||!aEl)return;
-      stage.querySelectorAll('[data-hs-chip]').forEach(b=>b.classList.remove('on'));
-      btn.classList.add('on');
-      qEl.textContent=item.q;
-      aEl.style.opacity='0.45';
-      setTimeout(()=>{renderAnswer(aEl,item.a);aEl.style.opacity='1';},120);
-    });
-  });
-})();
