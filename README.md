@@ -37,3 +37,13 @@ On GitHub Pages a complete profile lives in creator/USERNAME/index.html. The sha
 ## Learning guides and visitor notes
 
 Dashboard → My profile → Add guide lets the owner write a title, introduction, one step per line and an optional tip. Review the visitor preview before publishing. Published guides include a temporary practice checklist. Beauty and makeup guides also include an interactive colour exercise. Profiles without guides, services, media, work or other detailed sections include an Enpage planning tool instead. Visitor notes and practice ticks are kept in the current document only. The planning tool copies text on request and sends no enquiries.
+
+## Manual UPI checkout
+
+Use Node 24 with a persistent ENPAGE_DB file outside the static tree. Serve the application over HTTPS with NODE_ENV=production. Configure ENPAGE_ADMIN_PASSWORD only through the server secret store. Use a fresh strong password with at least ten characters. Never commit it or expose it to client scripts. ENPAGE_ADMIN_EMAIL, ENPAGE_UPI_ID and ENPAGE_UPI_NAME can override the configured owner and recipient. A hosted payments adapter takes precedence over manual mode. GitHub Pages cannot run this API. Accounts created in the static preview are local and do not migrate automatically.
+
+Open the copyright symbol in the footer to reach /admin/. Compare the bank credit, amount, payer and 12-digit UTR before approving. Submission before the deadline suspends expiry during review. Rejection reinstates the original deadline. Approval clears it permanently. Receipt records are separate from the account so a UTR cannot be reused. Review the retention policy before collecting payments.
+
+UPI links request the setup fee plus first month in INR. Test the payee and amount on a supported device before launch. UPI app behaviour may vary. Do not ask customers for a PIN. This is a one-time transfer. No automatic recurring billing, settlement lookup or refunds are implemented. Review pending payments within 3–4 days and handle refunds through the bank within 5–7 days if activation fails.
+
+Run npm test for authorization and deadline tests. Run node tests/upi.mjs with Playwright Chromium for a test-only QR and two browser sessions. No bank transfer is made by these tests.
