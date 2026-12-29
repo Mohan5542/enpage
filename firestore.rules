@@ -105,29 +105,29 @@ service cloud.firestore {
         data.username == slug &&
         isValidSlug(data.username) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-        isOptString(data, 'role', 120) &&
-        isOptString(data, 'roleSuggestion', 240) &&
-        isOptString(data, 'introSuggestion', 600) &&
-        isOptString(data, 'country', 10) &&
-        isOptString(data, 'countryName', 80) &&
-        isOptString(data, 'city', 80) &&
-        isOptString(data, 'location', 140) &&
-        isOptString(data, 'currency', 3) &&
-        isOptString(data, 'phoneCode', 10) &&
-        isOptString(data, 'phoneNumber', 40) &&
-        isOptString(data, 'waCode', 10) &&
-        isOptString(data, 'waNumber', 40) &&
-        isOptString(data, 'whatsapp', 40) &&
-        isOptString(data, 'publicEmail', 160) &&
-        isOptString(data, 'publicPhone', 40) &&
-        isOptString(data, 'headline', 240) &&
-        isOptString(data, 'about', 2500) &&
-        isOptString(data, 'program', 160) &&
-        isOptString(data, 'priceType', 20) &&
+        (data.get('role', '') is string && data.get('role', '').size() <= 120) &&
+        (data.get('roleSuggestion', '') is string && data.get('roleSuggestion', '').size() <= 240) &&
+        (data.get('introSuggestion', '') is string && data.get('introSuggestion', '').size() <= 600) &&
+        (data.get('country', '') is string && data.get('country', '').size() <= 10) &&
+        (data.get('countryName', '') is string && data.get('countryName', '').size() <= 80) &&
+        (data.get('city', '') is string && data.get('city', '').size() <= 80) &&
+        (data.get('location', '') is string && data.get('location', '').size() <= 140) &&
+        (data.get('currency', '') is string && data.get('currency', '').size() <= 3) &&
+        (data.get('phoneCode', '') is string && data.get('phoneCode', '').size() <= 10) &&
+        (data.get('phoneNumber', '') is string && data.get('phoneNumber', '').size() <= 40) &&
+        (data.get('waCode', '') is string && data.get('waCode', '').size() <= 10) &&
+        (data.get('waNumber', '') is string && data.get('waNumber', '').size() <= 40) &&
+        (data.get('whatsapp', '') is string && data.get('whatsapp', '').size() <= 40) &&
+        (data.get('publicEmail', '') is string && data.get('publicEmail', '').size() <= 160) &&
+        (data.get('publicPhone', '') is string && data.get('publicPhone', '').size() <= 40) &&
+        (data.get('headline', '') is string && data.get('headline', '').size() <= 240) &&
+        (data.get('about', '') is string && data.get('about', '').size() <= 2500) &&
+        (data.get('program', '') is string && data.get('program', '').size() <= 160) &&
+        (data.get('priceType', '') is string && data.get('priceType', '').size() <= 20) &&
         (!('priceAmount' in data) || data.priceAmount is number || (data.priceAmount is string && data.priceAmount.size() <= 30)) &&
-        isOptString(data, 'price', 60) &&
-        isOptString(data, 'duration', 80) &&
-        isOptString(data, 'spots', 80) &&
+        (data.get('price', '') is string && data.get('price', '').size() <= 60) &&
+        (data.get('duration', '') is string && data.get('duration', '').size() <= 80) &&
+        (data.get('spots', '') is string && data.get('spots', '').size() <= 80) &&
         (!('noResults' in data) || data.noResults is bool) &&
         (!('phoneManual' in data) || data.phoneManual is bool) &&
         (!('currencyManual' in data) || data.currencyManual is bool) &&
@@ -136,38 +136,38 @@ service cloud.firestore {
         (!('isStarterSeed' in data) || data.isStarterSeed is bool) &&
         (!('samplesCleared' in data) || data.samplesCleared is bool) &&
         (!('schemaVersion' in data) || data.schemaVersion is int) &&
-        isOptString(data, 'results', 2000) &&
-        isOptString(data, 'instagram', 300) &&
-        isOptString(data, 'youtube', 300) &&
-        isOptString(data, 'linkedin', 300) &&
-        isOptString(data, 'website', 300) &&
-        isOptString(data, 'calendar', 300) &&
-        isOptString(data, 'botTone', 30) &&
-        isOptString(data, 'botHours', 160) &&
-        isOptString(data, 'botGreeting', 400) &&
-        isOptString(data, 'botIdeal', 600) &&
-        isOptString(data, 'botIncluded', 1000) &&
-        isOptString(data, 'botSchedule', 600) &&
-        isOptString(data, 'botPaymentInfo', 600) &&
-        isOptString(data, 'botPrereq', 600) &&
-        isOptString(data, 'botLanguages', 200) &&
-        isOptString(data, 'extra', 2000) &&
-        isOptString(data, 'avatarUrl', 450000) &&
-        isOptString(data, 'availabilityStatus', 140) &&
-        isOptString(data, 'nextOpening', 140) &&
-        isOptString(data, 'responseTime', 140) &&
-        isOptString(data, 'clientsHelped', 80) &&
-        isOptString(data, 'yearsExp', 80) &&
-        isOptArrayOfMaps(data, 'resultsList', 20) &&
-        isOptArrayOfMaps(data, 'faqs', 30) &&
-        isOptArrayOfMaps(data, 'customQa', 30) &&
-        isOptArrayOfMaps(data, 'services', 30) &&
-        isOptArrayOfMaps(data, 'videos', 30) &&
-        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
-        isOptArrayOfMaps(data, 'credentials', 20) &&
-        isOptArrayOfMaps(data, 'processSteps', 12) &&
-        isOptArrayOfMaps(data, 'guarantees', 12) &&
-        isOptArrayOfMaps(data, 'guides', 20) &&
+        (data.get('results', '') is string && data.get('results', '').size() <= 2000) &&
+        (data.get('instagram', '') is string && data.get('instagram', '').size() <= 300) &&
+        (data.get('youtube', '') is string && data.get('youtube', '').size() <= 300) &&
+        (data.get('linkedin', '') is string && data.get('linkedin', '').size() <= 300) &&
+        (data.get('website', '') is string && data.get('website', '').size() <= 300) &&
+        (data.get('calendar', '') is string && data.get('calendar', '').size() <= 300) &&
+        (data.get('botTone', '') is string && data.get('botTone', '').size() <= 30) &&
+        (data.get('botHours', '') is string && data.get('botHours', '').size() <= 160) &&
+        (data.get('botGreeting', '') is string && data.get('botGreeting', '').size() <= 400) &&
+        (data.get('botIdeal', '') is string && data.get('botIdeal', '').size() <= 600) &&
+        (data.get('botIncluded', '') is string && data.get('botIncluded', '').size() <= 1000) &&
+        (data.get('botSchedule', '') is string && data.get('botSchedule', '').size() <= 600) &&
+        (data.get('botPaymentInfo', '') is string && data.get('botPaymentInfo', '').size() <= 600) &&
+        (data.get('botPrereq', '') is string && data.get('botPrereq', '').size() <= 600) &&
+        (data.get('botLanguages', '') is string && data.get('botLanguages', '').size() <= 200) &&
+        (data.get('extra', '') is string && data.get('extra', '').size() <= 2000) &&
+        (data.get('avatarUrl', '') is string && data.get('avatarUrl', '').size() <= 450000) &&
+        (data.get('availabilityStatus', '') is string && data.get('availabilityStatus', '').size() <= 140) &&
+        (data.get('nextOpening', '') is string && data.get('nextOpening', '').size() <= 140) &&
+        (data.get('responseTime', '') is string && data.get('responseTime', '').size() <= 140) &&
+        (data.get('clientsHelped', '') is string && data.get('clientsHelped', '').size() <= 80) &&
+        (data.get('yearsExp', '') is string && data.get('yearsExp', '').size() <= 80) &&
+        (data.get('resultsList', []) is list && data.get('resultsList', []).size() <= 20 && (!('resultsList' in data) || data.resultsList.size()==0 || data.resultsList[0] is map)) &&
+        (data.get('faqs', []) is list && data.get('faqs', []).size() <= 30 && (!('faqs' in data) || data.faqs.size()==0 || data.faqs[0] is map)) &&
+        (data.get('customQa', []) is list && data.get('customQa', []).size() <= 30 && (!('customQa' in data) || data.customQa.size()==0 || data.customQa[0] is map)) &&
+        (data.get('services', []) is list && data.get('services', []).size() <= 30 && (!('services' in data) || data.services.size()==0 || data.services[0] is map)) &&
+        (data.get('videos', []) is list && data.get('videos', []).size() <= 30 && (!('videos' in data) || data.videos.size()==0 || data.videos[0] is map)) &&
+        (data.get('portfolioItems', []) is list && data.get('portfolioItems', []).size() <= 30 && (!('portfolioItems' in data) || data.portfolioItems.size()==0 || data.portfolioItems[0] is map)) &&
+        (data.get('credentials', []) is list && data.get('credentials', []).size() <= 20 && (!('credentials' in data) || data.credentials.size()==0 || data.credentials[0] is map)) &&
+        (data.get('processSteps', []) is list && data.get('processSteps', []).size() <= 12 && (!('processSteps' in data) || data.processSteps.size()==0 || data.processSteps[0] is map)) &&
+        (data.get('guarantees', []) is list && data.get('guarantees', []).size() <= 12 && (!('guarantees' in data) || data.guarantees.size()==0 || data.guarantees[0] is map)) &&
+        (data.get('guides', []) is list && data.get('guides', []).size() <= 20 && (!('guides' in data) || data.guides.size()==0 || data.guides[0] is map)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -190,45 +190,45 @@ service cloud.firestore {
         isValidSlug(data.slug) &&
         data.published is bool &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-        isOptString(data, 'role', 120) &&
-        isOptString(data, 'city', 80) &&
-        isOptString(data, 'location', 140) &&
-        isOptString(data, 'currency', 3) &&
-        isOptString(data, 'phoneCode', 10) &&
-        isOptString(data, 'botHours', 160) &&
-        isOptString(data, 'botTone', 30) &&
-        isOptString(data, 'avatarUrl', 450000) &&
-        isOptString(data, 'headline', 240) &&
-        isOptString(data, 'about', 2500) &&
-        isOptString(data, 'instagram', 300) &&
-        isOptString(data, 'website', 300) &&
-        isOptString(data, 'linkedin', 300) &&
-        isOptString(data, 'youtube', 300) &&
-        isOptString(data, 'calendar', 300) &&
-        isOptString(data, 'whatsapp', 40) &&
-        isOptString(data, 'publicEmail', 160) &&
-        isOptString(data, 'publicPhone', 40) &&
-        isOptString(data, 'availabilityStatus', 140) &&
-        isOptString(data, 'nextOpening', 140) &&
-        isOptString(data, 'responseTime', 140) &&
-        isOptString(data, 'clientsHelped', 80) &&
-        isOptString(data, 'yearsExp', 80) &&
-        isOptString(data, 'botLanguages', 200) &&
-        isOptString(data, 'botPaymentInfo', 600) &&
-        isOptString(data, 'botSchedule', 600) &&
-        isOptString(data, 'botPrereq', 600) &&
-        isOptString(data, 'botGreeting', 400) &&
-        isOptString(data, 'botIncluded', 1000) &&
-        isOptString(data, 'botIdeal', 600) &&
-        isOptArrayOfMaps(data, 'services', 30) &&
-        isOptArrayOfMaps(data, 'videos', 30) &&
-        isOptArrayOfMaps(data, 'guides', 20) &&
-        isOptArrayOfMaps(data, 'portfolioItems', 30) &&
-        isOptArrayOfMaps(data, 'credentials', 20) &&
-        isOptArrayOfMaps(data, 'processSteps', 12) &&
-        isOptArrayOfMaps(data, 'guarantees', 12) &&
-        isOptArrayOfMaps(data, 'resultsList', 20) &&
-        isOptArrayOfMaps(data, 'customQa', 30) &&
+        (data.get('role', '') is string && data.get('role', '').size() <= 120) &&
+        (data.get('city', '') is string && data.get('city', '').size() <= 80) &&
+        (data.get('location', '') is string && data.get('location', '').size() <= 140) &&
+        (data.get('currency', '') is string && data.get('currency', '').size() <= 3) &&
+        (data.get('phoneCode', '') is string && data.get('phoneCode', '').size() <= 10) &&
+        (data.get('botHours', '') is string && data.get('botHours', '').size() <= 160) &&
+        (data.get('botTone', '') is string && data.get('botTone', '').size() <= 30) &&
+        (data.get('avatarUrl', '') is string && data.get('avatarUrl', '').size() <= 450000) &&
+        (data.get('headline', '') is string && data.get('headline', '').size() <= 240) &&
+        (data.get('about', '') is string && data.get('about', '').size() <= 2500) &&
+        (data.get('instagram', '') is string && data.get('instagram', '').size() <= 300) &&
+        (data.get('website', '') is string && data.get('website', '').size() <= 300) &&
+        (data.get('linkedin', '') is string && data.get('linkedin', '').size() <= 300) &&
+        (data.get('youtube', '') is string && data.get('youtube', '').size() <= 300) &&
+        (data.get('calendar', '') is string && data.get('calendar', '').size() <= 300) &&
+        (data.get('whatsapp', '') is string && data.get('whatsapp', '').size() <= 40) &&
+        (data.get('publicEmail', '') is string && data.get('publicEmail', '').size() <= 160) &&
+        (data.get('publicPhone', '') is string && data.get('publicPhone', '').size() <= 40) &&
+        (data.get('availabilityStatus', '') is string && data.get('availabilityStatus', '').size() <= 140) &&
+        (data.get('nextOpening', '') is string && data.get('nextOpening', '').size() <= 140) &&
+        (data.get('responseTime', '') is string && data.get('responseTime', '').size() <= 140) &&
+        (data.get('clientsHelped', '') is string && data.get('clientsHelped', '').size() <= 80) &&
+        (data.get('yearsExp', '') is string && data.get('yearsExp', '').size() <= 80) &&
+        (data.get('botLanguages', '') is string && data.get('botLanguages', '').size() <= 200) &&
+        (data.get('botPaymentInfo', '') is string && data.get('botPaymentInfo', '').size() <= 600) &&
+        (data.get('botSchedule', '') is string && data.get('botSchedule', '').size() <= 600) &&
+        (data.get('botPrereq', '') is string && data.get('botPrereq', '').size() <= 600) &&
+        (data.get('botGreeting', '') is string && data.get('botGreeting', '').size() <= 400) &&
+        (data.get('botIncluded', '') is string && data.get('botIncluded', '').size() <= 1000) &&
+        (data.get('botIdeal', '') is string && data.get('botIdeal', '').size() <= 600) &&
+        (data.get('services', []) is list && data.get('services', []).size() <= 30 && (!('services' in data) || data.services.size()==0 || data.services[0] is map)) &&
+        (data.get('videos', []) is list && data.get('videos', []).size() <= 30 && (!('videos' in data) || data.videos.size()==0 || data.videos[0] is map)) &&
+        (data.get('guides', []) is list && data.get('guides', []).size() <= 20 && (!('guides' in data) || data.guides.size()==0 || data.guides[0] is map)) &&
+        (data.get('portfolioItems', []) is list && data.get('portfolioItems', []).size() <= 30 && (!('portfolioItems' in data) || data.portfolioItems.size()==0 || data.portfolioItems[0] is map)) &&
+        (data.get('credentials', []) is list && data.get('credentials', []).size() <= 20 && (!('credentials' in data) || data.credentials.size()==0 || data.credentials[0] is map)) &&
+        (data.get('processSteps', []) is list && data.get('processSteps', []).size() <= 12 && (!('processSteps' in data) || data.processSteps.size()==0 || data.processSteps[0] is map)) &&
+        (data.get('guarantees', []) is list && data.get('guarantees', []).size() <= 12 && (!('guarantees' in data) || data.guarantees.size()==0 || data.guarantees[0] is map)) &&
+        (data.get('resultsList', []) is list && data.get('resultsList', []).size() <= 20 && (!('resultsList' in data) || data.resultsList.size()==0 || data.resultsList[0] is map)) &&
+        (data.get('customQa', []) is list && data.get('customQa', []).size() <= 30 && (!('customQa' in data) || data.customQa.size()==0 || data.customQa[0] is map)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -396,22 +396,7 @@ service cloud.firestore {
           incoming().ownerUid == existing().ownerUid &&
           incoming().username == existing().username &&
           incoming().createdAt == existing().createdAt &&
-          incoming().updatedAt == request.time && (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'role', 'roleSuggestion', 'introSuggestion', 'country', 'countryName',
-              'city', 'location', 'currency', 'phoneCode', 'phoneNumber', 'phoneManual',
-              'currencyManual', 'waCode', 'waNumber', 'waManual', 'whatsapp', 'publicEmail',
-              'publicPhone', 'headline', 'about', 'program', 'priceType', 'priceAmount',
-              'price', 'duration', 'spots', 'noResults', 'resultsList', 'results', 'instagram',
-              'youtube', 'linkedin', 'website', 'calendar', 'botTone', 'botHours',
-              'botGreeting', 'botIdeal', 'botIncluded', 'botSchedule', 'botPaymentInfo',
-              'botPrereq', 'botLanguages', 'faqs', 'customQa', 'extra', 'avatarUrl',
-              'availabilityStatus', 'nextOpening', 'responseTime', 'clientsHelped',
-              'yearsExp', 'services', 'videos', 'portfolioItems', 'credentials',
-              'processSteps', 'guarantees', 'guides', 'primaryRemoved', 'isStarterSeed',
-              'samplesCleared', 'schemaVersion', 'updatedAt'
-            ])
-          );
+          incoming().updatedAt == request.time;
         allow delete: if isOwner(uid) && isValidId(uid) && isValidSlug(slug);
       }
     }

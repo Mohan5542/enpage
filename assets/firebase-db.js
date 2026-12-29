@@ -614,6 +614,10 @@ async function initEnpageFirebase() {
       : mergedRaw;
 
     const cleanDraft = sanitizeDraftPayload(normalized, user.uid, key);
+    // A full document replacement drops cleared optional fields.
+    for(const [field,value] of Object.entries(cleanDraft)){
+      if(value==='' || (Array.isArray(value)&&!value.length))delete cleanDraft[field];
+    }
     const payload = {
       ...cleanDraft,
       createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),

@@ -54,3 +54,5 @@ jobs:
             ~/.cache/firebase
           key: emulator-enpage-63
       - run: npx firebase emulators:exec --only auth,firestore --project demo-enpage --config firebase.test.json 'node tests/firebase.mjs'
+      - if: failure()
+        run: grep -Ei 'evaluation error|expression|false for|Caused by|exception' firestore-debug.log | tail -15 || true
