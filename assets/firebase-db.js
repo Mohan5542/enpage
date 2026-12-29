@@ -509,8 +509,17 @@ async function initEnpageFirebase() {
         amount:b?.amount||prices[u.selectedPlan],utr:b?.utr,payer:b?.payer,submitted:b?.submitted.toMillis(),reviewed:b?.reviewed?.toMillis()};
     });
     const ready=await getDocFromServer(settings);
-    if(!ready.exists())await setDoc(settings,{enabled:true,cleanupFrom:serverTimestamp()});
-    else if(!ready.data().cleanupFrom)await updateDoc(settings,{cleanupFrom:serverTimestamp()});
+    // Keep the review queue usable during a staged rules rollout.
+    if(!ready.exists()){
+      try{await setDoc(settings,{enabled:true,cleanupFrom:serverTimestamp()});}
+      catch(error){
+        if(error.code!=='permission-denied')throw error;
+        if(!(await getDocFromServer(settings)).exists())await setDoc(settings,{enabled:true});
+      }
+    }else if(!ready.data().cleanupFrom){
+      try{await updateDoc(settings,{cleanupFrom:serverTimestamp()});}
+      catch(error){if(error.code!=='permission-denied')throw error;}
+    }
     return {rows:rows.sort((a,b)=>(b.state==='pending')-(a.state==='pending') || (b.submitted||b.last||b.created)-(a.submitted||a.last||a.created))};
   }
 
