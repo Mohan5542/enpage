@@ -1,0 +1,11 @@
+import {eligible} from '../functions/expiry.js';
+import assert from 'node:assert/strict';
+const start=100000,now=start+7*86400000;
+const user={email:'u@example.test',role:'creator',createdAt:{toMillis:()=>start}};
+assert.equal(eligible(user,null,start,now-1),false);
+assert.equal(eligible(user,null,start,now),true);
+assert.equal(eligible(user,null,start+1,now),false);
+assert.equal(eligible(user,{state:'rejected'},start,now),true);
+for(const state of ['pending','approved','unknown'])assert.equal(eligible(user,{state},start,now),false);
+assert.equal(eligible({...user,email:'saimohan5942@gmail.com'},null,start,now),false);
+console.log('Expiry boundary and protected accounts passed');

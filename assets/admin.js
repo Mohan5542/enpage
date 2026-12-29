@@ -78,6 +78,7 @@
       const {rows}=await request('admin/reviews');
       if(current!==generation)return;
       $('rulesHelp').hidden=true;
+      $('adminSetup').hidden=true;
       login.hidden=true;login.reset();panel.hidden=false;status.textContent='';
       records=rows;display();
       if(!stopWatching && !(await backend))stopWatching=window.EnpageFirebase.watchAdmin(refresh);
@@ -85,7 +86,7 @@
       if(current!==generation)return;
       if(e.status!==401)console.error('Review loading failed',e.code||e.name);
       $('rulesHelp').hidden=e.code!=='permission-denied';
-      if(e.status===401 && !login.hidden)return;
+      if(e.status===401 && !login.hidden){status.textContent='';return;}
       hide(e.status===401?'':e.code==='permission-denied'?'Signed in, but Firestore has not granted admin access. Check the rules for the named database.':'Cannot load accounts. Please retry.');
     }
   }
@@ -98,13 +99,17 @@
       await refresh();
     }catch(err){
       $('domainHelp').hidden=err.code!=='auth/unauthorized-domain';
+      if(err.code==='auth/invalid-credential'||err.code==='auth/user-not-found'){
+        status.textContent='Check your administrator email. Use Set or reset password to choose your Firebase password.';
+        return;
+      }
       status.textContent=err.status===429?'Too many attempts. Try later.':err.code==='auth/unauthorized-domain'?'Add this site to Firebase Authentication authorized domains.':err.code==='auth/operation-not-allowed'?'Enable this sign-in method in Firebase Authentication.':err.message?.startsWith('Use the')?err.message:'Check your administrator email and password, or continue with Google.';
     }
   }
   login.onsubmit=e=>{e.preventDefault();enter();};
   $('googleAdmin').onclick=()=>enter(true);
   $('resetAdmin').onclick=async()=>{
-    try{await request('admin/reset');status.textContent='Check the administrator inbox. Use Google first if you have not signed in before.';}
+    try{await request('admin/reset');status.textContent='Check your administrator inbox and spam folder. If no message arrives, complete Firebase setup first.';}
     catch{status.textContent='Could not request a reset. Try Google sign-in.';}
   };
   $('copyRules').onclick=async()=>{
@@ -126,6 +131,7 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
   backend.then(server=>{
     $('firebaseAdmin').hidden=server;
+    $('adminSetup').hidden=server;
     if(server)refresh();
     else{
       status.textContent='';
