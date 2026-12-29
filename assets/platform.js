@@ -555,6 +555,9 @@ if ($('dashForm')) {
 
     const curHtml = Object.entries(EP_CURRENCIES).map(([code, c]) => `<option value="${code}">${esc(c.label)}</option>`).join('');
     $('currency').innerHTML = curHtml;
+    if ($('checkoutCurrency')) {
+      $('checkoutCurrency').innerHTML = Object.entries(EP_CURRENCIES).map(([code, c]) => `<option value="${code}">${esc(code)} (${esc(c.sym.trim())})</option>`).join('');
+    }
 
     $('durationSelect').innerHTML = `<option value="">Select duration...</option>` +
       EP_DURATIONS.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('') +
@@ -814,6 +817,9 @@ if ($('dashForm')) {
 
     $('currency').addEventListener('change', () => {
       state.currencyManual = true;
+      if (!localStorage.getItem('enpage_currency_manual')) {
+        window.dispatchEvent(new CustomEvent('enpage-set-currency', { detail: $('currency').value }));
+      }
       syncCountryHints();
       updateAllUI();
       persistDraft();
@@ -1101,20 +1107,30 @@ if ($('dashForm')) {
       $('pvBotMeta').textContent = faqCount ? `${faqCount} custom Q&A${faqCount > 1 ? 's' : ''} + ${filled} details loaded` : 'Add FAQs & details in Step 4';
 
       // Checkout totals in selected currency & selected plan (Step 5)
-      const curCode = manual?'INR':localStorage.getItem('enpage_currency') || d.currency || 'USD';
+      const rawCur = String(localStorage.getItem('enpage_currency') || d.currency || 'USD').toUpperCase();
+      const curCode = Object.hasOwn(EP_CURRENCIES, rawCur) ? rawCur : 'USD';
+      if ($('checkoutCurrency') && $('checkoutCurrency').value !== curCode) {
+        $('checkoutCurrency').value = curCode;
+      }
       const plan = EP_PLANS[selectedPlan] || EP_PLANS.complete;
       const setupDisp = epFmtUsdConverted(plan.setupUsd, curCode);
       const monthlyDisp = epFmtUsdConverted(plan.monthlyUsd, curCode);
       const rate = (EP_CURRENCIES[curCode] || EP_CURRENCIES.USD).rate;
       const rounded = n => n >= 1000 ? Math.round(n / 10) * 10 : Math.round(n);
       const totalDisp = epFmtMoney(rounded(plan.setupUsd * rate) + rounded(plan.monthlyUsd * rate), curCode);
+      const inrRate = EP_CURRENCIES.INR.rate;
+      const inrTotal = rounded(plan.setupUsd * inrRate) + rounded(plan.monthlyUsd * inrRate);
       $('paySetup').textContent = setupDisp;
       $('payMonthly').textContent = monthlyDisp + ' / mo';
       $('payTotal').textContent = totalDisp;
-      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${manual?'':' · estimate'}`;
-      $('payUsdRef').hidden = manual || curCode === 'USD';
-      $('payUsdRef').textContent = `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
-      $('payPublishBtn').textContent = (manual?'Show UPI QR · ':pending?'Resume payment · ':'Pay ')+totalDisp+' →';
+      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${manual && curCode === 'INR' ? '' : ' · estimate'}`;
+      $('payUsdRef').hidden = manual ? curCode === 'INR' : curCode === 'USD';
+      $('payUsdRef').textContent = manual
+        ? `UPI payment settles in INR: ₹${inrTotal.toLocaleString('en-IN')} (${epFmtUsdConverted(plan.setupUsd, 'INR')} setup + ${epFmtUsdConverted(plan.monthlyUsd, 'INR')}/mo)`
+        : `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${plan.setupUsd + plan.monthlyUsd} USD today)`;
+      if (checkoutEnabled || !window.enpageFirebaseMode) {
+        $('payPublishBtn').textContent = (manual ? 'Show UPI QR · ' : pending ? 'Resume payment · ' : 'Pay ') + totalDisp + ' →';
+      }
       document.querySelectorAll('[data-plan-pick]').forEach(btn => {
         const option=EP_PLANS[btn.dataset.planPick];
         btn.querySelector('span').textContent=epFmtUsdConverted(option.setupUsd,curCode)+' setup · '+epFmtUsdConverted(option.monthlyUsd,curCode)+'/mo';
@@ -1250,7 +1266,7 @@ if ($('dashForm')) {
       }
     };
 
-    // Plan switcher in Step 5
+    // Plan & checkout currency switchers in Step 5
     document.querySelectorAll('[data-plan-pick]').forEach(btn => {
       btn.onclick = () => {
         if (!EP_PLANS[btn.dataset.planPick]) return;
@@ -1259,6 +1275,14 @@ if ($('dashForm')) {
         persistDraft();
       };
     });
+    if ($('checkoutCurrency')) {
+      $('checkoutCurrency').addEventListener('change', () => {
+        const next = $('checkoutCurrency').value;
+        localStorage.setItem('enpage_currency_manual', '1');
+        window.dispatchEvent(new CustomEvent('enpage-set-currency', { detail: next }));
+        updateAllUI();
+      });
+    }
 
     let quote=null;
     function clearQuote(){
@@ -1401,19 +1425,43 @@ if ($('dashForm')) {
     CHF:['CHF','0.88','Switzerland CHF'], KRW:['₩','1360','Korea ₩'], MXN:['MX$','17.1','Mexico MX$']
   };
   const TZ_CUR = {'Asia/Kolkata':'INR','Europe/London':'GBP','Australia/Sydney':'AUD','Australia/Melbourne':'AUD','Asia/Dubai':'AED','Asia/Singapore':'SGD','Asia/Tokyo':'JPY','America/Toronto':'CAD','America/Sao_Paulo':'BRL','Africa/Johannesburg':'ZAR','Pacific/Auckland':'NZD','Europe/Zurich':'CHF','Asia/Seoul':'KRW','America/Mexico_City':'MXN'};
-  let cur = localStorage.getItem('enpage_currency');
-  if (!cur) {
+  let cur = String(localStorage.getItem('enpage_currency') || '').toUpperCase();
+  if (!cur || (!CUR[cur] && !Object.hasOwn(EP_CURRENCIES, cur))) {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     cur = TZ_CUR[tz] || (tz.startsWith('Europe/') ? 'EUR' : 'USD');
   }
+  const rateInfo = code => {
+    if (CUR[code]) return [CUR[code][0], parseFloat(CUR[code][1])];
+    if (Object.hasOwn(EP_CURRENCIES, code)) return [EP_CURRENCIES[code].sym, EP_CURRENCIES[code].rate];
+    return [CUR.USD[0], 1];
+  };
   const fmt = (usd, code) => {
-    const [sym, rate] = CUR[code];
-    let v = usd * parseFloat(rate);
+    const [sym, rate] = rateInfo(code);
+    let v = usd * rate;
     v = v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v);
     return sym + v.toLocaleString('en-US');
   };
-  function applyCurrency(code) {
+  function syncHeaderCurUI(code) {
+    const curSel = document.querySelectorAll('.head-selects select')[1];
+    if (curSel && CUR[code]) curSel.value = code;
+    const curPill = document.querySelectorAll('.pill-btn')[1];
+    if (curPill) {
+      const [sym] = rateInfo(code);
+      curPill.innerHTML = '<span>' + sym.trim() + ' ' + code + '</span><span class="chev">▾</span>';
+    }
+    const curMenu = document.querySelectorAll('.pill-menu')[1];
+    if (curMenu) {
+      curMenu.querySelectorAll('.pill-item').forEach((item, idx) => {
+        const opt = curSel?.options[idx];
+        item.classList.toggle('sel', Boolean(opt && opt.value === code));
+      });
+    }
+  }
+  function applyCurrency(code, fromInit) {
+    code = String(code || '').toUpperCase();
+    if (!CUR[code] && !Object.hasOwn(EP_CURRENCIES, code)) code = 'USD';
     localStorage.setItem('enpage_currency', code);
+    if (!fromInit) syncHeaderCurUI(code);
     window.dispatchEvent(new Event('enpage-plan-currency'));
     document.querySelectorAll('[data-usd]').forEach(el => {
       el.textContent = fmt(parseFloat(String(el.dataset.usd).replace(/,/g, '')), code) + (el.dataset.suffix || '');
@@ -1468,24 +1516,26 @@ if ($('dashForm')) {
     Object.entries(CUR).forEach(([code, v]) => {
       const o = document.createElement('option'); o.value = code; o.textContent = v[2]; curSel.appendChild(o);
     });
-    curSel.value = cur;
-    curSel.onchange = () => applyCurrency(curSel.value);
+    if (CUR[cur]) curSel.value = cur;
+    curSel.onchange = () => {
+      localStorage.setItem('enpage_currency_manual', '1');
+      applyCurrency(curSel.value);
+    };
     box.append(langSel, curSel);
     navLinks.insertBefore(box, navLinks.querySelector('.btn'));
   }
-  applyCurrency(cur);
+  applyCurrency(cur, true);
+  window.addEventListener('enpage-set-currency', e => {
+    if (e.detail) applyCurrency(e.detail);
+  });
   window.addEventListener('storage', e => {
-    if (e.key === 'enpage_currency' && e.newValue && CUR[e.newValue]) {
+    if (e.key === 'enpage_currency' && e.newValue && (CUR[e.newValue] || Object.hasOwn(EP_CURRENCIES, e.newValue))) {
       applyCurrency(e.newValue);
-      const curSel = document.querySelectorAll('.head-selects select')[1];
-      if (curSel) curSel.value = e.newValue;
-      const curPill = document.querySelectorAll('.pill-btn')[1];
-      if (curPill) curPill.innerHTML = '<span>' + CUR[e.newValue][0] + ' ' + e.newValue + '</span><span class="chev">▾</span>';
     }
   });
   window.addEventListener('pageshow', () => {
     const saved = localStorage.getItem('enpage_currency');
-    if (saved && CUR[saved]) applyCurrency(saved);
+    if (saved && (CUR[saved] || Object.hasOwn(EP_CURRENCIES, saved))) applyCurrency(saved);
   });
 
   // Google Translate engine: load immediately only if a non-English language is active, otherwise on demand.
@@ -1575,9 +1625,10 @@ if ($('dashForm')) {
       menu.className = 'pill-menu';
       const paintBtn = () => {
         const v = sel.value;
+        const sym = SYM[v] || EP_CURRENCIES[v]?.sym?.trim() || '';
         btn.innerHTML = idx === 0
           ? GLOBE + '<span>' + v.toUpperCase().replace('ZH-CN','中文') + '</span><span class="chev">▾</span>'
-          : '<span>' + (SYM[v] || '') + ' ' + v + '</span><span class="chev">▾</span>';
+          : '<span>' + sym + ' ' + v + '</span><span class="chev">▾</span>';
       };
       [...sel.options].forEach(o => {
         const item = document.createElement('button');
@@ -1704,9 +1755,10 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   const GLOBE='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>';
   function paintPill(btn,sel,idx){
     const v=sel.value;
+    const sym=SYM[v]||EP_CURRENCIES[v]?.sym?.trim()||'';
     btn.innerHTML=idx===0
       ? GLOBE+'<span>'+v.toUpperCase().replace('ZH-CN','中文')+'</span><span class="chev">▾</span>'
-      : '<span>'+(SYM[v]||'')+' '+v+'</span><span class="chev">▾</span>';
+      : '<span>'+sym+' '+v+'</span><span class="chev">▾</span>';
   }
   function popupFor(sel,title,idx){
     let pop=document.querySelector('.picker-popup');

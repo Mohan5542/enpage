@@ -235,6 +235,9 @@ html:has(.pf-mob-cta-bar){scroll-padding-bottom:72px}
 #methodOptions label:has(:disabled),#payPublishBtn:disabled{cursor:not-allowed}
 #payPublishBtn:disabled{background:var(--muted)!important;transform:none}
 #checkoutBox .pay-row{gap:10px}#checkoutBox .pay-row b{white-space:nowrap}#checkoutBox{scroll-margin-top:90px}
+.wiz-pay-head-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.wiz-pay-cur{width:auto!important;min-width:118px;max-width:190px;padding:7px 26px 7px 11px!important;font-size:13px!important;font-weight:700!important;border-radius:10px!important;border:1px solid var(--line)!important;background:#FAF7F2!important;color:var(--ink)!important;cursor:pointer}
+@media(max-width:520px){.wiz-pay-head{flex-wrap:wrap}.wiz-pay-head-tools{width:100%;justify-content:space-between}}
 
 #accessNotice:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 #accessNotice small{display:block;margin-top:2px}
