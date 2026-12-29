@@ -38,6 +38,7 @@ for(const id of [adminEmail,email]){
 const admin=await open(),p=await open();
 try{
  await admin.goto('/admin/');
+ admin.on('response',r=>{if(r.status()>=400)console.log('Admin response',new URL(r.url()).pathname,r.status());});
  await admin.waitForSelector('#googleAdmin');
  await admin.fill('#adminMail',adminEmail);
  await admin.fill('#adminPass',password);
@@ -51,7 +52,6 @@ try{
  await p.fill('#pass',password);
  await p.click('#authForm button[type=submit]');
  await p.waitForSelector('#payClock');
- await admin.click('#refresh');
  await admin.getByText(email).waitFor();
  assert.ok((await admin.innerText('#requests')).includes('password'));
  await p.selectOption('#roleSelect','Yoga Instructor');
@@ -72,7 +72,6 @@ try{
    const actions=[f.getDocs(f.collection(db,'manualPayments')),f.getDocs(f.collection(db,'users')),f.updateDoc(f.doc(db,'manualPayments',uid),{state:'approved',reviewed:f.serverTimestamp()})];
    return (await Promise.allSettled(actions)).every(r=>r.reason?.code==='permission-denied');
  }),true);
- await admin.click('#refresh');
  await admin.getByText('123456789012').waitFor();
  admin.on('dialog',d=>d.accept());
  await admin.getByText('Approve payment').click();

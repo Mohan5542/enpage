@@ -27,7 +27,8 @@ jobs:
           const data=await info.json();
           console.log("Firebase Auth project",info.status,data.authorizedDomains?.includes('mohan5542.github.io'),data.error?.message);
           const db=await fetch('https://firestore.googleapis.com/v1/projects/'+config.projectId+'/databases/'+config.firestoreDatabaseId+'/documents/test/connection');
-          console.log("Firestore connection check",db.status);
+          const d=await db.json();
+          console.log("Firestore connection check",db.status,d.error?.message?.slice(0,150));
           JS
         continue-on-error: true
       - uses: actions/cache@v4

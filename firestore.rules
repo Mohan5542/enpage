@@ -342,9 +342,13 @@ service cloud.firestore {
          && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed']));
     }
     match /upiClaims/{utr} {
-      allow create: if isVerifiedUser() && incoming().keys().hasOnly(['uid']) &&
+      allow read: if isReviewer();
+      allow create: if isVerifiedUser() && incoming().keys().hasOnly(['uid','submitted','amount','plan']) &&
         incoming().uid == request.auth.uid && utr.matches('^[0-9]{12}$') &&
-        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.utr == utr;
+        incoming().submitted == request.time &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.utr == utr &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.plan == incoming().plan &&
+        getAfter(/databases/$(database)/documents/manualPayments/$(request.auth.uid)).data.amount == incoming().amount;
     }
     match /paymentSettings/upi {
       allow get: if isVerifiedUser();

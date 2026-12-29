@@ -445,7 +445,7 @@ async function initEnpageFirebase() {
   async function receipt({plan,slug,utr,phone,payer,name,address}){
     const {uid,email}=auth.currentUser;
     const batch=fsMod.writeBatch(db);
-    batch.set(doc(db,'upiClaims',utr),{uid});
+    batch.set(doc(db,'upiClaims',utr),{uid,plan,amount:prices[plan],submitted:serverTimestamp()});
     batch.set(billRef(uid),{uid,slug,email,utr,plan,amount:prices[plan],state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
     await batch.commit();
   }
@@ -453,6 +453,18 @@ async function initEnpageFirebase() {
     return fsMod.onSnapshot(billRef(uid),snap=>{
       if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites && (snap.data()?.state||'unpaid')!==initial)location.reload();
     },()=>{});
+  }
+  function watchAdmin(change){
+    let t;
+    const unsubscribe=['users','manualPayments','loginActivity'].map(path=>{
+      let first=true;
+      return fsMod.onSnapshot(collection(db,path),snap=>{
+        if(snap.metadata.fromCache)return;
+        if(!first){clearTimeout(t);t=setTimeout(change,450);}
+        first=false;
+      },()=>{});
+    });
+    return ()=>{clearTimeout(t);unsubscribe.forEach(stop=>stop());};
   }
   async function reviewer(action,data={}){
     await waitForAuth();
@@ -481,12 +493,19 @@ async function initEnpageFirebase() {
       });
     }
     if(action!=='reviews')throw Error('Invalid action');
-    const [people,bills,logins]=await Promise.all(['users','manualPayments','loginActivity'].map(path=>fsMod.getDocsFromServer(collection(db,path))));
+    const [people,bills,logins,claims]=await Promise.all(['users','manualPayments','loginActivity','upiClaims'].map(path=>fsMod.getDocsFromServer(collection(db,path))));
     const byUid=new Map(bills.docs.map(d=>[d.id,d.data()]));
     const activity=new Map(logins.docs.map(d=>[d.id,d.data()]));
+    const history=new Map();
+    for(const claim of claims.docs){
+      const item=claim.data();
+      if(byUid.get(item.uid)?.utr===claim.id)continue;
+      if(!history.has(item.uid))history.set(item.uid,[]);
+      history.get(item.uid).push({utr:claim.id,plan:item.plan,amount:item.amount,submitted:item.submitted?.toMillis()});
+    }
     const rows=people.docs.map(d=>{
       const u=d.data(),b=byUid.get(d.id),login=activity.get(d.id);
-      return {id:d.id,slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
+      return {id:d.id,history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
         created:u.createdAt.toMillis(),last:login?.lastLogin?.toMillis(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
         state:b?.state||(Date.now()>=u.createdAt.toMillis()+604800000?'expired':'unpaid'),
         amount:b?.amount||prices[u.selectedPlan],utr:b?.utr,payer:b?.payer,submitted:b?.submitted.toMillis(),reviewed:b?.reviewed?.toMillis()};
@@ -1140,7 +1159,7 @@ async function initEnpageFirebase() {
     currentUser: () => auth.currentUser || null,
     waitForAuth,
     ensureUserAndCreator,
-    signInWithGoogle,emailLogin,accountState,quote,receipt,reviewer,watchPayment,
+    signInWithGoogle,emailLogin,accountState,quote,receipt,reviewer,watchPayment,watchAdmin,
     resetEmail:email=>authMod.sendPasswordResetEmail(auth,email),
     signOut,
     getCreatorForOwner,

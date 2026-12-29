@@ -1,7 +1,7 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const login=$('adminLogin'),panel=$('panel'),list=$('requests'),status=$('status');
-  let generation=0,records=[];
+  let generation=0,records=[],stopWatching;
   const backend=location.hostname.endsWith('.github.io')?Promise.resolve(false):epRequest('status').then(()=>true,e=>{if(e.status===404)return false;throw e;});
   async function request(path,method,data){
     if(await backend)return epRequest(path,method,data);
@@ -11,7 +11,7 @@
   }
   function display(){
     const term=$('findUser').value.trim().toLowerCase(),filter=$('paymentFilter').value;
-    const rows=records.filter(r=>(!filter||r.state===filter)&&[r.name,r.slug,r.email,r.phone,r.utr,r.payer].join(' ').toLowerCase().includes(term));
+    const rows=records.filter(r=>(!filter||r.state===filter)&&[r.name,r.slug,r.email,r.phone,r.utr,r.payer,...(r.history||[]).map(h=>h.utr)].join(' ').toLowerCase().includes(term));
     $('totals').textContent=records.length+' accounts · '+records.filter(r=>r.state==='pending').length+' awaiting review · '+records.filter(r=>r.state==='approved').length+' approved';
     list.replaceChildren(...rows.map(card));
     if(!rows.length)list.textContent='No matching accounts.';
@@ -19,6 +19,7 @@
   $('findUser').oninput=$('paymentFilter').onchange=display;
   const date=value=>value?new Date(value).toLocaleString():'—';
   function hide(message){
+    stopWatching?.();stopWatching=null;
     generation++;records=[];$('totals').textContent='';
     panel.hidden=true;
     list.replaceChildren();
@@ -41,6 +42,16 @@
       dt.textContent=label;dd.textContent=value||'—';fields.append(dt,dd);
     }
     article.append(fields);
+    if(r.history?.length){
+      const more=document.createElement('details'),head=document.createElement('summary');
+      head.textContent='Previous references ('+r.history.length+')';more.append(head);
+      for(const old of r.history){
+        const line=document.createElement('p');
+        line.textContent=[date(old.submitted),old.plan,old.amount?'₹'+old.amount:'',old.utr].join(' · ');
+        more.append(line);
+      }
+      article.append(more);
+    }
     if(r.state==='pending') for(const decision of ['approve','reject']){
       const button=document.createElement('button');
       button.className='btn '+(decision==='approve'?'btn-clay':'btn-ghost');
@@ -68,6 +79,7 @@
       if(current!==generation)return;
       login.hidden=true;login.reset();panel.hidden=false;status.textContent='';
       records=rows;display();
+      if(!stopWatching && !(await backend))stopWatching=window.EnpageFirebase.watchAdmin(refresh);
     }catch(e){
       if(current!==generation)return;
       if(e.status!==401)console.error('Review loading failed',e.code||e.name,e.message);
