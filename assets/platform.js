@@ -25,11 +25,7 @@ const creatorUrl = (u, extra) => {
 const displayUrl = u => String(u || '').replace(/^https?:\/\//i, '');
 window.EnpageUrls = { siteRoot: SITE_ROOT, siteUrl, creatorUrl, displayUrl };
 
-const EP_PLANS = {
-  starter: { id: 'starter', name: 'Starter', setupUsd: 199, monthlyUsd: 29, desc: 'Single-offer page & lead capture' },
-  complete: { id: 'complete', name: 'Complete Portfolio', setupUsd: 499, monthlyUsd: 49, desc: 'Multi-service storefront, YouTube gallery & analytics' },
-  growth: { id: 'growth', name: 'Growth Care', setupUsd: 899, monthlyUsd: 99, desc: 'Done-for-you scaling, monthly refreshes & priority care' }
-};
+const EP_PLANS = ProfilePolicy.PLANS;
 function epDetectDefaultCountry() {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
@@ -193,6 +189,11 @@ function epFmtUsdConverted(usd, curCode) {
   const amount = usd * c.rate;
   return epFmtMoney(amount >= 1000 ? Math.round(amount / 10) * 10 : amount, curCode);
 }
+if (typeof window !== 'undefined') {
+  window.EnpageCurrencies = EP_CURRENCIES;
+  window.enpageFmtMoney = epFmtMoney;
+  window.enpageFmtUsd = epFmtUsdConverted;
+}
 function epSafeUrl(raw, kind) {
   const v = String(raw || '').trim();
   if (!v) return '';
@@ -234,29 +235,38 @@ if ($('authForm')) {
   let mode = 'in';
   const urlParams = new URLSearchParams(location.search);
   let reqPlan = Object.hasOwn(EP_PLANS,urlParams.get('plan')) ? urlParams.get('plan') : 'complete';
-  const AUTH_INR_TOTALS = { starter: 19160, complete: 46040, growth: 83840 };
-  const AUTH_USD_TOTALS = { starter: 228, complete: 548, growth: 998 };
-  const fmtAuthPlanPrice = (usd) => {
-    const code = String(localStorage.getItem('enpage_currency') || 'USD').toUpperCase();
-    const info = Object.hasOwn(EP_CURRENCIES, code) ? EP_CURRENCIES[code] : EP_CURRENCIES.USD;
-    const raw = usd * info.rate;
-    const v = raw >= 1000 ? Math.round(raw / 10) * 10 : Math.round(raw);
-    return info.sym + v.toLocaleString('en-US');
+  const detectAuthMarket = () => {
+    const stored = String(localStorage.getItem('enpage_currency') || '').toUpperCase();
+    if (stored === 'INR') return 'IN';
+    if (stored && stored !== 'INR') return 'INTL';
+    return epDetectDefaultCountry() === 'IN' ? 'IN' : 'INTL';
   };
   const renderAuthPlanSummary = () => {
     const box = $('authPlanSummary');
     if (!box) return;
-    const plan = EP_PLANS[reqPlan] || EP_PLANS.complete;
-    const totalUsd = AUTH_USD_TOTALS[plan.id] || (plan.setupUsd + plan.monthlyUsd);
-    const totalInr = AUTH_INR_TOTALS[plan.id] || Math.round(totalUsd * 84);
+    const planId = ProfilePolicy.normalizePlan(reqPlan);
+    const plan = EP_PLANS[planId] || EP_PLANS.complete;
+    const market = detectAuthMarket();
+    const inQ = ProfilePolicy.quotePlan(planId, { market: 'IN', billingOption: 'monthly' });
+    const usQ = ProfilePolicy.quotePlan(planId, { market: 'INTL', billingOption: 'monthly' });
+    const activeQ = market === 'IN' ? inQ : usQ;
+    const feats = ProfilePolicy.planFeatures(planId);
+    const kicker = $('authPlanMarketKicker');
+    if (kicker) kicker.textContent = market === 'IN' ? 'Selected plan · India pricing (INR)' : 'Selected plan · Global pricing (USD)';
     $('authPlanName').textContent = plan.name;
-    $('authPlanDesc').textContent = plan.desc;
-    $('authPlanTotal').textContent = fmtAuthPlanPrice(totalUsd);
-    $('authPlanBreakdown').textContent = `${fmtAuthPlanPrice(plan.setupUsd)} setup + ${fmtAuthPlanPrice(plan.monthlyUsd)} first month`;
-    $('authPlanInr').textContent = '₹' + totalInr.toLocaleString('en-IN');
-    $('authPlanUsd').textContent = '$' + totalUsd.toLocaleString('en-US');
+    $('authPlanDesc').textContent = plan.tagline || '';
+    $('authPlanTotal').textContent = activeQ.dueTodayFormatted;
+    $('authPlanBreakdown').textContent = `${activeQ.setupFormatted} setup + ${activeQ.monthlyFormatted}/mo · 1st year total: ${activeQ.firstYearFormatted}`;
+    $('authPlanInr').textContent = `${inQ.dueTodayFormatted} · 1st year ${inQ.firstYearFormatted}`;
+    $('authPlanUsd').textContent = `${usQ.dueTodayFormatted} · 1st year ${usQ.firstYearFormatted}`;
+    const scopeTitle = $('authPlanScopeTitle');
+    if (scopeTitle) scopeTitle.textContent = `What you unlock on ${plan.name} (${plan.editCap} edit requests/month)`;
+    const featList = $('authPlanFeatures');
+    if (featList) {
+      featList.innerHTML = feats.included.map(item => `<li>✓ ${esc(item)}</li>`).join('');
+    }
     box.querySelectorAll('[data-auth-plan]').forEach(btn => {
-      const on = btn.dataset.authPlan === plan.id;
+      const on = btn.dataset.authPlan === planId;
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', String(on));
     });
@@ -670,7 +680,9 @@ if ($('dashForm')) {
     const curHtml = Object.entries(EP_CURRENCIES).map(([code, c]) => `<option value="${code}">${esc(c.label)}</option>`).join('');
     $('currency').innerHTML = curHtml;
     if ($('checkoutCurrency')) {
-      $('checkoutCurrency').innerHTML = Object.entries(EP_CURRENCIES).map(([code, c]) => `<option value="${code}">${esc(code)} (${esc(c.sym.trim())})</option>`).join('');
+      $('checkoutCurrency').innerHTML = `
+        <option value="IN">India · INR (₹ UPI / GST)</option>
+        <option value="INTL">Global · USD ($ Card / PayPal / Bank)</option>`;
     }
 
     $('durationSelect').innerHTML = `<option value="">Select duration...</option>` +
@@ -694,6 +706,9 @@ if ($('dashForm')) {
       step: Math.min(5, Math.max(1, Number(me().lastStep) || 1)),
       maxStep: Math.min(5, Math.max(1, Number(me().maxStep) || 1)),
       priceType: saved.priceType || 'fixed',
+      billingOption: 'monthly',
+      checkoutMarketManual: false,
+      checkoutMarket: '',
       phoneManual: Boolean(saved.phoneManual),
       currencyManual: Boolean(saved.currencyManual),
       waManual: Boolean(saved.waManual),
@@ -1027,7 +1042,16 @@ if ($('dashForm')) {
     if(window.enpageFirebaseMode&&!checkoutEnabled)$('paymentNotice').textContent='Payment verification is not connected yet. Please check back before paying.';
     $('methodOptions').addEventListener('change',()=>{
       clearQuote();
-      $('methodHint').textContent=methodHintText(getSelectedMethod());
+      const chosen = getSelectedMethod();
+      if (chosen === 'upi') {
+        state.checkoutMarket = 'IN';
+        state.checkoutMarketManual = true;
+      } else if (['paypal', 'card', 'bank'].includes(chosen)) {
+        state.checkoutMarket = 'INTL';
+        state.checkoutMarketManual = true;
+        if (state.billingOption === 'split50') state.billingOption = 'monthly';
+      }
+      $('methodHint').textContent=methodHintText(chosen);
       updateAllUI();
     });
     let startingCheckout=false;
@@ -1065,6 +1089,10 @@ if ($('dashForm')) {
       career: { client: 'Karthik S.', outcome: 'Landed a senior role with a 45% salary jump', timeframe: 'in 6 weeks' }
     };
     document.querySelectorAll('[data-res-preset]').forEach(btn => btn.onclick = () => {
+      if (!ProfilePolicy.allows(selectedPlan, 'resultsList')) {
+        window.__enpageOpenUpgradeModal?.('complete', 'Client Results & Testimonials');
+        return;
+      }
       $('noResultsToggle').checked = false;
       $('resultsBuilder').style.display = 'block';
       const p = RES_PRESETS[btn.dataset.resPreset];
@@ -1073,11 +1101,20 @@ if ($('dashForm')) {
       renderResultsBuilder(); updateAllUI(); persistDraft();
     });
     $('addResultBtn').onclick = () => {
+      if (!ProfilePolicy.allows(selectedPlan, 'resultsList')) {
+        window.__enpageOpenUpgradeModal?.('complete', 'Client Results & Testimonials');
+        return;
+      }
       if (state.resultsList.length >= 6) return;
       state.resultsList.push({ client: '', outcome: '', timeframe: '' });
       renderResultsBuilder(); persistDraft();
     };
     $('noResultsToggle').onchange = () => {
+      if (!ProfilePolicy.allows(selectedPlan, 'resultsList') && !$('noResultsToggle').checked) {
+        $('noResultsToggle').checked = true;
+        window.__enpageOpenUpgradeModal?.('complete', 'Client Results & Testimonials');
+        return;
+      }
       $('resultsBuilder').style.display = $('noResultsToggle').checked ? 'none' : 'block';
       updateAllUI(); persistDraft();
     };
@@ -1193,17 +1230,96 @@ if ($('dashForm')) {
 
       const record = pages()[urlSlug];
       const curRec = record?.email === email ? record : {};
-      const svcsCount = (window.__enpagePendingDraftExtra?.services || curRec.services || []).filter(s => s && !s.isSample && s.active !== false).length;
-      const vidsCount = (window.__enpagePendingDraftExtra?.videos || curRec.videos || []).filter(v => v && !v.isSample && v.active !== false && ProfilePolicy.youtube(v.youtubeUrl)).length;
-      const worksCount = (curRec.portfolioItems || []).length;
-      if ($('pvRichBadges')) {
-        $('pvRichBadges').innerHTML = `
-          <span>${svcsCount} service${svcsCount === 1 ? '' : 's'}</span>
-          <span>${vidsCount ? vidsCount + ' videos' : 'No videos'}</span>
-          <span>${worksCount} case stud${worksCount === 1 ? 'y' : 'ies'}</span>`;
+      const mergedDraft = { ...curRec, ...d, ...(window.__enpagePendingDraftExtra || {}) };
+      const planProjected = ProfilePolicy.project(mergedDraft, selectedPlan);
+      const svcsCount = planProjected.services.length;
+      const vidsCount = planProjected.videos.length;
+      const worksCount = planProjected.portfolioItems.length;
+      const rawCur = String(localStorage.getItem('enpage_currency') || d.currency || 'USD').toUpperCase();
+      const checkoutMarket = state.checkoutMarketManual && (state.checkoutMarket === 'IN' || state.checkoutMarket === 'INTL')
+        ? state.checkoutMarket
+        : ProfilePolicy.marketForCountry(countrySel.value);
+      const plan = EP_PLANS[selectedPlan] || EP_PLANS.complete;
+      const activeQuote = ProfilePolicy.quotePlan(selectedPlan, {
+        market: checkoutMarket,
+        billingOption: state.billingOption
+      });
+      state.billingOption = activeQuote.billingOption;
+      const feats = ProfilePolicy.planFeatures(selectedPlan);
+
+      const planBar = $('wizPlanBar');
+      if (planBar) {
+        const planSummaryText = selectedPlan === 'starter'
+          ? 'Includes 1 enquiry page, up to 3 program blocks, guided chat script, WhatsApp + email lead forwarding, lead sheet, booking requests & 2 edit requests/month. Full copywriting, testimonials, payment links, calendar booking & analytics unlock on Complete.'
+          : selectedPlan === 'growth'
+          ? 'Includes everything in Complete plus a 2nd webinar/workshop page, WhatsApp broadcast setup guidance, A/B headline test, 10 edit requests/month, monthly funnel report + 30-min call & priority same-day support.'
+          : 'Includes everything in Launch plus page & chat copywriting, testimonials & case studies, lead magnet block, Razorpay/Stripe payment-link buttons, real calendar booking, 5 edit requests/month & monthly 15-min lead review.';
+        planBar.innerHTML = `
+          <div class="ep-plan-bar-copy">
+            <b>Active plan: ${esc(plan.name)} (${esc(activeQuote.setupFormatted)} setup + ${esc(activeQuote.monthlyFormatted)}/mo · 1st year total: ${esc(activeQuote.firstYearFormatted)})</b>
+            <span>${esc(planSummaryText)}</span>
+          </div>
+          <div class="ep-plan-bar-pills" role="group" aria-label="Switch onboarding plan">
+            ${['starter', 'complete', 'growth'].map(pid => `<button type="button" data-wiz-plan="${pid}" class="${selectedPlan === pid ? 'is-on' : ''}" ${pending && pending !== pid ? 'disabled' : ''}>${esc(EP_PLANS[pid].name)}</button>`).join('')}
+          </div>`;
+        planBar.querySelectorAll('[data-wiz-plan]').forEach(btn => {
+          btn.onclick = () => {
+            if (pending) return;
+            window.__enpageDashboardCtx?.setSelectedPlan?.(btn.dataset.wizPlan);
+          };
+        });
+      }
+      const dashUnlockEl = $('wizDashUnlock');
+      if (dashUnlockEl) {
+        dashUnlockEl.innerHTML = selectedPlan === 'starter'
+          ? '<b>Included on Launch (2 edit requests/mo):</b> 1 enquiry page, up to 3 program blocks, guided chat script, WhatsApp + email leads, booking requests &amp; basic analytics. <i>Page copywriting, testimonials, calendar booking &amp; Razorpay/Stripe links require Complete.</i> Your draft stays hidden and <code>noindex</code> until approved.'
+          : selectedPlan === 'growth'
+          ? '<b>Included on Growth (10 edit requests/mo):</b> Everything in Complete plus 2nd webinar/workshop page, WhatsApp broadcast guidance, A/B headline test, custom domain, monthly funnel report + 30-min call &amp; priority same-day support. Draft stays hidden and <code>noindex</code> until approved.'
+          : '<b>Included on Complete (5 edit requests/mo):</b> Everything in Launch plus copywriting, testimonials/results, lead magnet block, Razorpay/Stripe payment buttons, real calendar booking, monthly 15-min lead review &amp; analytics/exports. Draft stays hidden and <code>noindex</code> until approved.';
       }
 
-      if (!d.noResults && d.resultsList.length) {
+      // Gate Step 2 Client results on Launch
+      const resLockAllowed = ProfilePolicy.allows(selectedPlan, 'resultsList');
+      const resBlock = $('resultsBuilder')?.closest('.wiz-divider-block');
+      if (resBlock) {
+        let lockBanner = $('wizResLockBanner');
+        if (!resLockAllowed) {
+          if (!lockBanner) {
+            lockBanner = document.createElement('div');
+            lockBanner.id = 'wizResLockBanner';
+            lockBanner.className = 'ep-lock-inline';
+            lockBanner.innerHTML = `
+              <div>
+                <strong>Testimonials &amp; client results require Complete</strong>
+                <span>Launch includes up to 3 program blocks and enquiry/booking requests. Switch to Complete to showcase client results and testimonials on your page.</span>
+              </div>
+              <button type="button" class="btn btn-clay" id="wizUnlockResBtn">Switch to Complete →</button>`;
+            resBlock.appendChild(lockBanner);
+            lockBanner.querySelector('#wizUnlockResBtn').onclick = () => {
+              window.__enpageOpenUpgradeModal?.('complete', 'Client Results & Testimonials');
+            };
+          }
+          lockBanner.hidden = false;
+          $('resultsBuilder').style.display = 'none';
+          const togWrap = $('noResultsToggle')?.closest('.wiz-toggle');
+          if (togWrap) togWrap.hidden = true;
+        } else {
+          if (lockBanner) lockBanner.hidden = true;
+          const togWrap = $('noResultsToggle')?.closest('.wiz-toggle');
+          if (togWrap) togWrap.hidden = false;
+          $('resultsBuilder').style.display = $('noResultsToggle').checked ? 'none' : 'block';
+        }
+      }
+
+      if ($('pvRichBadges')) {
+        $('pvRichBadges').innerHTML = selectedPlan === 'starter'
+          ? `<span>${svcsCount} of 3 programs</span><span>Launch plan</span>`
+          : `<span>${svcsCount} program${svcsCount === 1 ? '' : 's'}</span>
+             <span>${vidsCount ? vidsCount + ' videos' : 'No videos'}</span>
+             <span>${worksCount} case stud${worksCount === 1 ? 'y' : 'ies'}</span>`;
+      }
+
+      if (resLockAllowed && !d.noResults && d.resultsList.length) {
         $('pvResultsBox').hidden = false;
         $('pvResultsText').textContent = d.resultsList[0].outcome + (d.resultsList[0].client ? ` — ${d.resultsList[0].client}` : '');
       } else {
@@ -1239,52 +1355,109 @@ if ($('dashForm')) {
       $('pvBotLabel').textContent = `Assistant details · ${pct}%`;
       $('pvBotMeta').textContent = faqCount ? `${faqCount} custom Q&A${faqCount > 1 ? 's' : ''} + ${filled} details loaded` : 'Add FAQs & details in Step 4';
 
-      // Checkout totals in selected currency & selected plan (Step 5)
-      const rawCur = String(localStorage.getItem('enpage_currency') || d.currency || 'USD').toUpperCase();
-      const curCode = Object.hasOwn(EP_CURRENCIES, rawCur) ? rawCur : 'USD';
-      if ($('checkoutCurrency') && $('checkoutCurrency').value !== curCode) {
-        $('checkoutCurrency').value = curCode;
+      // Checkout totals in fixed geo pricing & selected billing option (Step 5)
+      if ($('checkoutCurrency') && $('checkoutCurrency').value !== checkoutMarket) {
+        $('checkoutCurrency').value = checkoutMarket;
       }
-      const plan = EP_PLANS[selectedPlan] || EP_PLANS.complete;
-      const setupDisp = epFmtUsdConverted(plan.setupUsd, curCode);
-      const monthlyDisp = epFmtUsdConverted(plan.monthlyUsd, curCode);
-      const rate = (EP_CURRENCIES[curCode] || EP_CURRENCIES.USD).rate;
-      const rounded = n => n >= 1000 ? Math.round(n / 10) * 10 : Math.round(n);
-      const totalDisp = epFmtMoney(rounded(plan.setupUsd * rate) + rounded(plan.monthlyUsd * rate), curCode);
-      const inrRate = EP_CURRENCIES.INR.rate;
-      const inrTotal = rounded(plan.setupUsd * inrRate) + rounded(plan.monthlyUsd * inrRate);
-      $('paySetup').textContent = setupDisp;
-      $('payMonthly').textContent = monthlyDisp + ' / mo';
-      $('payTotal').textContent = totalDisp;
+      const isIn = checkoutMarket === 'IN';
+      $('paySetup').textContent = activeQuote.setupFormatted;
+      $('payMonthly').textContent = activeQuote.recurringLabel;
+      if ($('paySplitRow')) {
+        $('paySplitRow').hidden = activeQuote.billingOption !== 'split50';
+        if ($('paySplitRemaining')) $('paySplitRemaining').textContent = activeQuote.remainingFormatted ? `${activeQuote.remainingFormatted} (remaining setup + 1st mo)` : '';
+      }
+      if ($('payTotalLabel')) {
+        $('payTotalLabel').textContent = activeQuote.billingOption === 'split50'
+          ? 'Due today (50% setup deposit to start)'
+          : activeQuote.billingOption === 'founding'
+          ? 'Due today (Founding setup + 1st mo)'
+          : 'Due today (setup + 1st month care)';
+      }
+      $('payTotal').textContent = activeQuote.dueTodayFormatted;
+      if ($('payFirstYear')) $('payFirstYear').textContent = `${activeQuote.firstYearFormatted} (setup + 12 months care)`;
+      if ($('payTaxNote')) $('payTaxNote').textContent = activeQuote.gstNote;
+
+      // Update Billing Option pills
+      if ($('checkoutBillingPills')) {
+        const splitBtn = $('checkoutBillingPills').querySelector('[data-bill-opt="split50"]');
+        if (splitBtn) splitBtn.hidden = !isIn;
+        const foundBtn = $('checkoutBillingPills').querySelector('[data-bill-opt="founding"]');
+        if (foundBtn) foundBtn.hidden = selectedPlan !== 'complete';
+        $('checkoutBillingPills').querySelectorAll('[data-bill-opt]').forEach(btn => {
+          const on = btn.dataset.billOpt === activeQuote.billingOption;
+          btn.classList.toggle('on', on);
+          btn.setAttribute('aria-pressed', String(on));
+          btn.disabled = !!pending && !on;
+        });
+      }
+      if ($('billingOptionNote')) {
+        if (activeQuote.billingOption === 'split50') {
+          $('billingOptionNote').textContent = `India 50%/50% split: pay ${activeQuote.dueTodayFormatted} deposit now to start building; pay remaining ${activeQuote.remainingFormatted} when ready to launch.`;
+        } else if (activeQuote.billingOption === 'founding') {
+          $('billingOptionNote').textContent = `Founding Coach rate locked for 12 months (${isIn ? 'first 10 India clients' : 'first 5 global clients'} in exchange for a public testimonial + result numbers · ends ${ProfilePolicy.FOUNDING_POLICY.endLabel}).`;
+        } else {
+          $('billingOptionNote').textContent = `Standard monthly care: ${activeQuote.setupFormatted} one-time setup + ${activeQuote.monthlyFormatted}/mo (1st year total: ${activeQuote.firstYearFormatted}).`;
+        }
+      }
+
+      // Update Checkout Pre-Payment Feature Scope panel (#checkoutFeatureScope)
+      if ($('checkoutFeatureScope')) {
+        if ($('checkoutScopeTitle')) $('checkoutScopeTitle').textContent = `What unlocks on ${plan.name}`;
+        if ($('checkoutEditCapBadge')) $('checkoutEditCapBadge').textContent = `${plan.editCap} edit requests / mo`;
+        if ($('checkoutScopeIncluded')) {
+          $('checkoutScopeIncluded').innerHTML = feats.included.map(txt => `<li>✓ ${esc(txt)}</li>`).join('');
+        }
+        const lockWrap = $('checkoutScopeLockedWrap');
+        const lockUl = $('checkoutScopeLocked');
+        if (lockWrap && lockUl) {
+          lockWrap.hidden = !feats.locked.length;
+          lockUl.innerHTML = feats.locked.map(txt => `<li>🔒 ${esc(txt)}</li>`).join('');
+        }
+      }
+
       const activeMethod=getSelectedMethod();
-      const usdTotal=plan.setupUsd+plan.monthlyUsd;
-      $('checkoutCurNote').textContent = `${plan.name} plan in ${curCode}${((manual && activeMethod==='upi' && curCode==='INR') || (manual && activeMethod!=='upi' && curCode==='USD')) ? '' : ' · estimate'}`;
-      $('payUsdRef').hidden = manual
-        ? (activeMethod==='upi' ? curCode === 'INR' : curCode === 'USD')
-        : curCode === 'USD';
-      $('payUsdRef').textContent = manual
-        ? (activeMethod==='upi'
-            ? `UPI payment settles in INR: ₹${inrTotal.toLocaleString('en-IN')} (${epFmtUsdConverted(plan.setupUsd, 'INR')} setup + ${epFmtUsdConverted(plan.monthlyUsd, 'INR')}/mo)`
-            : `${activeMethod==='paypal'?'PayPal':activeMethod==='card'?'Card link':'Bank / Wise'} payment settles in USD: $${usdTotal.toLocaleString('en-US')} ($${plan.setupUsd} setup + $${plan.monthlyUsd}/mo)`)
-        : `Approx. equivalent of $${plan.setupUsd} setup + $${plan.monthlyUsd}/mo ($${usdTotal} USD today)`;
+      const settleCurrency = (manual && activeMethod === 'upi') ? 'INR' : (manual ? 'USD' : activeQuote.currency);
+      const settleQuote = ProfilePolicy.quotePlan(selectedPlan, {
+        market: settleCurrency === 'INR' ? 'IN' : 'INTL',
+        billingOption: activeQuote.billingOption
+      });
+      $('checkoutCurNote').textContent = `${plan.name} · ${isIn ? 'India pricing (INR ₹)' : 'Global pricing (USD $)'}`;
+      $('payUsdRef').hidden = activeQuote.currency === settleQuote.currency;
+      if (!isIn && activeMethod === 'upi') {
+        $('payUsdRef').hidden = false;
+        $('payUsdRef').textContent = `UPI settles in India INR: ${settleQuote.dueTodayFormatted} (${settleQuote.billingLabel} · 1st year total: ${settleQuote.firstYearFormatted}).`;
+      } else if (isIn && ['paypal', 'card', 'bank'].includes(activeMethod)) {
+        $('payUsdRef').hidden = false;
+        $('payUsdRef').textContent = `${activeMethod==='paypal'?'PayPal':activeMethod==='card'?'Card link':'Bank / Wise'} settles in USD: ${settleQuote.dueTodayFormatted} (${settleQuote.billingLabel} · 1st year total: ${settleQuote.firstYearFormatted}).`;
+      } else {
+        $('payUsdRef').textContent = '';
+      }
       if (checkoutEnabled || !window.enpageFirebaseMode) {
         const cta = manual
           ? (activeMethod==='paypal'?'Continue with PayPal · ':activeMethod==='card'?'Continue with Card · ':activeMethod==='bank'?'Bank / Wise details · ':'Show UPI QR · ')
           : pending ? 'Resume payment · ' : 'Pay ';
-        $('payPublishBtn').textContent = cta + totalDisp + ' →';
+        $('payPublishBtn').textContent = cta + settleQuote.dueTodayFormatted + ' →';
       }
       document.querySelectorAll('[data-plan-pick]').forEach(btn => {
-        const option=EP_PLANS[btn.dataset.planPick];
-        btn.querySelector('span').textContent=epFmtUsdConverted(option.setupUsd,curCode)+' setup · '+epFmtUsdConverted(option.monthlyUsd,curCode)+'/mo';
-        btn.classList.toggle('on',option===plan);
-        btn.setAttribute('aria-pressed',String(option===plan));
-        btn.disabled=!!pending && option!==plan;
+        const pid = btn.dataset.planPick;
+        const pq = ProfilePolicy.quotePlan(pid, { market: checkoutMarket, billingOption: 'monthly' });
+        const option = EP_PLANS[pid];
+        btn.querySelector('span').textContent = `${pq.setupFormatted} setup · ${pq.monthlyFormatted}/mo · 1st yr ${pq.firstYearFormatted}`;
+        btn.classList.toggle('on', option === plan);
+        btn.setAttribute('aria-pressed', String(option === plan));
+        btn.disabled = !!pending && option !== plan;
       });
+
+      const starterHiddenNote = selectedPlan === 'starter' && (
+        (mergedDraft.services || []).filter(s => s && !s.isSample && s.active !== false).length > 3 ||
+        (mergedDraft.videos || []).some(v => v && ProfilePolicy.youtube(v.youtubeUrl)) ||
+        (!d.noResults && d.resultsList.length > 0)
+      ) ? ' · Launch caps at 3 programs (extra programs/videos/results excluded unless upgraded)' : '';
 
       // Launch summary (Step 5)
       $('launchSummary').innerHTML = [
         [1, 'Profile & contact', `${d.name || '—'} · ${d.role || 'Role missing'} · ${d.location || d.countryName}${d.whatsapp ? ' · ' + d.whatsapp : ''}`],
-        [2, 'Offer & results', `${d.program || d.headline || '—'} · ${d.price || 'No price'} · ${d.duration || 'No duration'} · ${d.spots || 'No spots'}${d.noResults ? ' · Results hidden' : d.resultsList.length ? ` · ${d.resultsList.length} result(s)` : ''}`],
+        [2, 'Offer & results', `${d.program || d.headline || '—'} · ${d.price || 'No price'} · ${d.duration || 'No duration'} · ${d.spots || 'No spots'}${!resLockAllowed ? ' · Testimonials & results require Complete' : (d.noResults ? ' · Results hidden' : d.resultsList.length ? ` · ${d.resultsList.length} result(s)` : '')}${starterHiddenNote}`],
         [3, 'Connected links', activeLinks.length ? activeLinks.join(', ') : 'None added (optional)'],
         [4, 'Assistant answers', `${pct}% complete · ${faqCount} custom Q&A${faqCount === 1 ? '' : 's'} · Tone: ${d.botTone === 'pro' ? 'Professional' : d.botTone === 'energetic' ? 'Energetic' : 'Warm'}`]
       ].map(([num, label, val]) => `
@@ -1410,20 +1583,40 @@ if ($('dashForm')) {
       }
     };
 
-    // Plan & checkout currency switchers in Step 5
+    const setSelectedPlan = (nextPlan) => {
+      const normalized = ProfilePolicy.normalizePlan(nextPlan);
+      if (!EP_PLANS[normalized] || pending) return false;
+      selectedPlan = normalized;
+      window.enpagePlan = selectedPlan;
+      clearQuote();
+      updateAllUI();
+      persistDraft();
+      window.dispatchEvent(new CustomEvent('enpage-plan-changed', { detail: selectedPlan }));
+      return true;
+    };
+
+    // Plan, billing option & checkout region switchers in Step 5
     document.querySelectorAll('[data-plan-pick]').forEach(btn => {
       btn.onclick = () => {
-        if (!EP_PLANS[btn.dataset.planPick]) return;
-        selectedPlan = btn.dataset.planPick;
-        updateAllUI();
-        persistDraft();
+        setSelectedPlan(btn.dataset.planPick);
       };
     });
+    if ($('checkoutBillingPills')) {
+      $('checkoutBillingPills').querySelectorAll('[data-bill-opt]').forEach(btn => {
+        btn.onclick = () => {
+          if (pending) return;
+          state.billingOption = btn.dataset.billOpt;
+          clearQuote();
+          updateAllUI();
+        };
+      });
+    }
     if ($('checkoutCurrency')) {
       $('checkoutCurrency').addEventListener('change', () => {
-        const next = $('checkoutCurrency').value;
-        localStorage.setItem('enpage_currency_manual', '1');
-        window.dispatchEvent(new CustomEvent('enpage-set-currency', { detail: next }));
+        state.checkoutMarketManual = true;
+        state.checkoutMarket = $('checkoutCurrency').value === 'IN' ? 'IN' : 'INTL';
+        if (state.checkoutMarket !== 'IN' && state.billingOption === 'split50') state.billingOption = 'monthly';
+        clearQuote();
         updateAllUI();
       });
     }
@@ -1470,7 +1663,7 @@ if ($('dashForm')) {
       $('sendReference').disabled=true;
       notice.textContent='Submitting…';
       try {
-        const submission={id:quote.id,method:'upi',utr,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
+        const submission={id:quote.id,method:'upi',billingOption:quote.billingOption||'monthly',utr,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
         if(window.enpageFirebaseMode)await window.EnpageFirebase.receipt(submission);
         else await epRequest('upi/submit','POST',submission);
         location.replace(location.pathname);
@@ -1489,7 +1682,7 @@ if ($('dashForm')) {
         $('sendIntlReference').disabled=true;
         notice.textContent='Submitting…';
         try{
-          const submission={id:quote.id,method:quote.method,utr:ref,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
+          const submission={id:quote.id,method:quote.method,billingOption:quote.billingOption||'monthly',utr:ref,phone,payer,name:quote.name,address:quote.address,slug:committedUsername,plan:selectedPlan};
           if(window.enpageFirebaseMode) await window.EnpageFirebase.receipt(submission);
           else await epRequest('payment/submit','POST',submission);
           location.replace(location.pathname);
@@ -1504,6 +1697,7 @@ if ($('dashForm')) {
       for(const n of [1,2,3]) if(!validateStep(n)) return goStep(n);
       const notice=$('paymentNotice');
       const method=getSelectedMethod();
+      const billingOption=state.billingOption||'monthly';
       startingCheckout=true;
       $('payPublishBtn').disabled=true;
       $('step5').inert=true;
@@ -1513,8 +1707,8 @@ if ($('dashForm')) {
         const details=await window.EnpageStore.getCreator(committedUsername);
         if(details?.email!==email) throw Error('Session mismatch');
         const checkout=window.enpageFirebaseMode
-          ? await window.EnpageFirebase.quote(selectedPlan,method)
-          : await epRequest('checkout','POST',{plan:selectedPlan,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
+          ? await window.EnpageFirebase.quote(selectedPlan,method,billingOption)
+          : await epRequest('checkout','POST',{plan:selectedPlan,billingOption,method:method==='hosted'?undefined:method,details:{...details,username:window.enpageReservedSlug||details.username}});
         if(manual && method==='upi'){
           const uri=upiURI(checkout);
           const qr=qrcode(0,'M');
@@ -1525,7 +1719,7 @@ if ($('dashForm')) {
           $('upiLink').href=uri;
           const d=collectDetails();
           $('upiPhone').value=[d.phoneCode,d.phoneNumber].filter(Boolean).join(' ');
-          quote={id:checkout.id,method:'upi',name:d.name,address:d.location};
+          quote={id:checkout.id,method:'upi',billingOption:checkout.billingOption||billingOption,name:d.name,address:d.location};
           $('upiBox').hidden=false;
           if($('intlPayBox')) $('intlPayBox').hidden=true;
           $('payPublishBtn').hidden=true;
@@ -1590,7 +1784,7 @@ if ($('dashForm')) {
           }
           $('intlPhone').value=[d.phoneCode,d.phoneNumber].filter(Boolean).join(' ');
           $('intlPayer').value=email||'';
-          quote={id:checkout.id,method,name:d.name,address:d.location};
+          quote={id:checkout.id,method,billingOption:checkout.billingOption||billingOption,name:d.name,address:d.location};
           $('upiBox').hidden=true;
           $('intlPayBox').hidden=false;
           $('payPublishBtn').hidden=true;
@@ -1618,6 +1812,7 @@ if ($('dashForm')) {
       getCurrency: () => ($('currency') && $('currency').value) || (me().details && me().details.currency) || 'USD',
       getPhoneCode: () => ($('phoneCode') && $('phoneCode').value) || '+1',
       getSelectedPlan: () => selectedPlan,
+      setSelectedPlan,
       showWorkspace,
       goStep,
       collectDetails,
@@ -1719,7 +1914,7 @@ if ($('dashForm')) {
     acceptNode(node) {
       const p = node.parentElement;
       if (!p || skipTags.has(p.tagName)) return NodeFilter.FILTER_REJECT;
-      if (p.closest('.wiz-checkout, .wiz-pv-card, .wiz-sandbox, #creatorRoot, #payUsdRef, .wiz-summary-list')) return NodeFilter.FILTER_REJECT;
+      if (p.closest('.wiz-checkout, .wiz-pv-card, .wiz-sandbox, #creatorRoot, #payUsdRef, .wiz-summary-list, [data-no-cur], .ep-geo-pricing, #pricingAddons, #authPlanSummary')) return NodeFilter.FILTER_REJECT;
       return /\$[0-9][0-9,]*\b/.test(node.textContent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     }
   });

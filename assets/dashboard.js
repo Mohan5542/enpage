@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=75';
+    script.src = '../assets/'+file+'.js?v=79';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);
@@ -27,6 +27,7 @@
       window.enpageHold = owner.reviewPending;
       window.enpageMethods = owner.methods || [];
       window.enpagePendingPlan = owner.pendingPlan;
+      window.enpagePlan = owner.plan || owner.pendingPlan || user.selectedPlan || 'complete';
       // A gateway return can arrive before its server notification.
       if (!owner.paid && owner.pendingPlan) {
         let attempts=0;
@@ -82,6 +83,7 @@
         window.enpageCheckout=window.enpageManual=state.ready;
         window.enpageMethods=['upi','paypal','card','bank'];
         window.enpageBillingState=state.state;
+        window.enpagePlan=state.plan || user.selectedPlan || 'complete';
         if(state.state!=='unconfigured')fb.watchPayment(fbUser.uid,state.state);
         if(!window.enpagePaid&&!window.enpageHold){
           window.enpageExpires=state.expires;
@@ -100,6 +102,7 @@
         window.enpageReservedSlug = synced.slug;
       } else {
         if (!email || !user || user.firebaseUid) return signIn();
+        window.enpagePlan = user.selectedPlan || 'complete';
         if (Number.isSafeInteger(user.localRegistration)) {
           window.enpageExpires=user.localRegistration+7*86400000;
           if(Date.now()>=window.enpageExpires){window.enpageCheckExpiry?.();return signIn();}

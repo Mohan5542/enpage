@@ -27,9 +27,19 @@ footer.ep-foot::before{content:'';position:absolute;top:0;left:0;right:0;height:
   .ep-foot .ep-foot-intro p{max-width:52ch}
 }
 @media(max-width:640px){
-  footer.ep-foot{padding:44px 0 98px}
-  .ep-foot .ep-foot-main{grid-template-columns:1fr 1fr;gap:28px 16px;padding-bottom:30px}
-  .ep-foot a:not(.logo){min-height:42px}
-  .ep-foot h4{margin-bottom:8px}
-  .ep-foot-end{flex-direction:column;align-items:flex-start;gap:10px;padding-top:18px}
+  footer.ep-foot{padding:28px 0 82px}
+  .ep-foot .ep-foot-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding-bottom:20px}
+  .ep-foot-intro{padding-bottom:4px}
+  .ep-foot .logo{font-size:23px}
+  .ep-foot .ep-foot-intro p{font-size:12.5px;line-height:1.5;margin:8px 0 10px;max-width:100%}
+  .ep-foot-points{font-size:11px;gap:4px 12px;margin:0 0 12px}
+  .ep-foot a.ep-foot-demo{min-height:36px;padding:0 14px;font-size:12.5px;border-radius:10px}
+  .ep-foot .ep-foot-main nav{gap:0}
+  .ep-foot h4{font-size:10.5px;margin:0 0 6px;letter-spacing:.12em}
+  .ep-foot a:not(.logo):not(.ep-foot-demo){font-size:12.5px;min-height:32px;line-height:1.3;padding:3px 0}
+  .ep-foot-meta{font-size:11.5px;line-height:1.4;margin-top:4px}
+  .ep-foot-end{flex-direction:column;align-items:flex-start;gap:6px;padding-top:14px;font-size:11.5px}
+  .ep-foot-end>div{gap:6px 14px}
+  .ep-foot-end a{min-height:28px;font-size:12px}
+  .ep-foot-note{font-size:11px}
 }

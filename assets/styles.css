@@ -2498,9 +2498,74 @@ section[id]{scroll-margin-top:148px}
   .price-grid{grid-template-columns:minmax(0,1fr);max-width:560px;margin:0 auto}
 }
 @media(max-width:640px){
-  table.compare-tiers td:nth-child(2)::before{content:"Starter: ";color:var(--muted);font-weight:700}
-  table.compare-tiers td:nth-child(3)::before{content:"Complete Portfolio: ";color:var(--clay);font-weight:700}
-  table.compare-tiers td:nth-child(4)::before{content:"Growth Care: ";color:var(--muted);font-weight:700}
+  table.compare-tiers td:nth-child(2)::before{content:"Launch: ";color:var(--muted);font-weight:700}
+  table.compare-tiers td:nth-child(3)::before{content:"Complete: ";color:var(--clay);font-weight:700}
+  table.compare-tiers td:nth-child(4)::before{content:"Growth: ";color:var(--muted);font-weight:700}
+}
+
+/* --- Sign-In & Checkout Pre-Payment Feature Scope & Geo Billing --- */
+.ep-plan-scope{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.ep-plan-scope strong{display:block;font-size:13px;color:var(--ink);margin-bottom:8px}
+.ep-plan-feat-list{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:13px;color:var(--ink)}
+.ep-plan-feat-list li::before{content:"✓ ";color:var(--clay);font-weight:800}
+
+.wiz-billing-bar{background:#FAF6EF;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:grid;gap:8px}
+.wiz-billing-label{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.wiz-billing-pills{display:flex;flex-wrap:wrap;gap:6px}
+.wiz-billing-pills button{background:#fff;border:1px solid #DDD2C3;color:var(--ink);font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;cursor:pointer;transition:.15s}
+.wiz-billing-pills button:hover{border-color:var(--clay)}
+.wiz-billing-pills button.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.wiz-billing-note{font-size:12.5px;color:var(--muted);line-height:1.45}
+.wiz-pay-year{font-size:13.5px;color:var(--muted)}
+.wiz-pay-year b{color:var(--ink)}
+.wiz-tax-note{display:block;margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.45}
+
+.wiz-feature-scope{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:14px 0}
+.wiz-scope-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.wiz-scope-kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--clay)}
+.wiz-scope-head h4{margin:2px 0 0;font-size:17px;color:var(--ink)}
+.wiz-edit-cap-badge{background:#FFF7ED;border:1px solid #FED7AA;color:var(--clay);font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.wiz-scope-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:13px;color:var(--ink);line-height:1.45}
+.wiz-scope-list li::before{content:"✓ ";color:var(--clay);font-weight:800}
+.wiz-scope-locked{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+.wiz-scope-locked b{display:block;color:var(--ink);margin-bottom:4px}
+.wiz-scope-locked ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.wiz-scope-promises{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;font-weight:600;color:var(--muted)}
+@media(max-width:640px){
+  .wiz-scope-list{grid-template-columns:minmax(0,1fr)}
+}
+
+/* --- Pricing Geo Switcher, Billing Toggle, Founding Card & Add-Ons --- */
+.ep-geo-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:26px}
+.ep-seg-pills{display:inline-flex;flex-wrap:wrap;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:5px}
+.ep-seg-pills button{background:transparent;border:0;color:var(--muted);font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:10px;cursor:pointer;transition:.15s}
+.ep-seg-pills button.on{background:var(--dark);color:#fff}
+.ep-year-total{margin:10px 0 0;padding:8px 11px;background:#FAF6EF;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:700;color:var(--ink)}
+.price-card.featured .ep-year-total{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#FDBA74}
+.ep-edit-cap{display:inline-block;margin:8px 0 0;font-size:12px;font-weight:800;color:var(--clay);background:#FFF7ED;border:1px solid #FED7AA;padding:3px 10px;border-radius:999px}
+.price-card.featured .ep-edit-cap{background:rgba(253,186,116,.16);border-color:rgba(253,186,116,.44);color:#FDBA74}
+.ep-card-extra{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted);line-height:1.45}
+.price-card.featured .ep-card-extra{border-top-color:rgba(255,255,255,.18);color:#D8CFC2}
+
+.ep-founding-spotlight{margin-top:26px;background:linear-gradient(135deg,#1C1917 0%,#292019 100%);color:#FAF6EF;border:1px solid #44362B;border-radius:24px;padding:28px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.9fr);gap:24px;align-items:center}
+.ep-founding-spotlight h3{margin:6px 0 8px;font-size:26px;color:#fff}
+.ep-founding-spotlight p{margin:0;color:#D8CFC2;font-size:14.5px;line-height:1.55}
+.ep-founding-box{background:rgba(255,255,255,.06);border:1px solid rgba(253,186,116,.35);border-radius:18px;padding:20px}
+.ep-founding-box .price{color:#FDBA74;margin:4px 0}
+@media(max-width:860px){
+  .ep-founding-spotlight{grid-template-columns:minmax(0,1fr);padding:22px 18px}
+}
+
+.ep-addons-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.ep-addon-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.ep-addon-card h4{margin:0;font-size:16.5px;color:var(--ink);line-height:1.3}
+.ep-addon-card small{font-size:12.5px;color:var(--muted)}
+.ep-addon-price{font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:700;color:var(--clay)}
+@media(max-width:980px){
+  .ep-addons-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .ep-addons-grid{grid-template-columns:minmax(0,1fr)}
 }
 
 /* --- Owner Top Control Bar, Inline Profile Edit/Delete & Visitor Toggle --- */

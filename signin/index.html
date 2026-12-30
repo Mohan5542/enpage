@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=75">
+<link rel="stylesheet" href="../assets/styles.css?v=79">
 <meta property="og:title" content="Sign in — Enpage">
 <meta property="og:description" content="Sign in or create your Enpage account.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=75">
-<script src="../assets/release.js?v=75"></script>
-<link rel="stylesheet" href="../assets/footer.css?v=75">
+<link rel="stylesheet" href="../assets/review.css?v=79">
+<script src="../assets/release.js?v=79"></script>
+<link rel="stylesheet" href="../assets/footer.css?v=79">
 </head>
 <body class="ep-auth-body">
 
@@ -57,29 +57,33 @@
       <p class="sub2" id="authSub">Sign in to manage your page and leads.</p>
     </div>
 
-    <section id="authPlanSummary" class="ep-plan-summary" aria-label="Selected plan and payment steps" hidden>
+    <section id="authPlanSummary" class="ep-plan-summary" data-no-cur="1" aria-label="Selected plan and payment steps" hidden>
       <div class="ep-plan-summary-top">
         <div>
-          <small class="ep-plan-kicker">Selected plan</small>
-          <b id="authPlanName">Complete Portfolio</b>
-          <span id="authPlanDesc">Multi-service storefront, YouTube gallery &amp; analytics</span>
+          <small class="ep-plan-kicker" id="authPlanMarketKicker">Selected plan</small>
+          <b id="authPlanName">Complete</b>
+          <span id="authPlanDesc">Done-for-you copy, calendar booking, proof &amp; payment links</span>
         </div>
         <div class="ep-plan-price">
-          <strong id="authPlanTotal">$548</strong>
-          <small id="authPlanBreakdown">$499 setup + $49 first month</small>
+          <strong id="authPlanTotal">$648</strong>
+          <small id="authPlanBreakdown">$599 setup + $49 first month · 1st year total: $1,187</small>
         </div>
       </div>
       <div class="ep-plan-picks" role="group" aria-label="Change plan">
-        <button type="button" data-auth-plan="starter">Starter</button>
+        <button type="button" data-auth-plan="starter">Launch</button>
         <button type="button" data-auth-plan="complete">Complete</button>
         <button type="button" data-auth-plan="growth">Growth</button>
       </div>
+      <div class="ep-plan-scope" id="authPlanScope">
+        <strong id="authPlanScopeTitle">What you unlock on Complete (5 edit requests/month)</strong>
+        <ul id="authPlanFeatures" class="ep-plan-feat-list"></ul>
+      </div>
       <ol class="ep-plan-steps">
         <li><b>Create account free first</b> — build and preview your draft before paying anything.</li>
-        <li><b>Pay &amp; submit reference in Step 5</b> — UPI (<span id="authPlanInr">₹46,040</span> INR) or PayPal / Card link / Bank transfer (<span id="authPlanUsd">$548</span> USD).</li>
-        <li><b>Manual verification (2–12 hrs)</b> — once verified, your live link unlocks and we send your receipt &amp; invoice by email or WhatsApp.</li>
+        <li><b>Pay &amp; submit reference in Step 5</b> — India UPI (<span id="authPlanInr">₹32,498</span> · 1st year ₹59,987) or International Card / PayPal / Bank (<span id="authPlanUsd">$648</span> · 1st year $1,187).</li>
+        <li><b>Manual verification (2–12 hrs)</b> — once verified, your live link unlocks and we send your receipt &amp; GST/tax invoice.</li>
       </ol>
-      <p class="ep-plan-note">0% commission on your sales. No automatic charge today — you choose when to pay inside your dashboard.</p>
+      <p class="ep-plan-note">We take no cut from your sales — standard gateway fees belong to your payment provider. 7-day delivery guarantee · 14-day money-back guarantee.</p>
     </section>
 
     <div class="ep-google-wrap">
@@ -152,11 +156,11 @@
     <div class="ep-foot-main">
       <div class="ep-foot-intro">
         <a class="logo notranslate" href="../">En<span>Page</span></a>
-        <p>Turn one link into a booking-ready portfolio, 24/7 FAQ assistant, and private leads workspace — with 0% commission.</p>
+        <p>Turn one link into a booking-ready portfolio, guided chat assistant, and private leads workspace — and keep control of your client payments.</p>
         <ul class="ep-foot-points" aria-label="Platform highlights">
-          <li>0% platform commission</li>
+          <li>No EnPage cut on your sales</li>
           <li>Direct client enquiries</li>
-          <li>UPI, PayPal &amp; global checkout</li>
+          <li>India UPI/GST &amp; Global Card/PayPal</li>
         </ul>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
@@ -171,9 +175,9 @@
     </div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=75"></script>
-<script src="../assets/store.js?v=75"></script>
-<script type="module" src="../assets/firebase-db.js?v=75"></script>
-<script src="../assets/platform.js?v=75"></script>
+<script src="../assets/profile.js?v=79"></script>
+<script src="../assets/store.js?v=79"></script>
+<script type="module" src="../assets/firebase-db.js?v=79"></script>
+<script src="../assets/platform.js?v=79"></script>
 </body>
 </html>

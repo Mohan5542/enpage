@@ -128,9 +128,9 @@
   }
 
   const PLAN_BREAKDOWN={
-    starter:'Starter ($199 setup + $29 1st mo)',
-    complete:'Complete ($499 setup + $49 1st mo)',
-    growth:'Growth ($899 setup + $99 1st mo)'
+    starter:'Launch (₹14,999 + ₹1,499/mo IN · $299 + $29/mo Global)',
+    complete:'Complete (₹29,999 + ₹2,499/mo IN · $599 + $49/mo Global)',
+    growth:'Growth (₹59,999 + ₹4,999/mo IN · $1,199 + $99/mo Global)'
   };
   const AUDIT_KEY='enpage_admin_audit';
   function readAudit(){
@@ -244,10 +244,13 @@
     const payMethod=METHOD_LABELS[r.method]||METHOD_LABELS.upi;
     const total=fmtReceiptAmount(r.amount,payCur);
     const fields=document.createElement('dl');
+    const BILLING_LABELS={monthly:'Monthly care',split50:'50% setup deposit (India)',founding:'Founding Coach Offer'};
     const planText=PLAN_BREAKDOWN[String(r.plan||'').toLowerCase()]||r.plan;
     const entries = {
       'Email':r.email,'Username':r.slug,'Mobile':r.phone,'Location':r.address,
-      'Payment method':payMethod,'Payer ID / Email':r.payer,'Plan':planText,'Total':total,
+      'Payment method':payMethod,'Payer ID / Email':r.payer,'Plan':planText,
+      'Billing option':BILLING_LABELS[String(r.billingOption||'monthly').toLowerCase()]||'Monthly care',
+      'Total':total,
       'Reference / UTR':r.utr
     };
     if(r.rejectReason || r.reason) entries['Rejection reason'] = r.rejectReason || r.reason;
@@ -303,6 +306,45 @@
         }
       };
       article.append(button);
+    }
+    if(r.state==='approved'){
+      const upWrap=document.createElement('div');
+      upWrap.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.75rem;padding-top:.75rem;border-top:1px solid rgba(40,35,30,.12)';
+      const sel=document.createElement('select');
+      sel.setAttribute('aria-label','Change plan');
+      sel.style.cssText='padding:.45rem .65rem;border:1px solid rgba(40,35,30,.22);border-radius:6px;background:#fff;font:inherit;font-size:.9rem';
+      [['starter','Launch (₹14,999+₹1,499/mo · $299+$29/mo)'],['complete','Complete (₹29,999+₹2,499/mo · $599+$49/mo)'],['growth','Growth (₹59,999+₹4,999/mo · $1,199+$99/mo)']].forEach(([val,lbl])=>{
+        const opt=document.createElement('option');opt.value=val;opt.textContent=lbl;
+        if(String(r.plan||'complete').toLowerCase()===val) opt.selected=true;
+        sel.append(opt);
+      });
+      const upBtn=document.createElement('button');
+      upBtn.type='button';
+      upBtn.className='btn btn-ghost';
+      upBtn.textContent='Update plan';
+      upBtn.onclick=async()=>{
+        const nextPlan=sel.value;
+        if(nextPlan===String(r.plan||'').toLowerCase()) return;
+        if(!confirm('Switch '+(r.email||r.slug)+' to '+nextPlan.toUpperCase()+' plan? This updates their live feature access immediately.')) return;
+        article.inert=true;
+        try{
+          if(r.source==='firebase'){
+            const fb=await getFirebase();
+            if(!fb?.available) throw Error('Firebase unavailable');
+            await fb.reviewer('upgradePlan',{id:r.id,plan:nextPlan});
+          }else{
+            await epRequest('admin/upgrade-plan','POST',{id:r.owner||r.id,plan:nextPlan});
+          }
+          logAudit('Updated plan',(r.email||r.slug)+' -> '+nextPlan);
+          await refresh();
+        }catch(e){
+          article.inert=false;
+          if(e.status===401) hide('Session expired.');
+          else alert(e?.message || 'Unable to update plan.');
+        }
+      };
+      upWrap.append(sel,upBtn);
+      article.append(upWrap);
     }
     return article;
   }

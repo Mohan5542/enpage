@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Enpage pricing — 3 clear plans, 0% sales commission</title>
-<meta name="description" content="Choose Starter ($199 setup), Complete Portfolio ($499 setup), or Growth Care ($899 setup). No percentage of your sales, cancel anytime.">
+<title>Enpage pricing — Launch, Complete &amp; Growth plans with regional pricing</title>
+<meta name="description" content="Round regional pricing: India INR (Launch ₹14,999, Complete ₹29,999, Growth ₹59,999) and Global USD (Launch $299, Complete $599, Growth $1,199). Monthly care with clear edit limits.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=75">
-<meta property="og:title" content="Enpage — Your enquiry page, chatbot and booking in one link"><meta property="og:description" content="Premium coach page, 24/7 chatbot, booking form and private leads list."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=75"></script>
-<link rel="stylesheet" href="../assets/footer.css?v=75">
+<link rel="stylesheet" href="../assets/styles.css?v=79">
+<meta property="og:title" content="Enpage — Regional pricing for Launch, Complete & Growth"><meta property="og:description" content="One enquiry page, guided chat script, lead sheet and calendar booking built for your market."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=79"></script>
+<link rel="stylesheet" href="../assets/footer.css?v=79">
 </head>
 <body>
 
@@ -32,137 +32,161 @@
 <header class="page-hero">
   <div class="wrap">
     <div class="kicker">Pricing</div>
-    <h1>One client pays for it. <em>The rest is profit.</em></h1>
-    <p class="lead">Simple, honest pricing. No percentage of your sales. No lock-in tricks. No calls needed to start.</p>
+    <h1>Priced for your market. <em>Clear down to the edit cap.</em></h1>
+    <p class="lead">One-time done-for-you setup + monthly care. We take no cut from your sales — standard gateway fees belong to your payment provider.</p>
   </div>
 </header>
 
-<section>
+<section class="ep-geo-pricing" data-no-cur="1">
   <div class="wrap">
     <div class="grid3 price-grid">
-      <article class="price-card">
+      <article class="price-card" id="cardLaunch">
         <div class="price-tier-row">
           <span class="price-tier-kicker">Plan 01</span>
+          <span class="ep-edit-cap">2 edits / month</span>
         </div>
-        <h3>Starter</h3>
-        <p class="then-line">then $29/month care — cancel anytime</p>
-        <div class="price">$199<small> setup</small></div>
-        <p class="price-lead">A clean, single-offer portfolio page for coaches &amp; solo specialists.</p>
+        <h3>Launch</h3>
+        <p class="then-line" id="launchCareLine">then $29/mo care — cancel anytime</p>
+        <div class="price"><span id="launchSetup">$299</span><small> setup</small></div>
+        <div class="ep-year-total" id="launchYearTotal">1st year total: $647</div>
+        <p class="price-lead">1 enquiry page, up to 3 programs, guided chat script, and WhatsApp + email lead routing.</p>
         <ul class="tick">
-          <li>Custom portfolio profile &amp; bio link</li>
-          <li>1 signature service + Buy Now modal</li>
-          <li>24/7 trained enquiry assistant</li>
-          <li>Discovery call form &amp; leads inbox</li>
-          <li>Hosting, SSL &amp; care updates</li>
+          <li>1 enquiry page with hosting &amp; SSL</li>
+          <li>Up to 3 program / service blocks</li>
+          <li>Guided chat script (FAQ assistant)</li>
+          <li>Enquiry form forwarding to WhatsApp + email</li>
+          <li>Lead sheet / dashboard &amp; booking requests</li>
+          <li>Basic analytics &amp; 2 edit requests / month</li>
         </ul>
-        <a class="btn btn-ghost" href="../signin/?plan=starter#up">Start with Starter →</a>
+        <div class="ep-card-extra" id="launchExtraNote">Due today: $328 (setup + month 1)</div>
+        <a class="btn btn-ghost" href="../signin/?plan=starter#up">Start with Launch →</a>
       </article>
 
-      <article class="price-card featured">
+      <article class="price-card featured" id="cardComplete">
         <div class="price-tier-row">
-          <span class="price-tier-kicker">Plan 02</span>
-          <span class="price-pop">Most popular</span>
+          <span class="price-tier-kicker">Main plan</span>
+          <span class="price-pop">5 edits / month</span>
         </div>
-        <h3>Complete Portfolio</h3>
-        <p class="then-line">then $49/month care — cancel anytime</p>
-        <div class="price">$499<small> setup</small></div>
-        <p class="price-lead">Everything in our interactive Live Demo — built to convert visitors into paying buyers.</p>
+        <h3>Complete</h3>
+        <p class="then-line" id="completeCareLine">then $49/mo care — cancel anytime</p>
+        <div class="price"><span id="completeSetup">$599</span><small> setup</small></div>
+        <div class="ep-year-total" id="completeYearTotal">1st year total: $1,187</div>
+        <p class="price-lead">Full page &amp; chat copywriting, proof sections, lead magnet, payment links, and calendar booking.</p>
         <ul class="tick">
-          <li>Unlimited services with photos &amp; deliverables</li>
-          <li>Featured hero video + YouTube gallery</li>
-          <li>Case studies grid &amp; 4-step process roadmap</li>
-          <li>Buyer Orders table, CSV &amp; live page views</li>
-          <li>Private portfolio draft on sign-up</li>
+          <li>Everything in Launch + unlimited program blocks</li>
+          <li>Done-for-you page copywriting &amp; chat script copy</li>
+          <li>Testimonials, client results &amp; case studies</li>
+          <li>Lead magnet / downloadable guide block</li>
+          <li>Payment-link buttons (Razorpay / Stripe)</li>
+          <li>Real calendar booking (Calendly / Google Calendar)</li>
+          <li>5 edit requests / mo + 15-min monthly lead review</li>
         </ul>
-        <a class="btn btn-clay" href="../signin/?plan=complete#up">Start Complete Portfolio →</a>
+        <div class="ep-card-extra" id="completeExtraNote">Due today: $648 (setup + month 1)</div>
+        <a class="btn btn-clay" href="../signin/?plan=complete#up">Start Complete →</a>
       </article>
 
-      <article class="price-card">
+      <article class="price-card" id="cardGrowth">
         <div class="price-tier-row">
           <span class="price-tier-kicker">Plan 03</span>
+          <span class="ep-edit-cap">10 edits / month</span>
         </div>
-        <h3>Growth Care</h3>
-        <p class="then-line">then $99/month care — cancel anytime</p>
-        <div class="price">$899<small> setup</small></div>
-        <p class="price-lead">Hands-on launch, custom domain setup, and priority monthly content refreshes.</p>
+        <h3>Growth</h3>
+        <p class="then-line" id="growthCareLine">then $99/mo care — cancel anytime</p>
+        <div class="price"><span id="growthSetup">$1,199</span><small> setup</small></div>
+        <div class="ep-year-total" id="growthYearTotal">1st year total: $2,387</div>
+        <p class="price-lead">Second webinar/workshop page, WhatsApp broadcast guidance, A/B headline test &amp; same-day desk.</p>
         <ul class="tick">
-          <li>Everything in Complete Portfolio</li>
-          <li>Priority 24-hour design &amp; copy polish</li>
-          <li>Custom domain connection assistance</li>
-          <li>Monthly conversion &amp; FAQ tuning</li>
-          <li>Dedicated WhatsApp care updates</li>
+          <li>Everything in Complete + 2nd webinar/workshop page</li>
+          <li>WhatsApp broadcast setup guidance</li>
+          <li>A/B headline testing for higher conversion</li>
+          <li>Custom domain DNS &amp; SSL setup</li>
+          <li>Monthly funnel report + 30-min strategy call</li>
+          <li>10 edit requests / mo + priority same-day support</li>
         </ul>
-        <a class="btn btn-ghost" href="../signin/?plan=growth#up">Choose Growth Care →</a>
+        <div class="ep-card-extra" id="growthExtraNote">Due today: $1,298 (setup + month 1)</div>
+        <a class="btn btn-ghost" href="../signin/?plan=growth#up">Choose Growth →</a>
       </article>
     </div>
 
-    <div class="pricing-clarity">
-      <p><b>Try before you pay:</b> Sign up free — your creator dashboard opens immediately with an editable draft so you can set up your services, photos, and videos before paying anything.</p>
-      <p><b>How activation works:</b> In Step 5, pay via <b>UPI (INR)</b>, <b>PayPal</b>, <b>Card / payment link</b>, or <b>Bank / Wise transfer (USD)</b> and submit your UTR or transaction reference. Our team verifies each payment manually within <b>2–12 business hours</b>, unlocks your live link, and sends your payment receipt &amp; invoice by email or WhatsApp.</p>
-      <p><b>Cancel anytime:</b> Any monthly care plan can be cancelled anytime; your page data and buyer records stay yours with <b>0% commission</b> on sales. <a href="../terms/">Terms</a> · <a href="../privacy/">Privacy</a></p>
-      <p><b>Display currency note:</b> Non-USD prices use approximate reference rates (e.g. $1 ≈ ₹84 INR, rounded to the nearest 10). Checkout confirms the final INR or USD total.</p>
+    <div class="ep-founding-spotlight" id="foundingBox">
+      <div>
+        <span class="kicker" style="color:#FDBA74">Founding coach offer · Limited to 10 India + 5 global coaches</span>
+        <h3>Lock in Complete at Founding Pricing for 12 months</h3>
+        <p>Available until <b>January 31, 2027</b> for our first <b id="foundingSpotsText">5 global</b> coaches in exchange for a public testimonial and verified client result numbers. Everything in Complete included.</p>
+      </div>
+      <div class="ep-founding-box">
+        <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#FDBA74" id="foundingMarketLabel">Complete · Global Founding Rate</div>
+        <div class="price" id="foundingPriceLine">$399<small> setup + $39/mo</small></div>
+        <div style="font-size:13.5px;font-weight:700;color:#FAF6EF;margin-bottom:14px" id="foundingYearLine">1st year total: $867 (locked 12 months)</div>
+        <a class="btn btn-clay" id="foundingCta" href="../signin/?plan=complete&billing=founding#up">Claim Founding Complete →</a>
+      </div>
+    </div>
+
+    <div class="pricing-clarity" id="pricingClarityBox">
+      <p id="splitPayLine"><b>Payment methods &amp; split billing:</b> Global clients pay via <b>Card checkout link (Stripe/PayPal)</b> or Wire/Wise — USD round pricing across USA, UK, Europe, Canada, Australia, New Zealand, Gulf (UAE, Saudi, Qatar, Kuwait), and Singapore.</p>
+      <p><b>7-day delivery &amp; 14-day money-back guarantees:</b> Your first live version is ready within 7 days of brief completion, backed by a 14-day money-back guarantee. Edit limits (<b>2 / 5 / 10 per month</b>) are clearly capped per plan — never an unfulfillable "unlimited" promise.</p>
+      <p><b>Cancel anytime with full ownership:</b> End monthly care anytime and receive a <b>full export of your page data &amp; buyer/lead records plus domain transfer support</b>. We take no cut from your sales — standard gateway fees belong to your payment provider. <a href="../terms/">Terms</a> · <a href="../privacy/">Privacy</a></p>
+      <p id="gstRegionNote"><b>Pricing discipline:</b> Plans use direct local market pricing (India in INR, Global in USD) rather than FX-converted rates.</p>
     </div>
   </div>
 </section>
 
-<section class="dark">
+<section id="pricingAddons" data-no-cur="1">
   <div class="wrap">
-    <div class="kicker">The maths</div>
-    <h2>Built to pay for itself <em>with one booking.</em></h2>
-    <p class="sub">With Complete Portfolio at $499, a single client who purchases instead of slipping away in DMs covers your setup completely.</p>
+    <div class="kicker">Add-ons &amp; one-time upgrades</div>
+    <h2>Need extra work <em>without switching tiers?</em></h2>
+    <p class="sub">Order individual pages, copy rewrites, integrations, rush 72h delivery, or extra edits anytime in your local currency.</p>
+    <div class="ep-addons-grid" id="addonsGrid"></div>
+  </div>
+</section>
+
+<section class="dark" data-no-cur="1">
+  <div class="wrap">
+    <div class="kicker">Why it pays for itself</div>
+    <h2>One saved booking covers <em>your entire setup.</em></h2>
+    <p class="sub">Whether you start on Launch, Complete, or Growth, converting one extra client who would otherwise drop off in DMs puts you in profit.</p>
     <div class="grid3">
-      <div class="card"><div class="step-num">1</div><h3>One extra client</h3><p>One saved order or coaching booking at $499 covers the setup fee completely.</p></div>
-      <div class="card"><div class="step-num">2</div><h3>Keep 100% of sales</h3><p>We never take a cut or transaction fee from your buyer orders.</p></div>
-      <div class="card"><div class="step-num">3</div><h3>Your time back</h3><p>Hours of repeated DM questions and booking follow-ups, handled automatically.</p></div>
+      <div class="card"><div class="step-num">1</div><h3>7-day launch + 14-day refund</h3><p>Live within 7 days of brief completion, protected by a 14-day money-back guarantee.</p></div>
+      <div class="card"><div class="step-num">2</div><h3>No EnPage sales cut</h3><p>We take no cut from your sales — standard gateway fees belong to your payment provider.</p></div>
+      <div class="card"><div class="step-num">3</div><h3>Export anytime</h3><p>Cancel monthly care anytime and take a full export of your page and domain with you.</p></div>
     </div>
   </div>
 </section>
 
-<section>
+<section data-no-cur="1">
   <div class="wrap">
     <div class="kicker">Plan comparison</div>
-    <h2>No surprises. <em>Ever.</em></h2>
+    <h2>No surprises. <em>Everything listed upfront.</em></h2>
     <p class="sub"></p>
     <table class="compare compare-tiers">
-      <tr><th>Feature</th><th>Starter</th><th>Complete Portfolio</th><th>Growth Care</th></tr>
-      <tr><td>Editable Live Demo dashboard on sign-up</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
-      <tr><td>Unlimited services, photos &amp; Buy Now</td><td>1 flagship offer</td><td class="yes">Unlimited</td><td class="yes">Unlimited</td></tr>
-      <tr><td>YouTube hero video &amp; Watch gallery</td><td>Link only</td><td class="yes">Full player &amp; lightbox</td><td class="yes">Full player &amp; lightbox</td></tr>
-      <tr><td>Case studies, credentials &amp; process roadmap</td><td>—</td><td class="yes">Included</td><td class="yes">Included + polish</td></tr>
-      <tr><td>Buyer orders ledger &amp; live page views</td><td class="yes">Included</td><td class="yes">Included + CSV/JSON</td><td class="yes">Included + CSV/JSON</td></tr>
-      <tr><td>Custom domain &amp; monthly copy refreshes</td><td>Optional</td><td>Self-serve updates</td><td class="yes">Priority done-for-you</td></tr>
-      <tr><td>Commission on your sales</td><td class="yes">0%</td><td class="yes">0%</td><td class="yes">0%</td></tr>
+      <tr><th>Feature / Cap</th><th>Launch</th><th>Complete</th><th>Growth</th></tr>
+      <tr><td>Active program / service blocks</td><td>Up to 3 programs</td><td class="yes">Unlimited</td><td class="yes">Unlimited</td></tr>
+      <tr><td>Monthly edit requests included</td><td>2 edits / mo</td><td>5 edits / mo</td><td class="yes">10 edits / mo</td></tr>
+      <tr><td>Enquiry routing (WhatsApp + email + lead sheet)</td><td class="yes">Included</td><td class="yes">Included</td><td class="yes">Included</td></tr>
+      <tr><td>Page &amp; guided chat script copywriting</td><td>Guided chat script</td><td class="yes">Full page + chat copy</td><td class="yes">Full + A/B headlines</td></tr>
+      <tr><td>Scheduling / Booking flow</td><td>Booking requests</td><td class="yes">Calendly / Google Calendar</td><td class="yes">Calendly / Google Calendar</td></tr>
+      <tr><td>Testimonials, results, case studies &amp; lead magnet</td><td>—</td><td class="yes">Included</td><td class="yes">Included</td></tr>
+      <tr><td>Payment-link buttons (Razorpay / Stripe)</td><td>—</td><td class="yes">Included</td><td class="yes">Included</td></tr>
+      <tr><td>Second webinar/workshop page &amp; WA broadcast setup</td><td>—</td><td>Optional add-on</td><td class="yes">Included</td></tr>
+      <tr><td>Strategy review &amp; support SLA</td><td>Hosting, SSL &amp; care</td><td>Monthly 15-min review</td><td class="yes">Funnel report + 30-min call (same-day)</td></tr>
+      <tr><td>Sales cut by EnPage</td><td class="yes">None (gateway fees only)</td><td class="yes">None (gateway fees only)</td><td class="yes">None (gateway fees only)</td></tr>
     </table>
   </div>
 </section>
 
-
-<section>
-  <div class="wrap">
-    <div class="kicker">Founding coaches</div>
-    <h2>Early coaches get <em>founding treatment.</em></h2>
-    <p class="sub">We are onboarding a small first group of coaches personally — by message, one page at a time, until every detail feels right.</p>
-    <div class="grid3">
-      <div class="card"><div class="icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></div><h3>Personal setup</h3><p>Your page and chatbot answers are shaped with you, not generated blindly.</p></div>
-      <div class="card"><div class="icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg></div><h3>Direct message support</h3><p>Talk to the people who built your page. No ticket queues, no calls required.</p></div>
-      <div class="card"><div class="icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></div><h3>Price locked</h3><p>Founding coaches keep their setup and care pricing as Enpage grows.</p></div>
-    </div>
-  </div>
-</section>
-
 <section class="dark">
   <div class="wrap">
-    <p class="big-quote" style="color:#fff">"One saved client pays for the page. <em>Everything after that is yours.</em>"</p>
-    <p style="text-align:center;color:#B8AEA2;margin-top:22px">— The Enpage pricing philosophy</p>
+    <p class="big-quote" style="color:#fff">"Clear market pricing, honest monthly caps, and full page ownership."</p>
+    <p style="text-align:center;color:#B8AEA2;margin-top:22px">— Enpage · A BrandiQue Venture</p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
     <div class="cta">
-      <h2>Stop losing clients<br>to slow replies.</h2>
-      <p>See exactly what your clients will see — try the live demo page and its chatbot.</p>
-      <a class="btn" href="../demo/">Open the live demo</a>
+      <h2>Preview your coach page<br>before spending anything.</h2>
+      <p>Try the interactive Live Demo or sign up free to edit your draft first.</p>
+      <a class="btn" href="../signin/?plan=complete#up">Create free draft →</a>
     </div>
   </div>
 </section>
@@ -172,11 +196,11 @@
     <div class="ep-foot-main">
       <div class="ep-foot-intro">
         <a class="logo notranslate" href="../">En<span>Page</span></a>
-        <p>Turn one link into a booking-ready portfolio, 24/7 FAQ assistant, and private leads workspace — with 0% commission.</p>
+        <p>Turn one link into a booking-ready portfolio, guided chat assistant, and private leads workspace — with no EnPage cut on your sales.</p>
         <ul class="ep-foot-points" aria-label="Platform highlights">
-          <li>0% platform commission</li>
+          <li>No EnPage cut on your sales</li>
           <li>Direct client enquiries</li>
-          <li>UPI, PayPal &amp; global checkout</li>
+          <li>India UPI/GST &amp; Global Card/PayPal</li>
         </ul>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
@@ -191,6 +215,71 @@
     </div>
   </div>
 </footer>
-<script src="../assets/app.js?v=75"></script>
+<script src="../assets/profile.js?v=79"></script>
+<script src="../assets/app.js?v=79"></script>
+<script>
+(function(){
+  if (!window.ProfilePolicy) return;
+  const P = window.ProfilePolicy;
+  let market = (window.demoCurrency && window.demoCurrency.code === 'INR') || localStorage.getItem('enpage_currency') === 'INR' ? 'IN' : 'INTL';
+
+  const byId = id => document.getElementById(id);
+  function render(){
+    const qL = P.quotePlan('starter', { market, billingOption: 'monthly' });
+    const qC = P.quotePlan('complete', { market, billingOption: 'monthly' });
+    const qG = P.quotePlan('growth', { market, billingOption: 'monthly' });
+    const qF = P.quotePlan('complete', { market, billingOption: 'founding' });
+    const isIn = market === 'IN';
+
+    byId('launchSetup').textContent = qL.setupFormatted;
+    byId('launchCareLine').textContent = `then ${qL.recurringLabel} — cancel anytime`;
+    byId('launchYearTotal').textContent = `1st year total: ${qL.firstYearFormatted}`;
+    byId('launchExtraNote').textContent = isIn
+      ? `Due today: ${qL.dueTodayFormatted} · Or 50% setup split: ₹7,500 now / ₹8,998 at launch`
+      : `Due today: ${qL.dueTodayFormatted}`;
+
+    byId('completeSetup').textContent = qC.setupFormatted;
+    byId('completeCareLine').textContent = `then ${qC.recurringLabel} — cancel anytime`;
+    byId('completeYearTotal').textContent = `1st year total: ${qC.firstYearFormatted}`;
+    byId('completeExtraNote').textContent = isIn
+      ? `Due today: ${qC.dueTodayFormatted} · Or 50% setup split: ₹15,000 now / ₹17,498 at launch`
+      : `Due today: ${qC.dueTodayFormatted}`;
+
+    byId('growthSetup').textContent = qG.setupFormatted;
+    byId('growthCareLine').textContent = `then ${qG.recurringLabel} — cancel anytime`;
+    byId('growthYearTotal').textContent = `1st year total: ${qG.firstYearFormatted}`;
+    byId('growthExtraNote').textContent = isIn
+      ? `Due today: ${qG.dueTodayFormatted} · Or 50% setup split: ₹30,000 now / ₹34,998 at launch`
+      : `Due today: ${qG.dueTodayFormatted}`;
+
+    byId('foundingSpotsText').textContent = isIn ? '10 India' : '5 global';
+    byId('foundingMarketLabel').textContent = isIn ? 'Complete · India Founding Rate (First 10)' : 'Complete · Global Founding Rate (First 5)';
+    byId('foundingPriceLine').innerHTML = `${qF.setupFormatted}<small> setup + ${qF.monthlyFormatted}/mo</small>`;
+    byId('foundingYearLine').textContent = `Due today: ${qF.dueTodayFormatted} · 1st year total: ${qF.firstYearFormatted} (locked 12 months)`;
+
+    byId('splitPayLine').innerHTML = isIn
+      ? '<b>India 50%/50% setup split &amp; GST invoices:</b> Start with 50% setup now (₹7,500 Launch · ₹15,000 Complete · ₹30,000 Growth) and pay the remaining 50% + month 1 at launch. <b>UPI + GST invoice</b> supported; prices exclude 18% GST unless itemized.'
+      : '<b>Global card checkout &amp; regional parity:</b> Pay securely by <b>Card (Stripe/PayPal checkout link)</b> or Wire/Wise. Flat round USD pricing covers USA, UK, Europe, Canada, Australia, New Zealand, Gulf (UAE, Saudi, Qatar, Kuwait), and Singapore.';
+    byId('gstRegionNote').innerHTML = `<b>Pricing discipline:</b> ${qC.gstNote}`;
+
+    const grid = byId('addonsGrid');
+    if (grid) {
+      grid.innerHTML = P.ADDONS.map(a => {
+        const val = isIn
+          ? (a.inrLabel || '₹' + Number(a.inr).toLocaleString('en-IN'))
+          : (a.usdLabel || '$' + Number(a.usd).toLocaleString('en-US'));
+        return `<article class="ep-addon-card"><div><h4>${a.name}</h4><small>${a.note}</small></div><div class="ep-addon-price">${val}</div></article>`;
+      }).join('');
+    }
+  }
+
+  window.addEventListener('enpage-currency', () => {
+    const code = (window.demoCurrency && window.demoCurrency.code) || localStorage.getItem('enpage_currency') || 'USD';
+    market = code === 'INR' ? 'IN' : 'INTL';
+    render();
+  });
+  render();
+})();
+</script>
 </body>
 </html>

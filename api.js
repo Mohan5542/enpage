@@ -136,9 +136,11 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     res.clearCookie('ep_session',options(req)).json({ok:true});
   });
   router.get('/public/:slug',(req,res)=>{
-    const row=get('SELECT * FROM pages WHERE slug=?',req.params.slug);
+    const row=get('SELECT p.*, x.plan FROM pages p LEFT JOIN access x ON x.owner=p.owner WHERE p.slug=?',req.params.slug);
     if(!row?.profile) return res.sendStatus(404);
-    res.json({...JSON.parse(row.profile),username:row.slug});
+    const plan=ProfilePolicy.normalizePlan(row.plan);
+    const projected=ProfilePolicy.project(JSON.parse(row.profile),plan);
+    res.json({...projected,username:row.slug,plan});
   });
   router.post('/public/:slug/:action',(req,res)=>{
     const row=get('SELECT owner FROM pages WHERE slug=? AND profile IS NOT NULL',req.params.slug);
@@ -170,6 +172,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     const page=get('SELECT * FROM pages WHERE owner=?',req.owner);
     res.json({id:req.owner,slug:page?.slug,paid:row.paid!==null,checkout:enabled||review.enabled,manual:review.enabled,methods:review.enabled?review.methods:methods,
       serverNow:clock(),reviewPending:!!review.pending(req.owner),
+      plan:row.plan?ProfilePolicy.normalizePlan(row.plan):null,
       pendingPlan:row.paid===null && row.checkout && (enabled||review.pending(req.owner)) ? row.plan : null,expires:row.expires,
       profile:page?.profile?JSON.parse(page.profile):row.setup?JSON.parse(row.setup):null});
   });
@@ -177,7 +180,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     if (!req.owner) return res.sendStatus(401);
     if (!enabled && !review.enabled) return res.sendStatus(503);
     if (review.pending(req.owner)) return res.sendStatus(409);
-    const {plan,details,method}=req.body;
+    const {plan,details,method,billingOption='monthly'}=req.body;
     if(review.enabled ? !review.methods.includes(method) : methods.length ? !methods.includes(method) : method!=null) return res.sendStatus(400);
     const page=get('SELECT slug FROM pages WHERE owner=?',req.owner);
     if (!['starter','complete','growth'].includes(plan) || !page?.slug ||
@@ -193,10 +196,10 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     const checkout=(current.plan===plan && current.checkout) || randomUUID();
     if (!run('UPDATE access SET checkout=?,plan=?,setup=? WHERE owner=? AND paid IS NULL AND expires>?',
         checkout,plan,setup,req.owner,clock()).changes) return res.sendStatus(409);
-    if(review.enabled) return res.json(review.quote(checkout,plan,method));
+    if(review.enabled) return res.json(review.quote(checkout,plan,method,billingOption));
     let url;
     try {
-      url=new URL(await payments.createCheckout({owner:req.owner,plan,method,checkout,expires:current.expires}));
+      url=new URL(await payments.createCheckout({owner:req.owner,plan,method,billingOption,checkout,expires:current.expires}));
     } catch {
       return res.sendStatus(502);
     }
@@ -209,6 +212,8 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
   });
   router.get('/owner',(req,res)=>{
     const row=get('SELECT * FROM pages WHERE owner=?',req.owner);
+    const acc=get('SELECT plan FROM access WHERE owner=?',req.owner);
+    const plan=ProfilePolicy.normalizePlan(acc?.plan);
     const leads=db.prepare('SELECT * FROM leads WHERE owner=? ORDER BY rowid DESC').all(req.owner).map(l=>({...JSON.parse(l.body),id:l.id,status:l.status}));
     const analytics={totalViews:0,uniqueSessionViews:0,dailyViews:{},sources:{},devices:{},recentEvents:[]};
     for(const event of db.prepare('SELECT at,source,device,firstVisit AS "unique" FROM visits WHERE owner=? ORDER BY rowid DESC').iterate(req.owner)){
@@ -217,7 +222,7 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
       for(const [map,key] of [[analytics.sources,event.source],[analytics.devices,event.device],[analytics.dailyViews,event.at.slice(0,10)]]) map[key]=(map[key]||0)+1;
       if(analytics.recentEvents.length<30) analytics.recentEvents.push(event);
     }
-    res.json({id:req.owner,paid:true,slug:row?.slug,profile:row?.profile?JSON.parse(row.profile):null,analytics,leads});
+    res.json({id:req.owner,paid:true,plan,slug:row?.slug,profile:row?.profile?JSON.parse(row.profile):null,analytics,leads});
   });
   router.post('/owner/lead/:id',(req,res)=>{
     const {status}=req.body;
@@ -232,12 +237,14 @@ export function createApi(file, {payments=null,clock=Date.now,manual={}}={}) {
     const current=get('SELECT * FROM pages WHERE owner=?',req.owner);
     if(current && current.slug!==slug) return res.sendStatus(409);
     if(req.body.approved!==true) return res.sendStatus(400);
+    const acc=get('SELECT plan FROM access WHERE owner=?',req.owner);
+    const plan=ProfilePolicy.normalizePlan(acc?.plan);
     let profile;
-    try { profile=ProfilePolicy.project(req.body.profile); } catch { return res.sendStatus(400); }
+    try { profile=ProfilePolicy.project(req.body.profile,plan); } catch { return res.sendStatus(400); }
     if(!profile.name) return res.sendStatus(400);
     const result=run('INSERT INTO pages VALUES(?,?,?) ON CONFLICT(slug) DO UPDATE SET profile=excluded.profile WHERE pages.owner=excluded.owner',slug,req.owner,JSON.stringify(profile));
     if(!result.changes) return res.sendStatus(409);
-    res.json({slug});
+    res.json({slug,plan});
   });
   router.delete('/owner/:slug',(req,res)=>{
     if(!run('UPDATE pages SET profile=NULL WHERE owner=? AND slug=?',req.owner,req.params.slug).changes) return res.sendStatus(404);

@@ -761,8 +761,130 @@
     } catch {}
   }
 
+  function getCurPlan(creator) {
+    const raw =
+      (creator && creator.plan) ||
+      window.enpagePlan ||
+      window.__enpageDashboardCtx?.getSelectedPlan?.() ||
+      'complete';
+    return ProfilePolicy.normalizePlan(raw);
+  }
+
+  function fmtUsdConverted(usd, curCode) {
+    if (typeof window.enpageFmtUsd === 'function') {
+      return window.enpageFmtUsd(usd, curCode);
+    }
+    return '$' + Number(usd || 0).toLocaleString('en-US');
+  }
+
+  function openUpgradeModal(requiredPlan, featureLabel, opts = {}) {
+    const ctx = window.__enpageDashboardCtx;
+    const currentId = ProfilePolicy.normalizePlan(opts.currentPlan || getCurPlan());
+    let targetId = ProfilePolicy.normalizePlan(requiredPlan || ProfilePolicy.requiredPlanFor(featureLabel));
+    if (currentId === 'complete' && targetId === 'starter') targetId = 'growth';
+    if (currentId === 'starter' && targetId === 'starter') targetId = 'complete';
+    if (currentId === 'growth') targetId = 'growth';
+
+    const curPlan = ProfilePolicy.planLimits(currentId);
+    const tgtPlan = ProfilePolicy.planLimits(targetId);
+    const diff = ProfilePolicy.upgradeDiff(currentId, targetId);
+    const curCode = String(
+      opts.currency || ctx?.getCurrency?.() || localStorage.getItem('enpage_currency') || 'USD'
+    ).toUpperCase();
+    const market = opts.market || (curCode === 'INR' ? 'IN' : 'INTL');
+    const qCur = ProfilePolicy.quotePlan(currentId, { market });
+    const qTgt = ProfilePolicy.quotePlan(targetId, { market });
+    const isPaid = window.enpagePaid === true;
+    const pendingPlan = window.enpagePendingPlan ? ProfilePolicy.planLimits(window.enpagePendingPlan) : null;
+    const username = opts.username || ctx?.getUsername?.() || '';
+    const email = opts.email || ctx?.getEmail?.() || '';
+
+    const diffLabel =
+      diff.setupUsd > 0
+        ? (market === 'IN'
+            ? `+₹${diff.inrSetup.toLocaleString('en-IN')} setup difference (Global: +$${diff.setupUsd})`
+            : `+$${diff.setupUsd} setup difference (India: +₹${diff.inrSetup.toLocaleString('en-IN')})`)
+        : 'Included in your current tier';
+
+    const mailSubject = encodeURIComponent(`Enpage plan upgrade request: ${curPlan.name} -> ${tgtPlan.name} (@${username || 'creator'})`);
+    const mailBody = encodeURIComponent(
+      `Hi Enpage team,\n\nPlease upgrade my creator account to ${tgtPlan.name}.\n\n` +
+      `Username: @${username || 'not set'}\nAccount email: ${email || 'not set'}\n` +
+      `Current plan: ${curPlan.name}\nTarget plan: ${tgtPlan.name}\n` +
+      `Upgrade setup difference: ₹${diff.inrSetup.toLocaleString('en-IN')} (India INR) / $${diff.setupUsd} (Global USD)\n` +
+      `New monthly care: ₹${tgtPlan.monthlyInr.toLocaleString('en-IN')}/mo (India) / $${tgtPlan.monthlyUsd}/mo (Global) · ${tgtPlan.editCap} edits/mo\n\nPlease share the upgrade payment link / instructions.`
+    );
+
+    const curFeats = ProfilePolicy.planFeatures(currentId).included;
+    const tgtFeats = ProfilePolicy.planFeatures(targetId).included;
+
+    const actionHtml = !isPaid && !pendingPlan && ctx?.setSelectedPlan
+      ? `<button type="button" class="btn btn-clay" id="upSwitchPlanBtn">Switch to ${esc(tgtPlan.name)} →</button>`
+      : (!isPaid && pendingPlan)
+      ? `<a class="btn btn-clay" href="mailto:enpage@brandique.in?subject=${mailSubject}&body=${mailBody}">Request plan switch (${esc(tgtPlan.name)}) ↗</a>`
+      : `<a class="btn btn-clay" href="mailto:enpage@brandique.in?subject=${mailSubject}&body=${mailBody}">Request upgrade via email ↗</a>`;
+
+    openModal({
+      kicker: `${tgtPlan.name} feature`,
+      title: `Upgrade to unlock ${featureLabel || tgtPlan.name}`,
+      size: 'md',
+      bodyHtml: `
+        <p style="margin:0 0 12px;color:var(--muted);line-height:1.55">
+          Your current plan is <b>${esc(curPlan.name)}</b> (${curPlan.editCap} edits/mo). <b>${esc(featureLabel || 'This feature')}</b> is included in <b>${esc(tgtPlan.name)}</b>${currentId === 'starter' && targetId === 'complete' ? ' (and Growth)' : ''}.
+        </p>
+        <div class="ep-upgrade-box">
+          <div><b>Current plan:</b> ${esc(curPlan.name)} (${esc(qCur.setupFormatted)} setup + ${esc(qCur.recurringLabel)} · 1st year ${esc(qCur.firstYearFormatted)})</div>
+          <div><b>Required plan:</b> ${esc(tgtPlan.name)} (${esc(qTgt.setupFormatted)} setup + ${esc(qTgt.recurringLabel)} · 1st year ${esc(qTgt.firstYearFormatted)})</div>
+          <div><b>Upgrade difference:</b> ${esc(diffLabel)}</div>
+          ${!isPaid && pendingPlan ? `<div><b>Pending verification:</b> Your ${esc(pendingPlan.name)} receipt is awaiting admin review. Switching plans after payment requires paying the difference.</div>` : ''}
+          ${isPaid ? `<div><b>How upgrades activate:</b> Email your request to <b>enpage@brandique.in</b>. Once verified, an admin switches your account to ${esc(tgtPlan.name)} immediately.</div>` : ''}
+        </div>
+        <table class="ep-upgrade-table">
+          <thead>
+            <tr>
+              <th>Included in ${esc(curPlan.name)}</th>
+              <th>Included in ${esc(tgtPlan.name)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="vertical-align:top">
+                <ul style="margin:0;padding-left:16px;display:grid;gap:4px">
+                  ${curFeats.map((x) => `<li>${esc(x)}</li>`).join('')}
+                </ul>
+              </td>
+              <td style="vertical-align:top">
+                <ul style="margin:0;padding-left:16px;display:grid;gap:4px">
+                  ${tgtFeats.map((x) => `<li>${esc(x)}</li>`).join('')}
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="pf-receipt-actions">
+          ${actionHtml}
+          <a class="btn btn-ghost" href="${esc(siteUrl('pricing/'))}" target="_blank" rel="noopener">Compare all plans ↗</a>
+          <button type="button" class="btn btn-ghost" id="upCloseBtn">Close</button>
+        </div>`,
+      onMount(wrap, close) {
+        wrap.querySelector('#upCloseBtn')?.addEventListener('click', close);
+        wrap.querySelector('#upSwitchPlanBtn')?.addEventListener('click', () => {
+          if (ctx?.setSelectedPlan?.(targetId)) {
+            close();
+            showToast(`Switched to ${tgtPlan.name}`);
+          }
+        });
+      },
+    });
+  }
+
+  window.__enpageOpenUpgradeModal = openUpgradeModal;
+
   function openProfileEditorModal(username, creator, onSaved) {
     const c = creator || {};
+    const curPlan = getCurPlan(c);
+    const allowProofStats = ProfilePolicy.allows(curPlan, 'resultsList');
+    const allowCalendar = ProfilePolicy.allows(curPlan, 'calendarBooking');
     openModal({
       kicker: 'Creator profile & hero',
       title: 'Edit profile, photo & links',
@@ -797,8 +919,10 @@
             <label for="peHead">Hero headline</label>
             <input id="peHead" value="${esc(c.headline || '')}" placeholder="Clear promise explaining who you help and the result you deliver">
           </div>
-          <div class="pf-field"><label for="peExperience">Experience (optional)</label>
-            <input id="peExperience" value="${esc(c.yearsExp)}"></div>
+          <div class="pf-field">
+            <label for="peExperience">Experience (optional)${allowProofStats ? '' : ' <span class="ep-lock-tag">Complete</span>'}</label>
+            <input id="peExperience" value="${esc(allowProofStats ? c.yearsExp : '')}" ${allowProofStats ? '' : 'disabled placeholder="Available on Complete"'}>
+          </div>
           <div class="pf-field">
             <label for="peAbout">Bio / intro paragraph</label>
             <textarea id="peAbout" rows="3" placeholder="Briefly describe how you work with clients...">${esc(c.about || '')}</textarea>
@@ -819,8 +943,8 @@
               <input id="peResp" value="${esc(c.responseTime || '')}" placeholder="e.g. Replies within 2 hours">
             </div>
             <div class="pf-field">
-              <label for="peClients">Clients helped / proof stat</label>
-              <input id="peClients" value="${esc(c.clientsHelped || '')}" placeholder="e.g. 50+ clients">
+              <label for="peClients">Clients helped / proof stat${allowProofStats ? '' : ' <span class="ep-lock-tag">Complete</span>'}</label>
+              <input id="peClients" value="${esc(allowProofStats ? (c.clientsHelped || '') : '')}" ${allowProofStats ? 'placeholder="e.g. 50+ clients"' : 'disabled placeholder="Available on Complete"'}>
             </div>
           </div>
           <div class="pf-form-grid2">
@@ -829,13 +953,13 @@
               <input type="email" id="peEmail" value="${esc(c.publicEmail)}">
               <label for="pePhone">Public phone · optional</label>
               <input type="tel" pattern="[+0-9 ()\\-]{5,30}" id="pePhone" value="${esc(c.publicPhone)}">
-              <small>Only these public details appear under Discovery call. Clear a field to remove it.</small>
+              <small>Only these public details appear under Enquiry request. Clear a field to remove it.</small>
               <label for="peWa">WhatsApp number (with country code)</label>
               <input id="peWa" value="${esc(c.whatsapp || '')}" placeholder="e.g. +91 98765 43210">
             </div>
             <div class="pf-field">
-              <label for="peCal">Booking calendar link (optional)</label>
-              <input id="peCal" value="${esc(c.calendar || '')}" placeholder="https://cal.com/your-name">
+              <label for="peCal">Calendar booking link${allowCalendar ? ' (Calendly / Google Calendar)' : ' <span class="ep-lock-tag">Complete</span>'}</label>
+              <input id="peCal" value="${esc(allowCalendar ? (c.calendar || '') : '')}" ${allowCalendar ? 'placeholder="https://cal.com/your-name"' : 'disabled placeholder="Available on Complete & Growth"'}>
             </div>
           </div>
           <div class="pf-form-grid2">
@@ -877,16 +1001,18 @@
             city: locVal,
             botLanguages: wrap.querySelector('#peLang').value.trim(),
             headline,
-            yearsExp:wrap.querySelector('#peExperience').value.trim(),
+            ...(allowProofStats ? {
+              yearsExp: wrap.querySelector('#peExperience').value.trim(),
+              clientsHelped: wrap.querySelector('#peClients').value.trim(),
+            } : {}),
             about: wrap.querySelector('#peAbout').value.trim(),
             availabilityStatus: wrap.querySelector('#peAvail').value.trim(),
             nextOpening: wrap.querySelector('#peNext').value.trim(),
             responseTime: wrap.querySelector('#peResp').value.trim(),
-            clientsHelped: wrap.querySelector('#peClients').value.trim(),
             publicPhone: wrap.querySelector('#pePhone').value.trim(),
             publicEmail: wrap.querySelector('#peEmail').value.trim(),
             whatsapp: waVal,
-            calendar: safeHttpUrl(wrap.querySelector('#peCal').value),
+            ...(allowCalendar ? { calendar: safeHttpUrl(wrap.querySelector('#peCal').value) } : {}),
             instagram: safeSocialUrl(wrap.querySelector('#peIg').value, 'ig'),
             youtube: safeSocialUrl(wrap.querySelector('#peYt').value, 'yt'),
             linkedin: safeSocialUrl(wrap.querySelector('#peLi').value, 'li'),
@@ -902,6 +1028,13 @@
   }
 
   function openServiceEditorModal(username, creator, existing, onSaved) {
+    const curPlan = getCurPlan(creator);
+    const maxSvcs = ProfilePolicy.planLimits(curPlan).maxServices;
+    const activeCount = ((creator && creator.services) || []).filter((x) => x && !x.isSample && x.active !== false).length;
+    if (!existing && Number.isFinite(maxSvcs) && activeCount >= maxSvcs) {
+      openUpgradeModal('complete', 'Unlimited Programs & Packages', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     const curCode = (creator && creator.currency) || 'USD';
     const s = existing || {
       title: '',
@@ -1051,6 +1184,11 @@
   }
 
   function openVideoEditorModal(username, creator, existing, onSaved) {
+    const curPlan = getCurPlan(creator);
+    if (!ProfilePolicy.allows(curPlan, 'videos')) {
+      openUpgradeModal('complete', 'YouTube Hero Video & Gallery', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     const v = existing || {
       youtubeUrl: '',
       videoId: '',
@@ -1171,6 +1309,11 @@
   }
 
   function openWorkEditorModal(username, creator, existing, onSaved) {
+    const curPlan = getCurPlan(creator);
+    if (!ProfilePolicy.allows(curPlan, 'portfolioItems')) {
+      openUpgradeModal('complete', 'Portfolio & Case Studies', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     const it = existing || {
       title: '', category: 'Case study', client: '', year: '',
       imageUrl: '', summary: '', challenge: '', outcome: '', metrics: '', coverTone: 'sand', externalUrl: '',
@@ -1339,6 +1482,11 @@
   }
 
   function editGuides(username, creator, refresh) {
+    const curPlan = getCurPlan(creator);
+    if (!ProfilePolicy.allows(curPlan, 'guides')) {
+      openUpgradeModal('complete', 'Learning Guides', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     openModal({
       title:'Learning guides', kicker:'Portfolio',size:'lg',
       bodyHtml:`<form class="pf-co-form">
@@ -1462,7 +1610,7 @@
         nav.insertBefore(jump('colours','Colour pairings'),nav.querySelector('[href="#practice"]'));
         if (!page.avatarUrl && !page.videos?.length) {
           const card=find('.pf-identity-card');
-          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=75'))}">`);
+          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=79'))}">`);
         }
       }
     } else if (!hasContent) {
@@ -1537,6 +1685,12 @@
   }
 
   function openProcessCredsModal(username, creator, focusSection, onSaved) {
+    const curPlan = getCurPlan(creator);
+    const reqFeat = focusSection === 'creds' ? 'credentials' : 'processSteps';
+    if (!ProfilePolicy.allows(curPlan, reqFeat)) {
+      openUpgradeModal('complete', focusSection === 'creds' ? 'Credentials & Recognition' : 'Process Roadmap & Guarantees', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     const credsTxt = (creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n');
     const procTxt = (creator.processSteps || []).map((st) => `${st.title} | ${st.detail}`).join('\n');
     const guarTxt = (creator.guarantees || []).map((g) => `${g.title} | ${g.detail}`).join('\n');
@@ -1589,6 +1743,11 @@
   }
 
   function openResultsEditorModal(username, creator, onSaved) {
+    const curPlan = getCurPlan(creator);
+    if (!ProfilePolicy.allows(curPlan, 'resultsList')) {
+      openUpgradeModal('complete', 'Client Results & Testimonials', { currentPlan: curPlan, username, email: creator?.email });
+      return;
+    }
     let list = Array.isArray(creator.resultsList) && creator.resultsList.length
       ? creator.resultsList.map((r) => Object.assign({}, r))
       : [{ client: '', outcome: '', timeframe: '' }];
@@ -1663,20 +1822,41 @@
     };
     const deepServiceId = opts.deepServiceId || '';
     const page = rawPage;
+    const plan = isBp
+      ? 'growth'
+      : opts.plan
+      ? ProfilePolicy.normalizePlan(opts.plan)
+      : page.plan
+      ? ProfilePolicy.normalizePlan(page.plan)
+      : 'complete';
+    const limits = ProfilePolicy.planLimits(plan);
+    const svcCap = isBp ? Infinity : limits.maxServices;
+    const hasFiniteSvcCap = !isBp && Number.isFinite(svcCap);
+    const canVideos = isBp || ProfilePolicy.allows(plan, 'videos');
+    const canWork = isBp || ProfilePolicy.allows(plan, 'portfolioItems');
+    const canCreds = isBp || ProfilePolicy.allows(plan, 'credentials');
+    const canProc = isBp || ProfilePolicy.allows(plan, 'processSteps');
+    const canGuar = isBp || ProfilePolicy.allows(plan, 'guarantees');
+    const canResults = isBp || ProfilePolicy.allows(plan, 'resultsList');
+    const canGuides = isBp || ProfilePolicy.allows(plan, 'guides');
+    const canCalendar = isBp || ProfilePolicy.allows(plan, 'calendarBooking');
     const r$ = (sel) => root.querySelector(sel);
 
-    const activeServices = (page.services || [])
+    const allActiveServices = (page.services || [])
       .filter((s) => s.active !== false)
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-    const activeVideos = (page.videos || [])
-      .filter(v=>v.active!==false && !v.isSample && ProfilePolicy.youtube(v.youtubeUrl))
-      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    const activeServices = hasFiniteSvcCap ? allActiveServices.slice(0, svcCap) : allActiveServices;
+    const activeVideos = canVideos
+      ? (page.videos || [])
+          .filter(v=>v.active!==false && !v.isSample && ProfilePolicy.youtube(v.youtubeUrl))
+          .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+      : [];
     const featuredVideo = activeVideos.find((v) => v.featured) || activeVideos[0] || null;
-    const portfolioItems = Array.isArray(page.portfolioItems) ? page.portfolioItems : [];
-    const credentials = Array.isArray(page.credentials) ? page.credentials : [];
-    const guarantees = page.guarantees || [];
-    const processSteps = page.processSteps || [];
-    const resList = !page.noResults && Array.isArray(page.resultsList) ? page.resultsList.filter((r) => r && r.outcome) : [];
+    const portfolioItems = canWork && Array.isArray(page.portfolioItems) ? page.portfolioItems : [];
+    const credentials = canCreds && Array.isArray(page.credentials) ? page.credentials : [];
+    const guarantees = canGuar ? (page.guarantees || []) : [];
+    const processSteps = canProc ? (page.processSteps || []) : [];
+    const resList = canResults && !page.noResults && Array.isArray(page.resultsList) ? page.resultsList.filter((r) => r && r.outcome) : [];
     const firstName = isBp ? 'the creator' : (page.name.split(/\s+/)[0] || 'Creator');
     const initials = isBp ? 'EP' : (page.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'E');
     const loc = page.location || page.city || page.countryName || '';
@@ -1689,11 +1869,13 @@
       page.whatsapp && `<a href="${esc(waUrl(page.whatsapp, `Hi ${firstName}, I saw your portfolio on Enpage and would love to connect.`))}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.5 9.2c.2-.5.6-.6 1-.3l.8.8c.2.2.2.6 0 .8l-.5.5c.6 1 1.4 1.8 2.4 2.4l.5-.5c.2-.2.6-.2.8 0l.8.8c.3.3.2.8-.2 1-.6.4-1.5.5-2.4.1-1.6-.7-3.4-2.5-4.1-4.1-.4-.9-.3-1.8.1-2.4z"/></svg></a>`,
     ].filter(Boolean).join('');
 
-    const guides = page.guides || [];
+    const guides = canGuides ? (page.guides || []) : [];
     const faqs = [];
     if (Array.isArray(page.customQa)) {
       page.customQa.forEach((item) => {
-        if (item && item.q && item.a) faqs.push({ q: item.q, a: item.a });
+        if (item && item.q && item.a && (canVideos || !/video|walkthrough|youtube/i.test(item.q + ' ' + item.a))) {
+          faqs.push({ q: item.q, a: item.a });
+        }
       });
     }
     if (page.botPaymentInfo) faqs.push({ q: 'How do payments, installments, or refunds work?', a: page.botPaymentInfo });
@@ -1707,11 +1889,11 @@
 
     const statsItems = [
       { value:activeServices.length, label:'Services' },
-      { value:activeVideos.length, label:'Videos' },
-      { value:portfolioItems.length, label:'Selected projects' },
-      { value:page.yearsExp, label:'Experience' },
-      { value:page.clientsHelped, label:'Clients served' }
-    ].filter(item=>item.value);
+      canVideos && { value:activeVideos.length, label:'Videos' },
+      canWork && { value:portfolioItems.length, label:'Selected projects' },
+      canResults && { value:page.yearsExp, label:'Experience' },
+      canResults && { value:page.clientsHelped, label:'Clients served' }
+    ].filter(item=>item && item.value);
 
     const jumpLinks = [
       guides.length && ['#guides','Guides'],
@@ -1719,7 +1901,7 @@
       activeVideos.length && ['#videos', 'Videos'],
       portfolioItems.length && ['#work', 'Selected work'],
       processSteps.length && ['#process','Process'],
-      (resList.length || page.results) && ['#results', 'Results'],
+      (resList.length || (canResults && page.results)) && ['#results', 'Results'],
       (faqs.length || guarantees.length) && ['#faq', 'FAQ'],
       ['#book', 'Request a call'],
     ].filter(Boolean);
@@ -1807,14 +1989,21 @@
                   </span>
                 </button>
                 ${canEdit ? `<button type="button" class="pf-hero-vid-edit" data-owner-edit-hero-vid>Change hero video</button>` : ''}
-              </div>` : (canEdit ? `
+              </div>` : (canEdit && canVideos ? `
               <div class="pf-hero-vid-empty">
                 <div>
                   <b>Add a featured YouTube video</b>
                   <span>Show visitors a quick intro right inside your hero section.</span>
                 </div>
                 <button type="button" class="pf-owner-sec-btn" data-owner-add-vid>+ Add YouTube video</button>
-              </div>` : '<p class="ep-no-video">No videos</p>')}
+              </div>` : (canEdit && !canVideos ? `
+              <div class="pf-hero-vid-empty">
+                <div>
+                  <b>Featured YouTube intro video <span class="ep-lock-tag">Complete</span></b>
+                  <span>Upgrade to Complete to showcase a hero video and video gallery.</span>
+                </div>
+                <button type="button" class="pf-owner-sec-btn" data-owner-add-vid>Unlock video →</button>
+              </div>` : '<p class="ep-no-video">No videos</p>'))}
             </div>
           </div>
 
@@ -1837,7 +2026,7 @@
       </nav>
 
       <!-- 3. Credentials, Awards & Featured-In Strip -->
-      ${(credentials.length || canEdit) ? `
+      ${(credentials.length || (canEdit && canCreds)) ? `
       <section class="pf-cred-band" aria-label="Credentials and recognition">
         <div class="wrap">
           <div class="pf-cred-row">
@@ -1870,7 +2059,7 @@
                 <div class="pf-filter-bar" id="svcFilterBar" role="tablist" aria-label="Filter services">
                   ${svcCategories.map((cat, idx) => `<button type="button" role="tab" class="${idx === 0 ? 'on' : ''}" data-svc-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}
                 </div>` : ''}
-              ${canEdit ? `<button type="button" class="pf-owner-sec-btn" data-owner-add-svc>+ Add service</button>` : ''}
+              ${canEdit ? `<button type="button" class="pf-owner-sec-btn" data-owner-add-svc>+ Add program${hasFiniteSvcCap && activeServices.length >= svcCap ? ' <span class="ep-lock-tag">Complete</span>' : ''}</button>` : ''}
             </div>
           </div>
           <div class="pf-services-grid" id="pfServicesGrid"></div>
@@ -1878,7 +2067,7 @@
       </section>
 
       <!-- 5. Watch & Learn — YouTube Video Gallery -->
-      ${(activeVideos.length || canEdit) ? `
+      ${(activeVideos.length || (canEdit && canVideos)) ? `
       <section id="videos" class="pf-section pf-section-alt">
         <div class="wrap">
           <div class="pf-sec-head">
@@ -1900,8 +2089,8 @@
       </section>` : ''}
 
       <!-- 6. Portfolio Work Samples & Case Studies Bento Grid -->
-      ${(portfolioItems.length || canEdit) ? `
-      <section id="work" class="pf-section ${activeVideos.length || canEdit ? '' : 'pf-section-alt'}">
+      ${(portfolioItems.length || (canEdit && canWork)) ? `
+      <section id="work" class="pf-section ${activeVideos.length || (canEdit && canVideos) ? '' : 'pf-section-alt'}">
         <div class="wrap">
           <div class="pf-sec-head">
             <div>
@@ -1922,7 +2111,7 @@
       </section>` : ''}
 
       <!-- 7. Process Roadmap ("How we work together") -->
-      ${processSteps.length || canEdit ? `
+      ${(processSteps.length || (canEdit && canProc)) ? `
       <section id="process" class="pf-section pf-section-alt">
         <div class="wrap">
           <div class="pf-sec-head">
@@ -1945,7 +2134,7 @@
       </section>` : ""}
 
       <!-- 8. Dark Editorial Client Results & Testimonials -->
-      ${(resList.length || page.results || canEdit) ? `
+      ${(resList.length || (canResults && page.results) || (canEdit && canResults)) ? `
       <section id="results" class="pf-section dark">
         <div class="wrap">
           <div class="pf-sec-head" style="margin-bottom:24px">
@@ -1963,7 +2152,7 @@
                     <figcaption>${esc([r.client, r.timeframe].filter(Boolean).join(' · '))}</figcaption>
                   </figure>`).join('')}
               </div>`
-            : (page.results ? `<p class="big-quote" style="text-align:left;margin:18px 0 0">${esc(page.results)}</p>` : `<p style="color:#C8BFB3;margin:8px 0 0">Client testimonials are hidden or empty. Click "Edit results" to manage them.</p>`)}
+            : (canResults && page.results ? `<p class="big-quote" style="text-align:left;margin:18px 0 0">${esc(page.results)}</p>` : `<p style="color:#C8BFB3;margin:8px 0 0">Client testimonials are hidden or empty. Click "Edit results" to manage them.</p>`)}
         </div>
       </section>` : ''}
 
@@ -2012,7 +2201,7 @@
               <p class="pf-sec-sub">${isBp ? "Try the form with sample details. Nothing is sent." : "Suggest a time and describe your goals. This sends a request, without reserving a time."}</p>
               <div class="pf-book-facts">
 
-                ${page.calendar ? `<div><a class="pf-text-link" href="${esc(safeHttpUrl(page.calendar))}" target="_blank" rel="noopener">Open external booking calendar →</a></div>` : ''}
+                ${canCalendar && page.calendar ? `<div><a class="pf-text-link" href="${esc(safeHttpUrl(page.calendar))}" target="_blank" rel="noopener">Book on external calendar →</a></div>` : ''}
               </div>
             </div>
             <form id="pfLeadForm" class="pf-lead-form" novalidate>
@@ -2927,12 +3116,14 @@
     let fb;
     try {
       if (published && handle) {
-        page = ProfilePolicy.project(JSON.parse(published.textContent));
+        const rawPublished = JSON.parse(published.textContent);
+        page = ProfilePolicy.project(rawPublished, rawPublished.plan || undefined);
         page.username = slug;
         page.sharedCopy = true;
       } else if (portable) {
         try {
           page = await PortfolioShare.read(location.hash);
+          if (page.plan) page = ProfilePolicy.project(page, page.plan);
           page.username = slug;
           page.sharedCopy = true;
         } catch {
@@ -2991,6 +3182,17 @@
       root.innerHTML = '<section class="page-hero"><div class="wrap"><div class="kicker">Draft preview</div><h1>This creator page is still in progress</h1><p class="lead">Pages stay private until setup is completed and published. Please check back soon or ask the creator for an updated link.</p><p style="margin-top:20px"><a class="btn btn-clay" href="'+esc(siteUrl(''))+'">Back to Enpage home</a></p></div></section>';
       return;
     }
+    if (page.plan) {
+      const projected = ProfilePolicy.project(page, page.plan);
+      page = Object.assign(projected, {
+        username: page.username || slug,
+        sharedCopy: page.sharedCopy,
+        firebaseBacked: page.firebaseBacked,
+        ownerUid: page.ownerUid,
+        published: page.published,
+        plan: projected.plan || page.plan,
+      });
+    }
     const draftPreview = Boolean(isUnpublished || isIncomplete);
     if (!draftPreview && !page.sharedCopy && page.published === true) {
       setRobots('index,follow');
@@ -2998,7 +3200,7 @@
     document.title = page.name + ' · Enpage';
     window.__enpageChatGreeting = ()=>CreatorTools.greeting(page);
     window.__enpageChatReply = CreatorTools.assistant(page,svc=>S.formatServicePrice(svc));
-    await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,draftPreview,deepServiceId:params.get('service')});
+    await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,draftPreview,plan:page.plan,deepServiceId:params.get('service')});
     if (draftPreview) {
       $('chatBtn').hidden = true;
       const leadForm = root.querySelector('#pfLeadForm');
@@ -3090,6 +3292,7 @@
     // 2B. Step 2: Multi-Service builder
     const step2 = $('step2');
     let extraServices = [];
+    const curPlanId = () => ProfilePolicy.normalizePlan(ctx?.getSelectedPlan?.() || window.enpagePlan || 'complete');
     if (step2 && !$('wizMultiSvcBlock')) {
       const errEl = $('errStep2');
       const block = document.createElement('div');
@@ -3098,15 +3301,31 @@
       block.innerHTML = `
         <div class="wiz-block-head">
           <div>
-            <label class="wiz-block-title">Additional services &amp; packages (optional)</label>
-            <span class="wiz-hint">Your main program above becomes Service #1. Add extra packages, audits, calls, or workshops — and add images to any service later in your dashboard.</span>
+            <label class="wiz-block-title">Additional programs &amp; packages (optional)</label>
+            <span class="wiz-hint">Your main program above is #1. Launch includes up to 3 total program blocks; Complete &amp; Growth unlock unlimited packages.</span>
           </div>
         </div>
-
+        <div id="wizSvcLockBanner" class="ep-lock-inline" hidden>
+          <div>
+            <strong>Launch 3-program limit reached</strong>
+            <span>Launch includes up to 3 active program blocks (2 extra beyond your main program). Switch to Complete for unlimited packages.</span>
+          </div>
+          <button type="button" class="btn btn-clay" id="wizUnlockSvcBtn">Switch to Complete →</button>
+        </div>
         <div id="wizExtraSvcList" class="wiz-repeat-list"></div>
-        <button type="button" class="wiz-add-btn" id="wizAddSvcBtn">+ Add another service</button>`;
+        <button type="button" class="wiz-add-btn" id="wizAddSvcBtn">+ Add another program</button>`;
       if (errEl) step2.insertBefore(block, errEl);
       else step2.appendChild(block);
+
+      block.querySelector('#wizUnlockSvcBtn').onclick = () => {
+        openUpgradeModal('complete', 'Unlimited Programs & Packages', { currentPlan: curPlanId(), username: uSlug, email: ctx?.getEmail?.() });
+      };
+
+      const maxExtrasForPlan = (pid) => {
+        const cap = ProfilePolicy.planLimits(pid).maxServices;
+        if (!Number.isFinite(cap)) return Infinity;
+        return Math.max(0, cap - ($('program')?.value.trim() ? 1 : 0));
+      };
 
       const syncDraft = () => {
         const details = ctx.collectDetails();
@@ -3127,7 +3346,9 @@
           active: prevPrimary.active !== false,
           sortOrder: 0,
         });
-        const cleanExtras = extraServices.map((s, idx) =>
+        const maxExtras = maxExtrasForPlan(curPlanId());
+        const cappedExtras = Number.isFinite(maxExtras) ? extraServices.slice(0, maxExtras) : extraServices;
+        const cleanExtras = cappedExtras.map((s, idx) =>
           S.normalizeService(Object.assign({}, s, { currency: s.currency || getCur(), sortOrder: idx + 1 }), idx + 1, getCur())
         );
         window.__enpagePendingDraftExtra.primaryRemoved = false;
@@ -3138,17 +3359,21 @@
       const renderExtraList = () => {
         const box = $('wizExtraSvcList');
         if (!box) return;
+        const cap = ProfilePolicy.planLimits(curPlanId()).maxServices;
+        const maxExtras = maxExtrasForPlan(curPlanId());
+        const atLimit = Number.isFinite(cap) && extraServices.length >= maxExtras;
+        if ($('wizSvcLockBanner')) $('wizSvcLockBanner').hidden = !atLimit;
         box.innerHTML = extraServices.map((s, i) => `
           <div class="wiz-repeat-item">
             <div class="wiz-repeat-grid">
-              <input type="text" data-xs-k="title" data-xs-i="${i}" placeholder="Service name (e.g. 1:1 Strategy Audit)" value="${esc(s.title)}">
+              <input type="text" data-xs-k="title" data-xs-i="${i}" placeholder="Program name (e.g. 1:1 Strategy Audit)" value="${esc(s.title)}">
               <input type="text" data-xs-k="priceAmount" data-xs-i="${i}" inputmode="decimal" placeholder="Price (${esc(getCur())}, 0 = free)" value="${esc(s.priceType === 'free' ? '0' : s.priceAmount || '')}">
             </div>
             <div class="wiz-repeat-grid" style="margin-top:8px">
               <input type="text" data-xs-k="duration" data-xs-i="${i}" placeholder="Duration (e.g. 60 min, 4 weeks)" value="${esc(s.duration || '')}">
               <input type="text" data-xs-k="shortDesc" data-xs-i="${i}" placeholder="Short 1-line summary" value="${esc(s.shortDesc || '')}">
             </div>
-            <button type="button" class="wiz-remove-btn" data-xs-rm="${i}" aria-label="Remove service">Remove</button>
+            <button type="button" class="wiz-remove-btn" data-xs-rm="${i}" aria-label="Remove program">Remove</button>
           </div>`).join('');
 
         box.querySelectorAll('[data-xs-k]').forEach((inp) => {
@@ -3170,6 +3395,12 @@
       };
 
       $('wizAddSvcBtn').onclick = () => {
+        const cap = ProfilePolicy.planLimits(curPlanId()).maxServices;
+        const maxExtras = maxExtrasForPlan(curPlanId());
+        if (Number.isFinite(cap) && extraServices.length >= maxExtras) {
+          openUpgradeModal('complete', 'Unlimited Programs & Packages', { currentPlan: curPlanId(), username: uSlug, email: ctx?.getEmail?.() });
+          return;
+        }
         extraServices.push(S.normalizeService({ title: '', priceAmount: 0, priceType: 'fixed', currency: getCur() }, extraServices.length + 1, getCur()));
         syncDraft();
         renderExtraList();
@@ -3205,7 +3436,7 @@
             renderExtraList();
           }
           if (Array.isArray(rec.videos)) {
-            window.__enpagePendingDraftExtra.videos = rec.videos;
+            window.__enpagePendingDraftExtra.videos = ProfilePolicy.allows(curPlanId(), 'videos') ? rec.videos : [];
           }
         });
       }
@@ -3213,6 +3444,7 @@
 
     // 2C. Step 3: Featured YouTube video URL quick field
     const step3 = $('step3');
+    let cachedWizardVideos = Array.isArray(window.__enpagePendingDraftExtra.videos) ? window.__enpagePendingDraftExtra.videos.slice() : [];
     if (step3 && !$('wizFeaturedVidBlock')) {
       const err3 = $('errStep3');
       const vBlock = document.createElement('div');
@@ -3225,7 +3457,14 @@
             <span class="wiz-hint">Paste any YouTube watch, Shorts, or share link — we'll pull the thumbnail automatically and showcase it right in your hero. Add more videos later in your dashboard.</span>
           </div>
         </div>
-        <div class="wiz-grid2">
+        <div id="wizVidLockBanner" class="ep-lock-inline" hidden>
+          <div>
+            <strong>Featured YouTube video requires Complete</strong>
+            <span>Launch pages do not include embedded YouTube hero or gallery videos. Switch to Complete to unlock video showcases.</span>
+          </div>
+          <button type="button" class="btn btn-clay" id="wizUnlockVidBtn">Switch to Complete →</button>
+        </div>
+        <div id="wizFeatVidFields" class="wiz-grid2">
           <div class="wiz-field">
             <label for="wizFeatVidUrl">YouTube video link</label>
             <input id="wizFeatVidUrl" type="url" placeholder="https://www.youtube.com/watch?v=... or youtu.be/...">
@@ -3239,14 +3478,19 @@
       if (err3) step3.insertBefore(vBlock, err3);
       else step3.appendChild(vBlock);
 
+      vBlock.querySelector('#wizUnlockVidBtn').onclick = () => {
+        openUpgradeModal('complete', 'YouTube Hero Video & Gallery', { currentPlan: curPlanId(), username: uSlug, email: ctx?.getEmail?.() });
+      };
+
       const syncFeatVid = () => {
+        const allowVid = ProfilePolicy.allows(curPlanId(), 'videos');
         const url = $('wizFeatVidUrl').value.trim();
         const vidId = ProfilePolicy.youtube(url);
         const prev = $('wizFeatVidPrev');
-        if (vidId) {
+        if (allowVid && vidId) {
           prev.hidden = false;
           prev.innerHTML = `<img src="${esc(S.youTubeThumb(vidId))}" alt="YouTube thumbnail" referrerpolicy="no-referrer"><span>YouTube ID parsed: <b>${esc(vidId)}</b> — ready for hero showcase</span>`;
-          const cur = Array.isArray(window.__enpagePendingDraftExtra.videos) ? window.__enpagePendingDraftExtra.videos.slice() : [];
+          const cur = cachedWizardVideos.slice();
           const title = $('wizFeatVidTitle').value.trim() || 'Introduction & How I Help';
           const existingIdx = cur.findIndex((v) => v.featured || v.id === 'vid_hero_intro');
           const entry = S.normalizeVideo({
@@ -3260,14 +3504,15 @@
           }, 0);
           if (existingIdx >= 0) cur[existingIdx] = Object.assign({}, cur[existingIdx], entry);
           else cur.unshift(entry);
+          cachedWizardVideos = cur;
           window.__enpagePendingDraftExtra.videos = cur;
         } else {
           prev.hidden = true;
           prev.innerHTML = '';
-          if(!url) {
-            const extra = window.__enpagePendingDraftExtra;
-            extra.videos = (extra.videos || []).filter(v=>!v.featured);
+          if (!url) {
+            cachedWizardVideos = cachedWizardVideos.filter((v) => !v.featured);
           }
+          window.__enpagePendingDraftExtra.videos = allowVid ? cachedWizardVideos : [];
         }
         ctx?.persistDraft();
       };
@@ -3278,19 +3523,37 @@
       if (uSlug) {
         S.getCreator(uSlug).then((rec) => {
           if (rec && Array.isArray(rec.videos) && rec.videos.length) {
+            cachedWizardVideos = rec.videos.slice();
             const fv = rec.videos.find((v) => v.featured && ProfilePolicy.youtube(v.youtubeUrl));
             if (fv) {
               const isStarter = fv.videoId && String(fv.videoId).startsWith('starter_');
               if (!isStarter) {
                 $('wizFeatVidUrl').value = fv.youtubeUrl || S.youTubeWatchUrl(fv.videoId);
                 $('wizFeatVidTitle').value = fv.title || '';
-
               }
             }
           }
         });
       }
     }
+
+    const syncWizardPlanLocks = (planArg) => {
+      const pId = ProfilePolicy.normalizePlan(planArg || curPlanId());
+      const cap = ProfilePolicy.planLimits(pId).maxServices;
+      const maxExtras = Number.isFinite(cap) ? Math.max(0, cap - ($('program')?.value.trim() ? 1 : 0)) : Infinity;
+      const allowVid = ProfilePolicy.allows(pId, 'videos');
+      if ($('wizSvcLockBanner')) $('wizSvcLockBanner').hidden = !(Number.isFinite(cap) && extraServices.length >= maxExtras);
+      if ($('wizExtraSvcList')) $('wizExtraSvcList').hidden = false;
+      if ($('wizAddSvcBtn')) $('wizAddSvcBtn').hidden = false;
+      if ($('wizVidLockBanner')) $('wizVidLockBanner').hidden = allowVid;
+      if ($('wizFeatVidFields')) $('wizFeatVidFields').hidden = !allowVid;
+      if ($('wizFeatVidPrev') && !allowVid) $('wizFeatVidPrev').hidden = true;
+      window.__enpagePendingDraftExtra.videos = allowVid ? cachedWizardVideos : [];
+    };
+    syncWizardPlanLocks();
+    window.addEventListener('enpage-plan-changed', (e) => {
+      syncWizardPlanLocks(e.detail);
+    });
   }
 
   /* ==========================================================================
@@ -3307,7 +3570,7 @@
   };
 
   const hashTab = String(location.hash || '').replace(/^#/, '');
-  if (['preview', 'overview', 'orders', 'leads', 'services', 'analytics'].includes(hashTab)) {
+  if (['preview', 'overview', 'orders', 'leads', 'services', 'analytics', 'growth'].includes(hashTab)) {
     dashState.tab = hashTab;
   }
 
@@ -3335,7 +3598,13 @@
     }
     const fbPub = isFirebase ? await window.EnpageFirebase?.getPublicCreator?.(username).catch(() => null) : null;
     const hasBackend = Boolean(remote || isFirebase);
-    const snapshot = ProfilePolicy.project(creator);
+    const activePlan = ProfilePolicy.normalizePlan(
+      remote?.plan || (isFirebase ? window.enpagePlan : '') || account.selectedPlan || creator.plan || 'complete'
+    );
+    window.enpagePlan = activePlan;
+    const limits = ProfilePolicy.planLimits(activePlan);
+    const scopedCreator = Object.assign({}, creator, { plan: activePlan });
+    const snapshot = ProfilePolicy.project(creator, activePlan);
     const orders = await S.listOrders(username);
     const leads = remote?.leads || await S.listLeads(username);
     const analytics = remote?.analytics || (isFirebase ? await S.getAnalytics(username) : {});
@@ -3353,7 +3622,19 @@
     const curCode = creator.currency || 'USD';
     const activeSvcsCount = snapshot.services.length;
     const activeVidsCount = snapshot.videos.length;
-    const activePlan = Boolean(shareUrl);
+    const isPublishedLive = Boolean(shareUrl);
+    const draftActiveSvcsCount = (creator.services || []).filter((s) => s && !s.isSample && s.active !== false).length;
+    const maxSvcs = limits.maxServices;
+    const hasFiniteSvcCap = Number.isFinite(maxSvcs);
+    const excludedItems = [];
+    if (hasFiniteSvcCap && draftActiveSvcsCount > maxSvcs) excludedItems.push(`${draftActiveSvcsCount - maxSvcs} extra program(s) beyond ${limits.name} cap (${maxSvcs})`);
+    if (!limits.videos && (creator.videos || []).some((v) => v && !v.isSample && ProfilePolicy.youtube(v.youtubeUrl))) excludedItems.push('YouTube videos');
+    if (!limits.portfolioItems && (creator.portfolioItems || []).length) excludedItems.push('case studies');
+    if (!limits.credentials && (creator.credentials || []).length) excludedItems.push('credentials strip');
+    if (!limits.processSteps && (creator.processSteps || []).length) excludedItems.push('process roadmap');
+    if (!limits.resultsList && !creator.noResults && (creator.resultsList || []).some((r) => r && r.outcome)) excludedItems.push('client results');
+    if (!limits.guides && (creator.guides || []).length) excludedItems.push('learning guides');
+    const canAddAnotherSvc = !hasFiniteSvcCap || draftActiveSvcsCount < maxSvcs;
     if(remote?.slug || isFirebase) {
       $('username').readOnly = true;
       $('username').title='This address stays fixed after publication.';
@@ -3415,13 +3696,14 @@
       <section class="ep-profile">
         <div class="ep-photo">${snapshot.avatarUrl ? '<img alt="" src="'+esc(snapshot.avatarUrl)+'">' : esc((snapshot.name||username).split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</div>
         <div>
-          <div class="kicker">@${esc(remote?.slug || username)} · ${listed?'Published · local edits pending':shareUrl?'Published · editing draft':hasBackend?'Unpublished draft':'On this device'}</div>
+          <div class="kicker">@${esc(remote?.slug || username)} · ${listed?'Published · local edits pending':shareUrl?'Published · editing draft':hasBackend?'Unpublished draft':'On this device'} <span class="ep-plan-pill ${activePlan === 'starter' ? 'is-starter' : activePlan === 'growth' ? 'is-growth' : ''}">${esc(limits.name)}</span></div>
           <h2>${esc(snapshot.name || username)}</h2>
           <p>${esc(snapshot.role || snapshot.headline || 'Add your role and a short introduction')}</p>
         </div>
         <div class="ep-actions">
           <button class="btn btn-ghost" id="dbPvEditProfile">Edit profile &amp; contact</button>
           <button class="btn btn-ghost" id="editAnswers">Assistant &amp; FAQs</button>
+          ${activePlan !== 'growth' ? `<button type="button" class="btn btn-ghost" id="epUpgradePlanBtn">Upgrade plan →</button>` : ''}
           <button class="btn btn-clay" id="epShare"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM10 11h3v3h3M11 16h-1M16 10v2"/></svg> ${hasBackend&&!shareUrl?'Publish &amp; share':'Share &amp; QR'}</button>
         </div>
       </section>
@@ -3432,7 +3714,8 @@
         <button type="button" role="tab" data-db-tab="orders" class="${dashState.tab === 'orders' ? 'on' : ''}">Orders &amp; buyers <span class="tabular">${orders.length}</span></button>
         <button type="button" role="tab" data-db-tab="leads" class="${dashState.tab === 'leads' ? 'on' : ''}">Leads <span class="tabular">${leads.length}</span></button>
         <button type="button" role="tab" data-db-tab="services" class="${dashState.tab === 'services' ? 'on' : ''}">Services, videos &amp; portfolio</button>
-        <button type="button" role="tab" data-db-tab="analytics" class="${dashState.tab === 'analytics' ? 'on' : ''}">Analytics &amp; data</button>
+        <button type="button" role="tab" data-db-tab="analytics" class="${dashState.tab === 'analytics' ? 'on' : ''}">Analytics &amp; data${limits.analyticsFull ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
+        <button type="button" role="tab" data-db-tab="growth" class="${dashState.tab === 'growth' ? 'on' : ''}">Custom domain &amp; care${limits.customDomain ? '' : ' <span class="ep-lock-tag">Growth</span>'}</button>
       </nav>
 
       ${showWorkspaceSummary ? `
@@ -3440,21 +3723,22 @@
       <div class="db-hero">
         <div class="db-hero-copy">
           <div class="db-live-meta">
-          <span>${activePlan ? 'Published · edits remain in draft' : 'Unpublished draft'}</span>
+          <span>${isPublishedLive ? 'Published · edits remain in draft' : 'Unpublished draft'}</span>
+            <span aria-hidden="true">·</span>
+            <span>${esc(limits.name)} (${limits.editCap} edits/mo)</span>
             <span aria-hidden="true">·</span>
             <span>${esc(creator.name)}</span>
             <span aria-hidden="true">·</span>
-            <span>${esc(activeSvcsCount)} service${activeSvcsCount === 1 ? '' : 's'}</span>
-            <span aria-hidden="true">·</span>
-              <span>${activeVidsCount ? activeVidsCount + " videos" : "No videos"}</span>
+            <span>${esc(activeSvcsCount)}${hasFiniteSvcCap ? '/' + maxSvcs : ''} program${activeSvcsCount === 1 ? '' : 's'}</span>
+            ${limits.videos ? `<span aria-hidden="true">·</span><span>${activeVidsCount ? activeVidsCount + ' videos' : 'No videos'}</span>` : ''}
           </div>
           <h2 class="serif">${esc(creator.headline || creator.name)}</h2>
           <p>${hasBackend ? 'Approve your changes in Overview after checking the visitor preview.' : 'Check My profile, then export changes for site owner approval in Share &amp; QR.'}</p>
         </div>
         <div class="db-hero-actions">
           ${shareUrl ? `<a class="btn btn-clay" href="${esc(shareUrl)}" target="_blank" rel="noopener">View live portfolio →</a>` : ""}
-          <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service</button>
-          <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video</button>
+          <button type="button" class="btn btn-ghost" id="dbQuickAddSvc">+ Add service${canAddAnotherSvc ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
+          <button type="button" class="btn btn-ghost" id="dbQuickAddVid">+ Add YouTube video${limits.videos ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
         </div>
       </div>
 
@@ -3491,8 +3775,16 @@
       <div class="db-panel-view" ${dashState.tab !== 'overview' ? 'hidden' : ''}>
         <div class="db-ov-grid">
           <div class="panel db-card">
-            <h3>${shareUrl ? 'Published page' : 'Draft portfolio'}</h3>
+            <h3>${shareUrl ? 'Published page' : 'Draft portfolio'} (${esc(limits.name)})</h3>
             <p class="db-muted">${isFirebase ? 'Saved in Enpage Cloud (Firebase). Review your details before publishing.' : 'Drafts stay in this browser. Review your details before sharing.'}</p>
+            ${excludedItems.length ? `
+              <div class="ep-lock-inline" style="margin:0 0 12px">
+                <div>
+                  <strong>Included on Complete &amp; Growth only: ${esc(excludedItems.join(', '))}</strong>
+                  <span>Your ${esc(limits.name)} plan publishes ${hasFiniteSvcCap ? 'up to ' + maxSvcs + ' programs' : 'unlimited programs'}, guided chat, booking requests &amp; leads (${limits.editCap} edits/mo). Upgrade to publish these drafted sections.</span>
+                </div>
+                <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Complete features">Upgrade plan →</button>
+              </div>` : ''}
             ${hasBackend ? `
               <p>Address: ${esc(remote?.slug || username)}</p>
               <label><input id="approveContent" type="checkbox"> I reviewed the visitor preview and confirm these details, prices, claims and results are mine to publish.</label>
@@ -3522,7 +3814,13 @@
               </div>
               <button type="button" class="db-link-act" data-jump-tab="analytics">Full analytics →</button>
             </div>
-            ${buildDailyChartSVG(analytics.dailyViews, 7)}
+            ${limits.analyticsFull ? buildDailyChartSVG(analytics.dailyViews, 7) : `
+              <div class="ep-lock-card">
+                <span class="kicker">Complete feature</span>
+                <h4>7-day &amp; 14-day view trends</h4>
+                <p>Your Launch plan tracks total live views in the overview card. Upgrade to Complete for daily visitor charts, traffic sources, device stats and CSV/JSON exports.</p>
+                <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Analytics & Visitor Trends">Upgrade to Complete →</button>
+              </div>`}
           </div>
         </div>
 
@@ -3581,7 +3879,7 @@
             </div>
             <div class="db-toolbar-actions">
               <input id="dbOrderSearch" class="db-search" placeholder="Search buyer, email, service, ref..." value="${esc(dashState.orderSearch)}">
-              <button type="button" class="btn btn-ghost db-btn-sm" id="dbExportOrdersCsv">Export CSV</button>
+              <button type="button" class="btn btn-ghost db-btn-sm" id="dbExportOrdersCsv">Export CSV${limits.exportData ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
             </div>
           </div>
           <div class="db-filter-pills">
@@ -3644,7 +3942,7 @@
             </div>
             <div class="db-toolbar-actions">
               <input id="dbLeadSearch" class="db-search" placeholder="Search name, email, phone..." value="${esc(dashState.leadSearch)}">
-              <button type="button" class="btn btn-ghost db-btn-sm" id="dbExportLeadsCsv">Export CSV</button>
+              <button type="button" class="btn btn-ghost db-btn-sm" id="dbExportLeadsCsv">Export CSV${limits.exportData ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
             </div>
           </div>
           <div class="db-filter-pills">
@@ -3695,20 +3993,26 @@
 
       <!-- TAB 4: SERVICES, VIDEOS & PORTFOLIO MANAGER -->
       <div class="db-panel-view" ${dashState.tab !== 'services' ? 'hidden' : ''}>
-        <p class="db-muted">Manage your draft here. Inactive services and videos stay private.</p>
+        <p class="db-muted">Manage your draft here. Inactive programs and videos stay private.${hasFiniteSvcCap ? ` ${limits.name} includes up to ${maxSvcs} active programs and ${limits.editCap} edit requests/month.` : ` ${limits.name} includes ${limits.editCap} edit requests/month.`}</p>
         <!-- 4A. Services Manager with Images, Edit & Safe Delete -->
         <div class="panel db-card">
           <div class="db-toolbar">
             <div>
-              <h3>Services &amp; packages (${(creator.services || []).length})</h3>
-              <p class="db-muted">Upload cover photos or paste image URLs, add unlimited packages, edit pricing or deliverables, or delete any service safely.</p>
+              <h3>Programs &amp; packages (${(creator.services || []).length}${hasFiniteSvcCap ? ` · up to ${maxSvcs} on ${limits.name}` : ''})</h3>
+              <p class="db-muted">${hasFiniteSvcCap ? `Your ${limits.name} plan includes up to ${maxSvcs} active program blocks. Upgrade to Complete for unlimited packages.` : 'Upload cover photos or paste image URLs, add unlimited packages, edit pricing or deliverables, or delete any service safely.'}</p>
             </div>
             <div class="db-toolbar-actions">
-              <button type="button" class="btn btn-clay db-btn-sm" id="dbAddServiceBtn">+ Add service</button>
+              <button type="button" class="btn btn-clay db-btn-sm" id="dbAddServiceBtn">+ Add program${canAddAnotherSvc ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
             </div>
           </div>
-
-
+          ${hasFiniteSvcCap && draftActiveSvcsCount > maxSvcs ? `
+            <div class="ep-lock-inline" style="margin:0 0 14px">
+              <div>
+                <strong>Only your top ${maxSvcs} active programs publish on ${esc(limits.name)}</strong>
+                <span>You have ${draftActiveSvcsCount} active programs drafted. Remove extras or upgrade to Complete to publish all packages.</span>
+              </div>
+              <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Unlimited Programs & Packages">Upgrade plan →</button>
+            </div>` : ''}
 
           <div class="db-mgr-list">
             ${(creator.services || []).length ? creator.services.map((s, idx) => `
@@ -3720,7 +4024,7 @@
                   <div class="db-mgr-title">
                     <span class="tabular db-muted-cell">${String(idx + 1).padStart(2, '0')}.</span>
                     <b>${esc(s.title)}</b>
-                    <span class="db-mgr-meta">${esc(s.category || 'Core')} · ${esc(S.formatServicePrice(s))}${s.duration ? ' · ' + esc(s.duration) : ''}${s.featured ? ' · Featured' : ''}${s.active === false ? ' · Hidden' : ''}</span>
+                    <span class="db-mgr-meta">${esc(s.category || 'Core')} · ${esc(S.formatServicePrice(s))}${s.duration ? ' · ' + esc(s.duration) : ''}${s.featured ? ' · Featured' : ''}${s.active === false ? ' · Hidden' : ''}${hasFiniteSvcCap && idx >= maxSvcs && s.active !== false ? ` · Excluded beyond ${limits.name} limit (${maxSvcs})` : ''}</span>
                   </div>
                   ${s.shortDesc ? `<p>${esc(s.shortDesc)}</p>` : ''}
                 </div>
@@ -3729,16 +4033,17 @@
                   <button type="button" class="db-row-act" data-svc-dn="${idx}" ${idx === creator.services.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
                   <button type="button" class="db-row-act" data-svc-link="${esc(s.id)}">Share link</button>
                   <button type="button" class="db-row-act" data-svc-toggle="${esc(s.id)}">${s.active === false ? 'Show' : 'Hide'}</button>
-                  <button type="button" class="db-row-act" data-svc-dup="${esc(s.id)}">Duplicate</button>
+                  <button type="button" class="db-row-act" data-svc-dup="${esc(s.id)}">Duplicate${canAddAnotherSvc ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
                   <button type="button" class="db-row-act" data-svc-edit="${esc(s.id)}">Edit</button>
                   <button type="button" class="db-row-act is-danger" data-svc-del="${esc(s.id)}">Delete</button>
                 </div>
-              </div>`).join('') : `<div class="db-empty"><p>No services yet. Click <b>+ Add service</b> above to create your first offer.</p></div>`}
+              </div>`).join('') : `<div class="db-empty"><p>No programs yet. Click <b>+ Add program</b> above to create your first offer.</p></div>`}
           </div>
         </div>
 
         <!-- 4B. YouTube Videos Manager -->
         <div class="panel db-card" style="margin-top:18px">
+          ${limits.videos ? `
           <div class="db-toolbar">
             <div>
               <h3>YouTube videos showcase (${(creator.videos || []).length})</h3>
@@ -3782,10 +4087,22 @@
               </div>`;
             }).join('') : `<div class="db-empty"><p>No YouTube videos yet. Paste a link above or click <b>+ Add YouTube video</b> to bring your portfolio to life.</p></div>`}
           </div>
+          ` : `
+          <div class="ep-lock-card">
+            <span class="kicker">Complete feature</span>
+            <h3>YouTube hero video &amp; Watch &amp; Learn gallery</h3>
+            <p>Launch pages support a direct YouTube channel link inside your profile card, while embedded hero videos and Watch &amp; Learn galleries are included in Complete and Growth.</p>
+            <ul>
+              <li>Feature a walkthrough video inside your hero section</li>
+              <li>Show unlimited YouTube videos with auto-extracted thumbnails &amp; lightbox player</li>
+            </ul>
+            <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="YouTube Hero Video & Gallery">Upgrade to Complete →</button>
+          </div>`}
         </div>
 
         <!-- 4C. Portfolio Case Studies Manager -->
         <div class="panel db-card" style="margin-top:18px">
+          ${limits.portfolioItems ? `
           <div class="db-toolbar">
             <div>
               <h3>Portfolio &amp; case studies (${(creator.portfolioItems || []).length})</h3>
@@ -3812,14 +4129,21 @@
                 </div>
               </div>`).join('') : `<div class="db-empty"><p>Add case studies to turn your portfolio into a complete showcase of your work.</p></div>`}
           </div>
+          ` : `
+          <div class="ep-lock-card">
+            <span class="kicker">Complete feature</span>
+            <h3>Portfolio &amp; case studies bento grid</h3>
+            <p>Showcase detailed project visuals, client challenges, metrics, and outcomes on Complete or Growth.</p>
+            <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Portfolio & Case Studies">Upgrade to Complete →</button>
+          </div>`}
         </div>
 
         <!-- 4D. Profile Photo, Availability, Credentials & Process Roadmap -->
         <div class="panel db-card" style="margin-top:18px">
           <div class="db-toolbar">
             <div>
-              <h3>Profile photo, availability, credentials &amp; process</h3>
-              <p class="db-muted">Update your portrait photo, hero quick-facts, credentials strip, and how-we-work roadmap steps.</p>
+              <h3>Profile photo &amp; availability${limits.credentials ? ', credentials &amp; process' : ''}</h3>
+              <p class="db-muted">Update your portrait photo and hero quick-facts${limits.credentials ? ', plus credentials strip and process roadmap steps' : ''}.</p>
             </div>
           </div>
           <form id="dbProfileMetaForm" class="db-meta-form">
@@ -3842,19 +4166,28 @@
                 <label for="dmResp">Response time</label>
                 <input id="dmResp" value="${esc(creator.responseTime || '')}" placeholder="e.g. Replies within 2 hours">
               </div>
+              ${limits.credentials ? `
               <div class="pf-field">
                 <label for="dmClients">Clients helped / proof number</label>
                 <input id="dmClients" value="${esc(creator.clientsHelped || '')}" placeholder="e.g. 120+ clients">
-              </div>
+              </div>` : ''}
             </div>
+            ${limits.credentials ? `
             <div class="pf-field">
               <label for="dmCreds">Credentials, awards &amp; featured-in (one per line: Label | Optional detail)</label>
-              <textarea id="dmCreds" rows="3" placeholder="Certified Coach | Accredited&#10;Featured in Industry Press | 2025&#10;5+ Years Experience | 140+ projects">${esc((creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n'))}</textarea>
+              <textarea id="dmCreds" rows="3" placeholder="Certified Coach | Accredited&#10;Featured in Press | 2025&#10;5+ Years Experience | 140+ projects">${esc((creator.credentials || []).map((c) => (c.detail ? `${c.label} | ${c.detail}` : c.label)).join('\n'))}</textarea>
             </div>
             <div class="pf-field">
               <label for="dmProcess">Process roadmap steps (one step per line: Step title | Short explanation)</label>
               <textarea id="dmProcess" rows="4">${esc((creator.processSteps || []).map((st) => `${st.title} | ${st.detail}`).join('\n'))}</textarea>
-            </div>
+            </div>` : `
+            <div class="ep-lock-inline" style="margin:6px 0 12px">
+              <div>
+                <strong>Credentials, process roadmap &amp; client proof stats require Complete</strong>
+                <span>Launch includes portrait photo, availability, next opening and response time. Upgrade to showcase badges, proof counts and workflow steps.</span>
+              </div>
+              <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Credentials, Process Roadmap & Proof Stats">Upgrade plan →</button>
+            </div>`}
             <button type="submit" class="btn btn-clay db-btn-sm">Save portfolio details</button>
           </form>
         </div>
@@ -3870,9 +4203,9 @@
             </div>
             <div class="db-toolbar-actions">
 
-              <button type="button" class="db-row-act" id="dbPvAddSvc">+ Add service</button>
-              <button type="button" class="db-row-act" id="dbGuides">${snapshot.guides.length ? "Edit guides" : "+ Add guide"}</button>
-              <button type="button" class="db-row-act" id="dbPvAddVid">+ Add video</button>
+              <button type="button" class="db-row-act" id="dbPvAddSvc">+ Add program${canAddAnotherSvc ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
+              <button type="button" class="db-row-act" id="dbGuides">${snapshot.guides.length ? "Edit guides" : "+ Add guide"}${limits.guides ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
+              <button type="button" class="db-row-act" id="dbPvAddVid">+ Add video${limits.videos ? '' : ' <span class="ep-lock-tag">Complete</span>'}</button>
               <button type="button" class="db-row-act ${dashState.visitorPreview ? 'on' : ''}" id="dbPvVisitorToggle">${dashState.visitorPreview ? 'Back to edit mode' : 'Visitor preview'}</button>
               <div class="db-pv-mode" role="group" aria-label="Preview viewport width">
                 <button type="button" class="${dashState.previewMode !== 'mobile' ? 'on' : ''}" data-pv-mode="desktop">Desktop</button>
@@ -3896,7 +4229,21 @@
 
       <!-- TAB 6: ANALYTICS & DATABASE-READY DATA -->
       <div class="db-panel-view" ${dashState.tab !== 'analytics' ? 'hidden' : ''}>
-        ${hasBackend ? `
+        ${!limits.analyticsFull ? `
+        <div class="panel db-card">
+          <div class="ep-lock-card">
+            <span class="kicker">Complete feature</span>
+            <h3>Full visitor analytics, conversion breakdown &amp; JSON backups</h3>
+            <p>Your Launch plan includes total live view counts in the overview KPI strip. Upgrade to Complete (or Growth) to unlock 14-day view charts, referral sources, mobile vs desktop split, per-service conversion metrics, CSV exports, and JSON backups.</p>
+            <ul>
+              <li>14-day daily unique &amp; repeat visitor graphs</li>
+              <li>Referral tracking (Instagram, WhatsApp, YouTube, Search)</li>
+              <li>CSV export for Orders &amp; Leads + full JSON archive backup</li>
+            </ul>
+            <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="complete" data-upgrade-feat="Full Analytics & Backups">Upgrade to Complete →</button>
+          </div>
+        </div>
+        ` : `${hasBackend ? `
         <div class="db-ov-grid">
           <div class="panel db-card">
             <h3>14-day live page views</h3>
@@ -3983,12 +4330,81 @@
             </div>
           </div>
 
+        </div>`}
+      </div>
+
+      <!-- TAB 7: GROWTH (2ND PAGE, A/B TEST, CUSTOM DOMAIN & 10 EDITS/MO) -->
+      <div class="db-panel-view" ${dashState.tab !== 'growth' ? 'hidden' : ''}>
+        ${!limits.customDomain ? `
+        <div class="panel db-card">
+          <div class="ep-lock-card">
+            <span class="kicker">Growth exclusive</span>
+            <h3>2nd webinar page, WhatsApp broadcast setup, A/B headline test &amp; 10 edits/mo</h3>
+            <p>Growth includes every feature in Complete plus a dedicated second page (webinar or workshop), WhatsApp broadcast guidance, A/B headline testing, monthly funnel report + 30-min call, custom domain setup, and priority same-day support.</p>
+            <ul>
+              <li>2nd dedicated webinar / workshop page + A/B headline test</li>
+              <li>WhatsApp broadcast setup guidance + monthly 30-min funnel call</li>
+              <li>10 edit requests / month + priority same-day desk via <b>enpage@brandique.in</b></li>
+            </ul>
+            <button type="button" class="btn btn-clay db-btn-sm" data-upgrade-plan="growth" data-upgrade-feat="Growth (2nd Page, A/B Test & 10 Edits/mo)">Upgrade to Growth →</button>
+          </div>
         </div>
+        ` : `
+        <div class="db-growth-grid">
+          <div class="panel db-card">
+            <h3>Custom domain setup</h3>
+            <p class="db-muted">Point a domain or subdomain you own to Enpage. Our team verifies your SSL certificate within 24 hours.</p>
+            <form id="dbGrowthDomainForm" class="pf-co-form" style="margin-top:12px">
+              <div class="pf-field">
+                <label for="dgDomain">Your custom domain or subdomain</label>
+                <input id="dgDomain" value="${esc(creator.customDomain || '')}" placeholder="e.g. studio.yourdomain.com">
+              </div>
+              <div class="pf-receipt-actions">
+                <button type="submit" class="btn btn-clay db-btn-sm">Save domain</button>
+                <a class="btn btn-ghost db-btn-sm" href="mailto:enpage@brandique.in?subject=${encodeURIComponent('Growth Custom Domain Setup (@' + username + ')')}&body=${encodeURIComponent('Hi Enpage Growth desk,\n\nPlease verify and connect my custom domain:\nDomain: ' + (creator.customDomain || '[enter domain]') + '\nUsername: @' + username + '\nAccount email: ' + ctx.getEmail())}">Request DNS verification ↗</a>
+              </div>
+            </form>
+            <div class="db-dns-box">
+              <b>Recommended DNS record at your registrar (GoDaddy, Cloudflare, Namecheap):</b><br>
+              Type: <code>CNAME</code> · Name: <code>studio</code> (or <code>www</code>) · Target: <code>cname.enpage.brandique.in</code> · TTL: Auto
+            </div>
+          </div>
+
+          <div class="panel db-card">
+            <h3>Growth Priority Desk (10 edits/mo · same-day support)</h3>
+            <p class="db-muted">Submit your 2nd webinar/workshop page brief, A/B headline variants, WhatsApp broadcast note, or up to 10 monthly edit requests.</p>
+            <form id="dbGrowthCareForm" class="pf-co-form" style="margin-top:12px">
+              <div class="pf-field">
+                <label for="dgNote">Update instructions / A/B headline &amp; 2nd page notes</label>
+                <textarea id="dgNote" rows="5" placeholder="Describe your 2nd webinar/workshop page, A/B headline test ideas, or monthly edit requests (10/mo included)...">${esc(creator.growthConciergeNote || '')}</textarea>
+              </div>
+              <div class="pf-receipt-actions">
+                <button type="submit" class="btn btn-clay db-btn-sm">Save growth brief</button>
+                <a class="btn btn-ghost db-btn-sm" id="dgSendCareBtn" href="mailto:enpage@brandique.in?subject=${encodeURIComponent('Growth Same-Day Request (@' + username + ')')}&body=${encodeURIComponent('Hi Enpage Growth desk,\n\nPlease apply the following update to my page (@' + username + '):\n\n' + (creator.growthConciergeNote || ''))}">Send to priority desk ↗</a>
+              </div>
+            </form>
+          </div>
+        </div>`}
       </div>
     `;
 
-    $('dbQuickAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
-    $('dbQuickAddVid')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
+    $('epUpgradePlanBtn')?.addEventListener('click', () => {
+      const nextTier = activePlan === 'starter' ? 'complete' : 'growth';
+      const feat = activePlan === 'starter' ? 'Complete features (copy, calendar & proof)' : 'Growth (2nd page, A/B test & 10 edits/mo)';
+      openUpgradeModal(nextTier, feat, { currentPlan: activePlan, username, email: ctx.getEmail() });
+    });
+    ws.querySelectorAll('[data-upgrade-plan]').forEach((btn) => {
+      btn.onclick = () => {
+        openUpgradeModal(btn.dataset.upgradePlan, btn.dataset.upgradeFeat, {
+          currentPlan: activePlan,
+          username,
+          email: ctx.getEmail(),
+        });
+      };
+    });
+
+    $('dbQuickAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, scopedCreator, null, renderLiveWorkspace));
+    $('dbQuickAddVid')?.addEventListener('click', () => openVideoEditorModal(username, scopedCreator, null, renderLiveWorkspace));
 
     ws.querySelectorAll('[data-db-tab]').forEach(tab=>{
       tab.setAttribute('aria-selected',String(tab.dataset.dbTab===dashState.tab));
@@ -4041,10 +4457,10 @@
 
     if (listed) ws.querySelector('.db-tracked-row')?.remove();
     // Embedded Live Page Preview mount + toolbar
-    $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, creator, renderLiveWorkspace));
-    $('dbPvAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
-    $('dbGuides')?.addEventListener('click',()=>editGuides(username,creator,renderLiveWorkspace));
-    $('dbPvAddVid')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
+    $('dbPvEditProfile')?.addEventListener('click', () => openProfileEditorModal(username, scopedCreator, renderLiveWorkspace));
+    $('dbPvAddSvc')?.addEventListener('click', () => openServiceEditorModal(username, scopedCreator, null, renderLiveWorkspace));
+    $('dbGuides')?.addEventListener('click',()=>editGuides(username,scopedCreator,renderLiveWorkspace));
+    $('dbPvAddVid')?.addEventListener('click', () => openVideoEditorModal(username, scopedCreator, null, renderLiveWorkspace));
     $('dbPvVisitorToggle')?.addEventListener('click', () => {
       dashState.visitorPreview = !dashState.visitorPreview;
       renderLiveWorkspace();
@@ -4061,10 +4477,11 @@
     if (dashState.tab === 'preview') {
       const mountEl = $('dbLivePreviewMount');
       if (mountEl) {
-        renderPortfolioInto(mountEl, dashState.visitorPreview ? snapshot : creator, {
+        renderPortfolioInto(mountEl, dashState.visitorPreview ? snapshot : scopedCreator, {
           isBlueprint: false,
           embeddedPreview: true,
           ownerControls: !dashState.visitorPreview,
+          plan: activePlan,
           onRefresh: renderLiveWorkspace,
         });
       }
@@ -4124,6 +4541,10 @@
       };
     });
     $('dbExportOrdersCsv')?.addEventListener('click', () => {
+      if (!limits.exportData) {
+        openUpgradeModal('complete', 'CSV & JSON Data Exports', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
       S.exportCsv(
         `enpage-orders-${username}.csv`,
         ['Order Ref', 'Buyer Name', 'Email', 'Phone', 'Service', 'Amount', 'Currency', 'Method', 'Status', 'Goal Note', 'Preferred Start', 'Source', 'Date'],
@@ -4160,6 +4581,10 @@
       b.onclick = () => copyText(b.dataset.copyTxt, 'Email copied');
     });
     $('dbExportLeadsCsv')?.addEventListener('click', () => {
+      if (!limits.exportData) {
+        openUpgradeModal('complete', 'CSV & JSON Data Exports', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
       S.exportCsv(
         `enpage-leads-${username}.csv`,
         ['Name', 'Email', 'Phone', 'Service Interest', 'Message', 'Source', 'Status', 'Date'],
@@ -4169,7 +4594,7 @@
     });
 
     // Services Manager actions
-    $('dbAddServiceBtn')?.addEventListener('click', () => openServiceEditorModal(username, creator, null, renderLiveWorkspace));
+    $('dbAddServiceBtn')?.addEventListener('click', () => openServiceEditorModal(username, scopedCreator, null, renderLiveWorkspace));
 
     ws.querySelectorAll('[data-svc-edit]').forEach((b) => {
       b.onclick = () => {
@@ -4195,6 +4620,10 @@
     });
     ws.querySelectorAll('[data-svc-dup]').forEach((b) => {
       b.onclick = async () => {
+        if (hasFiniteSvcCap && draftActiveSvcsCount >= maxSvcs) {
+          openUpgradeModal('complete', 'Unlimited Programs & Packages', { currentPlan: activePlan, username, email: ctx.getEmail() });
+          return;
+        }
         const orig = (creator.services || []).find((s) => s.id === b.dataset.svcDup);
         if (!orig) return;
         const list = (creator.services || []).slice();
@@ -4233,9 +4662,13 @@
     ws.querySelectorAll('[data-svc-dn]').forEach((b) => (b.onclick = () => reorderSvc(Number(b.dataset.svcDn), 1)));
 
     // YouTube Videos Manager actions
-    $('dbAddVideoBtn')?.addEventListener('click', () => openVideoEditorModal(username, creator, null, renderLiveWorkspace));
+    $('dbAddVideoBtn')?.addEventListener('click', () => openVideoEditorModal(username, scopedCreator, null, renderLiveWorkspace));
     $('dbQuickVidForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!limits.videos) {
+        openUpgradeModal('complete', 'YouTube Hero Video & Gallery', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
       const url = $('dbQuickVidUrl').value.trim();
       const vidId = ProfilePolicy.youtube(url);
       if (!vidId) {
@@ -4262,7 +4695,7 @@
     ws.querySelectorAll('[data-vid-edit]').forEach((b) => {
       b.onclick = () => {
         const v = (creator.videos || []).find((x) => x.id === b.dataset.vidEdit);
-        if (v) openVideoEditorModal(username, creator, v, renderLiveWorkspace);
+        if (v) openVideoEditorModal(username, scopedCreator, v, renderLiveWorkspace);
       };
     });
     ws.querySelectorAll('[data-vid-feat]').forEach((b) => {
@@ -4314,11 +4747,11 @@
     ws.querySelectorAll('[data-vid-dn]').forEach((b) => (b.onclick = () => reorderVid(Number(b.dataset.vidDn), 1)));
 
     // Portfolio Case Studies Manager
-    $('dbAddWorkBtn')?.addEventListener('click', () => openWorkEditorModal(username, creator, null, renderLiveWorkspace));
+    $('dbAddWorkBtn')?.addEventListener('click', () => openWorkEditorModal(username, scopedCreator, null, renderLiveWorkspace));
     ws.querySelectorAll('[data-work-edit]').forEach((b) => {
       b.onclick = () => {
         const item = (creator.portfolioItems || []).find((x) => x.id === b.dataset.workEdit);
-        if (item) openWorkEditorModal(username, creator, item, renderLiveWorkspace);
+        if (item) openWorkEditorModal(username, scopedCreator, item, renderLiveWorkspace);
       };
     });
     ws.querySelectorAll('[data-work-del]').forEach((b) => {
@@ -4342,37 +4775,72 @@
     bindImagePicker(ws, 'dmAvatar', 512);
     $('dbProfileMetaForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const creds = ($('dmCreds').value || '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => {
-          const [label, detail] = line.split('|').map((s) => s.trim());
-          return { id: S.uid('cred'), label, detail: detail || '' };
-        });
-      const procs = ($('dmProcess').value || '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line, i) => {
-          const [title, detail] = line.split('|').map((s) => s.trim());
-          return { id: S.uid('proc'), step: String(i + 1).padStart(2, '0'), title, detail: detail || '' };
-        });
-      await S.saveCreator(username, {
+      const patch = {
         avatarUrl: $('dmAvatar')?.value.trim() || '',
         availabilityStatus: $('dmAvail').value.trim(),
         nextOpening: $('dmNext').value.trim(),
         responseTime: $('dmResp').value.trim(),
-        clientsHelped: $('dmClients').value.trim(),
-        credentials: creds,
-        processSteps: procs,
-      });
+      };
+      if (limits.credentials && $('dmCreds') && $('dmProcess')) {
+        patch.clientsHelped = $('dmClients')?.value.trim() || '';
+        patch.credentials = ($('dmCreds').value || '')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const [label, detail] = line.split('|').map((s) => s.trim());
+            return { id: S.uid('cred'), label, detail: detail || '' };
+          });
+        patch.processSteps = ($('dmProcess').value || '')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line, i) => {
+            const [title, detail] = line.split('|').map((s) => s.trim());
+            return { id: S.uid('proc'), step: String(i + 1).padStart(2, '0'), title, detail: detail || '' };
+          });
+      }
+      await S.saveCreator(username, patch);
       showToast('Portfolio details saved');
+      renderLiveWorkspace();
+    });
+
+    // Growth Care custom domain & concierge brief forms
+    $('dbGrowthDomainForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!limits.customDomain) {
+        openUpgradeModal('growth', 'Custom Domain Setup', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
+      const dom = ($('dgDomain')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (dom && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dom)) {
+        showToast('Enter a valid domain like studio.yourdomain.com');
+        $('dgDomain')?.focus();
+        return;
+      }
+      await S.saveCreator(username, { customDomain: dom });
+      showToast(dom ? 'Custom domain saved' : 'Custom domain cleared');
+      renderLiveWorkspace();
+    });
+
+    $('dbGrowthCareForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!limits.growthConcierge) {
+        openUpgradeModal('growth', 'Priority Concierge Desk', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
+      const note = ($('dgNote')?.value || '').trim();
+      await S.saveCreator(username, { growthConciergeNote: note });
+      showToast('Concierge brief saved');
       renderLiveWorkspace();
     });
 
     // JSON Backup Export & Import
     $('dbExportJsonBtn')?.addEventListener('click', async () => {
+      if (!limits.exportData) {
+        openUpgradeModal('complete', 'Full Analytics & Backups', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
       const bundle = await S.exportCreatorBundle(username);
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -4386,6 +4854,10 @@
       showToast('JSON backup downloaded');
     });
     $('dbImportJsonInput')?.addEventListener('change', async (e) => {
+      if (!limits.exportData) {
+        openUpgradeModal('complete', 'Full Analytics & Backups', { currentPlan: activePlan, username, email: ctx.getEmail() });
+        return;
+      }
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {

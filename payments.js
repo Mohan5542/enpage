@@ -2,8 +2,30 @@ import {createVerify,randomUUID,scrypt,scryptSync,timingSafeEqual} from 'node:cr
 import {promisify} from 'node:util';
 
 const derive=promisify(scrypt);
-const prices={starter:16720+2440,complete:41920+4120,growth:75520+8320};
-const usdPrices={starter:199+29,complete:499+49,growth:899+99};
+const prices={starter:14999+1499,complete:29999+2499,growth:59999+4999};
+const usdPrices={starter:299+29,complete:599+49,growth:1199+99};
+const INR_BILLING={
+  starter:{monthly:16498,split50:7500},
+  complete:{monthly:32498,split50:15000,founding:21998},
+  growth:{monthly:64998,split50:30000}
+};
+const USD_BILLING={
+  starter:{monthly:328},
+  complete:{monthly:648,founding:438},
+  growth:{monthly:1298}
+};
+const INR_FIRST_YEAR={starter:32987,complete:59987,growth:119987};
+const USD_FIRST_YEAR={starter:647,complete:1187,growth:2387};
+function resolveBillingQuote(plan,isUpi,billingOption='monthly'){
+  const cleanPlan=['starter','complete','growth'].includes(plan)?plan:'complete';
+  const rawOpt=String(billingOption||'monthly').trim().toLowerCase();
+  const table=isUpi?INR_BILLING[cleanPlan]:USD_BILLING[cleanPlan];
+  const opt=Object.hasOwn(table,rawOpt)?rawOpt:'monthly';
+  const amount=table[opt];
+  let firstYearTotal=isUpi?INR_FIRST_YEAR[cleanPlan]:USD_FIRST_YEAR[cleanPlan];
+  if(opt==='founding' && cleanPlan==='complete') firstYearTotal=isUpi?43987:867;
+  return {plan:cleanPlan,billingOption:opt,amount,firstYearTotal};
+}
 const MANUAL_METHODS=['upi','paypal','card','bank'];
 const GOOGLE_CERTS_URL='https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 let cachedCerts={certs:null,expiresAt:0};
@@ -72,7 +94,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
   db.exec(`CREATE TABLE IF NOT EXISTS receipts(
     id TEXT PRIMARY KEY, owner TEXT, plan TEXT, amount INTEGER, utr TEXT UNIQUE,
     name TEXT, phone TEXT, address TEXT, payer TEXT, submitted INTEGER, deadline INTEGER,
-    state TEXT DEFAULT 'pending', reviewed INTEGER, method TEXT DEFAULT 'upi', currency TEXT DEFAULT 'INR');
+    state TEXT DEFAULT 'pending', reviewed INTEGER, method TEXT DEFAULT 'upi', currency TEXT DEFAULT 'INR', billing_option TEXT DEFAULT 'monthly');
     CREATE UNIQUE INDEX IF NOT EXISTS pending_per_owner ON receipts(owner) WHERE state='pending';
     CREATE TABLE IF NOT EXISTS used_utrs(utr TEXT PRIMARY KEY, created INTEGER);
     INSERT OR IGNORE INTO used_utrs(utr,created) SELECT utr, COALESCE(submitted,0) FROM receipts WHERE utr IS NOT NULL;
@@ -82,6 +104,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
   try{db.exec("ALTER TABLE receipts ADD COLUMN method TEXT DEFAULT 'upi'");}catch{}
   try{db.exec("ALTER TABLE receipts ADD COLUMN currency TEXT DEFAULT 'INR'");}catch{}
   try{db.exec("ALTER TABLE receipts ADD COLUMN reject_reason TEXT");}catch{}
+  try{db.exec("ALTER TABLE receipts ADD COLUMN billing_option TEXT DEFAULT 'monthly'");}catch{}
 
   function getPaymentConfig(){
     let saved={};
@@ -226,7 +249,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
     const receiptRows=db.prepare(`SELECT r.*,a.email,p.slug FROM receipts r
       LEFT JOIN accounts a ON a.id=r.owner LEFT JOIN pages p ON p.owner=r.owner
       ORDER BY (r.state='pending') DESC,r.submitted DESC`).all()
-      .map(r=>({...r,method:r.method||'upi',currency:r.currency||'INR',rejectReason:r.reject_reason||'',source:'server'}));
+      .map(r=>({...r,method:r.method||'upi',currency:r.currency||'INR',billingOption:r.billing_option||'monthly',rejectReason:r.reject_reason||'',source:'server'}));
     const withReceipts=new Set(receiptRows.map(r=>r.owner).filter(Boolean));
     const accountRows=db.prepare(`SELECT a.id AS owner,a.email,p.slug,x.created,x.expires,x.paid,x.plan,x.setup,p.profile
       FROM accounts a
@@ -274,10 +297,29 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
       res.json({ok:true});
     }catch(e){db.exec('ROLLBACK');throw e;}
   });
+  router.post('/admin/upgrade-plan',(req,res)=>{
+    const ownerId=String(req.body?.owner||req.body?.id||'').trim();
+    const nextPlan=String(req.body?.plan||'').trim().toLowerCase();
+    if(!ownerId || !['starter','complete','growth'].includes(nextPlan)) return res.sendStatus(400);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const acc=get('SELECT owner,paid,plan FROM access WHERE owner=?',ownerId);
+      if(!acc || acc.paid===null){db.exec('ROLLBACK');return res.sendStatus(409);}
+      run('UPDATE access SET plan=? WHERE owner=?',nextPlan,ownerId);
+      const latest=get("SELECT id,currency FROM receipts WHERE owner=? AND state='approved' ORDER BY reviewed DESC LIMIT 1",ownerId);
+      if(latest){
+        const isUsd=String(latest.currency||'INR').toUpperCase()==='USD';
+        const nextAmt=isUsd?usdPrices[nextPlan]:prices[nextPlan];
+        run('UPDATE receipts SET plan=?,amount=?,reviewed=? WHERE id=?',nextPlan,nextAmt,clock(),latest.id);
+      }
+      db.exec('COMMIT');
+      res.json({ok:true,plan:nextPlan});
+    }catch(e){db.exec('ROLLBACK');throw e;}
+  });
   function handleManualSubmit(req,res){
     if(!req.owner) return res.sendStatus(401);
     if(!enabled) return res.sendStatus(503);
-    const {id,utr,payer='',phone='',address='',name,method='upi'}=req.body;
+    const {id,utr,payer='',phone='',address='',name,method='upi',billingOption='monthly'}=req.body;
     const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
     const isUpi=payMethod==='upi';
     if(![id,utr,payer,phone,address,name].every(v=>typeof v==='string'&&v.length<=200)||
@@ -296,10 +338,11 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
       }
       const row=get('SELECT * FROM access WHERE owner=? AND checkout=? AND paid IS NULL AND expires>?',req.owner,id,now);
       const currency=isUpi?'INR':'USD';
-      const amount=isUpi?prices[row?.plan]:usdPrices[row?.plan];
+      const resolved=resolveBillingQuote(row?.plan,isUpi,billingOption);
+      const amount=resolved.amount;
       if(!row || !run(`INSERT OR IGNORE INTO receipts
-        (id,owner,plan,amount,utr,name,phone,address,payer,submitted,deadline,method,currency)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,req.owner,row.plan,amount,cleanRef,name,phone,address,payer,now,row.expires,payMethod,currency).changes){
+        (id,owner,plan,amount,utr,name,phone,address,payer,submitted,deadline,method,currency,billing_option)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,req.owner,row.plan,amount,cleanRef,name,phone,address,payer,now,row.expires,payMethod,currency,resolved.billingOption).changes){
         db.exec('ROLLBACK');return res.sendStatus(409);
       }
       run('INSERT OR IGNORE INTO used_utrs(utr,created) VALUES(?,?)',cleanRef,now);
@@ -313,14 +356,21 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
   function purgeReceipts(dueSubquery,now){
     run(`DELETE FROM receipts WHERE state!='approved' AND owner IN (${dueSubquery})`,now);
   }
-  function quote(id,plan,method='upi'){
+  function quote(id,plan,method='upi',billingOption='monthly'){
     const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const isUpi=payMethod==='upi';
     const cfg=getPaymentConfig();
-    if(payMethod==='upi'){
-      return {id,method:'upi',currency:'INR',vpa:cfg.upiVpa,payee:cfg.upiPayee,amount:prices[plan]};
+    const resolved=resolveBillingQuote(plan,isUpi,billingOption);
+    if(isUpi){
+      return {
+        id,method:'upi',currency:'INR',billingOption:resolved.billingOption,
+        amount:resolved.amount,firstYearTotal:resolved.firstYearTotal,
+        vpa:cfg.upiVpa,payee:cfg.upiPayee
+      };
     }
     return {
-      id,method:payMethod,currency:'USD',amount:usdPrices[plan],
+      id,method:payMethod,currency:'USD',billingOption:resolved.billingOption,
+      amount:resolved.amount,firstYearTotal:resolved.firstYearTotal,
       payee:cfg.upiPayee,
       paypalMe:cfg.paypalMe,
       paypalEmail:cfg.paypalEmail,

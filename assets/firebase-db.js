@@ -25,11 +25,12 @@ const DRAFT_FIELDS = [
   'faqs', 'customQa', 'extra', 'avatarUrl', 'availabilityStatus', 'nextOpening',
   'responseTime', 'clientsHelped', 'yearsExp', 'services', 'videos',
   'portfolioItems', 'credentials', 'processSteps', 'guarantees', 'guides',
+  'customDomain', 'growthConciergeNote',
   'primaryRemoved', 'isStarterSeed', 'samplesCleared', 'schemaVersion',
 ];
 
 const PUBLIC_FIELDS = [
-  'ownerUid', 'slug', 'published', 'name', 'role', 'city', 'location',
+  'ownerUid', 'slug', 'published', 'plan', 'name', 'role', 'city', 'location',
   'currency', 'phoneCode', 'botHours', 'botTone', 'avatarUrl', 'headline', 'about',
   'instagram', 'website', 'linkedin', 'youtube', 'calendar', 'whatsapp',
   'publicEmail', 'publicPhone', 'availabilityStatus', 'nextOpening',
@@ -504,8 +505,25 @@ async function initEnpageFirebase() {
 
   const billRef=uid=>doc(db,'manualPayments',uid);
   const adminMail='saimohan5942@gmail.com';
-  const prices={starter:19160,complete:46040,growth:83840};
-  const usdPrices={starter:228,complete:548,growth:998};
+  const prices={starter:16498,complete:32498,growth:64998};
+  const usdPrices={starter:328,complete:648,growth:1298};
+  const INR_BILLING={
+    starter:{monthly:16498,split50:7500},
+    complete:{monthly:32498,split50:15000,founding:21998},
+    growth:{monthly:64998,split50:30000}
+  };
+  const USD_BILLING={
+    starter:{monthly:328},
+    complete:{monthly:648,founding:438},
+    growth:{monthly:1298}
+  };
+  function resolveBillingAmount(plan,isUpi,billingOption='monthly'){
+    const cleanPlan=['starter','complete','growth'].includes(plan)?plan:'complete';
+    const rawOpt=String(billingOption||'monthly').trim().toLowerCase();
+    const table=isUpi?INR_BILLING[cleanPlan]:USD_BILLING[cleanPlan];
+    const opt=Object.hasOwn(table,rawOpt)?rawOpt:'monthly';
+    return {plan:cleanPlan,billingOption:opt,amount:table[opt]};
+  }
   const MANUAL_METHODS=['upi','paypal','card','bank'];
   const settings=doc(db,'paymentSettings','upi');
   const methodsSettings=doc(db,'paymentSettings','methods');
@@ -566,34 +584,39 @@ async function initEnpageFirebase() {
     const state=bill.data()?.state || 'unpaid';
     const ready=settingData ? settingData.enabled===true : true;
     const createdMs=record.exists() && record.data().createdAt?.toMillis ? record.data().createdAt.toMillis() : Date.now();
-    return {state,expires:createdMs+604800000,ready};
+    const rawPlan=bill.data()?.plan || (record.exists() ? record.data().selectedPlan : '') || 'complete';
+    const plan=globalThis.ProfilePolicy ? globalThis.ProfilePolicy.normalizePlan(rawPlan) : (['starter','complete','growth'].includes(rawPlan)?rawPlan:'complete');
+    return {state,expires:createdMs+604800000,ready,plan};
   }
-  async function quote(plan,method='upi'){
+  async function quote(plan,method='upi',billingOption='monthly'){
     const user=auth.currentUser;
     const status=await accountState(user);
     if(!status.ready || !['unpaid','rejected'].includes(status.state)||Date.now()>=status.expires||!Object.hasOwn(prices,plan)) throw Error('Checkout unavailable');
     await updateDoc(doc(db,'users',user.uid),{selectedPlan:plan,updatedAt:serverTimestamp()});
     const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
+    const isUpi=payMethod==='upi';
+    const resolved=resolveBillingAmount(plan,isUpi,billingOption);
     const cfg=await getPaymentMethodsConfig();
-    if(payMethod==='upi'){
-      return {id:crypto.randomUUID(),method:'upi',currency:'INR',amount:prices[plan],vpa:cfg.upiVpa,payee:cfg.upiPayee};
+    if(isUpi){
+      return {id:crypto.randomUUID(),method:'upi',currency:'INR',billingOption:resolved.billingOption,amount:resolved.amount,vpa:cfg.upiVpa,payee:cfg.upiPayee};
     }
     return {
-      id:crypto.randomUUID(),method:payMethod,currency:'USD',amount:usdPrices[plan],
+      id:crypto.randomUUID(),method:payMethod,currency:'USD',billingOption:resolved.billingOption,amount:resolved.amount,
       payee:cfg.upiPayee,paypalMe:cfg.paypalMe,paypalEmail:cfg.paypalEmail,
       cardLink:cfg.cardLink,bankInstructions:cfg.bankInstructions
     };
   }
-  async function receipt({plan,slug,utr,phone,payer,name,address,method='upi'}){
+  async function receipt({plan,slug,utr,phone,payer,name,address,method='upi',billingOption='monthly'}){
     const {uid,email}=auth.currentUser;
     const payMethod=MANUAL_METHODS.includes(method)?method:'upi';
     const isUpi=payMethod==='upi';
     const cleanRef=String(utr||'').trim();
-    const amount=isUpi?prices[plan]:usdPrices[plan];
+    const resolved=resolveBillingAmount(plan,isUpi,billingOption);
+    const amount=resolved.amount;
     const currency=isUpi?'INR':'USD';
     const batch=fsMod.writeBatch(db);
     batch.set(doc(db,'upiClaims',cleanRef),{uid,plan,amount,submitted:serverTimestamp()});
-    batch.set(billRef(uid),{uid,slug,email,utr:cleanRef,plan,amount,method:payMethod,currency,state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
+    batch.set(billRef(uid),{uid,slug,email,utr:cleanRef,plan,amount,method:payMethod,currency,billingOption:resolved.billingOption,state:'pending',name,phone,payer,address:address||'',submitted:serverTimestamp()});
     await batch.commit();
   }
   function watchPayment(uid,initial){
@@ -648,6 +671,17 @@ async function initEnpageFirebase() {
         tx.update(ref,{state:data.decision==='approve'?'approved':'rejected',reviewed:serverTimestamp()});
       });
     }
+    if(action==='upgradePlan'){
+      const nextPlan=String(data.plan||'').trim().toLowerCase();
+      if(!Object.hasOwn(prices,nextPlan))throw Error('Select a valid plan.');
+      return fsMod.runTransaction(db,async tx=>{
+        const ref=billRef(data.id),snap=await tx.get(ref);
+        if(!snap.exists() || snap.data()?.state!=='approved')throw Error('Only approved accounts can change plan here.');
+        const curCur=String(snap.data()?.currency||'INR').toUpperCase();
+        const nextAmt=curCur==='USD'?usdPrices[nextPlan]:prices[nextPlan];
+        tx.update(ref,{plan:nextPlan,amount:nextAmt,reviewed:serverTimestamp()});
+      });
+    }
     if(action==='savePaymentSettings'){
       const payload={
         upiVpa:String(data.upiVpa||'').trim().slice(0,140),
@@ -699,7 +733,7 @@ async function initEnpageFirebase() {
       activeRows.push({
         id:d.id,source:'firebase',history:history.get(d.id),slug:u.username,email:u.email,name:b?.name||u.displayName,phone:b?.phone||login?.phone,address:b?.address||login?.address,
         created:createdMs,last:login?.lastLogin?.toMillis?.(),provider:login?.provider,plan:b?.plan||u.selectedPlan,
-        method:b?.method||'upi',currency:b?.currency||'INR',
+        method:b?.method||'upi',currency:b?.currency||'INR',billingOption:b?.billingOption||'monthly',
         state:b?.state||(createdMs+604800000<=now?'expired':'unpaid'),
         amount:b?.amount||prices[u.selectedPlan]||prices.complete,utr:b?.utr,payer:b?.payer,submitted:b?.submitted?.toMillis?.(),reviewed:b?.reviewed?.toMillis?.()
       });
@@ -792,10 +826,14 @@ async function initEnpageFirebase() {
     const data = snap.data();
     const user = auth.currentUser;
     if (!data.published && (!user || data.ownerUid !== user.uid)) return null;
+    const resolvedPlan = globalThis.ProfilePolicy
+      ? globalThis.ProfilePolicy.normalizePlan(data.plan || 'complete')
+      : (['starter', 'complete', 'growth'].includes(data.plan) ? data.plan : 'complete');
     const projected = globalThis.ProfilePolicy
-      ? globalThis.ProfilePolicy.project({ ...data, username: key })
+      ? globalThis.ProfilePolicy.project({ ...data, username: key }, resolvedPlan)
       : { ...data, username: key };
     projected.username = key;
+    projected.plan = resolvedPlan;
     projected.published = Boolean(data.published);
     projected.firebaseBacked = true;
     projected.ownerUid = data.ownerUid;
@@ -856,9 +894,15 @@ async function initEnpageFirebase() {
     const source = draftOrSnapshot || (await getCreatorForOwner(key));
     if (!source) throw new Error('Creator profile not found.');
 
+    const state = await accountState(user).catch(() => ({ plan: 'complete' }));
+    const ownerPlan = globalThis.ProfilePolicy
+      ? globalThis.ProfilePolicy.normalizePlan(state.plan || source.plan || 'complete')
+      : 'complete';
+
     const projected = globalThis.ProfilePolicy
-      ? globalThis.ProfilePolicy.project({ ...source, username: key })
+      ? globalThis.ProfilePolicy.project({ ...source, username: key }, ownerPlan)
       : source;
+    projected.plan = ownerPlan;
 
     const creatorRef = doc(db, 'creators', key);
     let existingSnap;
@@ -869,6 +913,7 @@ async function initEnpageFirebase() {
     }
 
     const cleanPublic = sanitizePublicPayload(projected, user.uid, key, true);
+    cleanPublic.plan = ownerPlan;
     try {
       await setDoc(creatorRef, {
         ...cleanPublic,
@@ -936,12 +981,17 @@ async function initEnpageFirebase() {
       handleFirestoreError(err, OperationType.CREATE, `users/${user.uid}/drafts/${newKey}`);
     }
 
+    const state = await accountState(user).catch(() => ({ plan: 'complete' }));
+    const ownerPlan = globalThis.ProfilePolicy
+      ? globalThis.ProfilePolicy.normalizePlan(state.plan || cur.plan || 'complete')
+      : 'complete';
     const pubPayload = sanitizePublicPayload(
-      globalThis.ProfilePolicy ? globalThis.ProfilePolicy.project({ ...cur, username: newKey }) : cur,
+      globalThis.ProfilePolicy ? globalThis.ProfilePolicy.project({ ...cur, username: newKey }, ownerPlan) : cur,
       user.uid,
       newKey,
       Boolean(cur.published)
     );
+    if (cur.published) pubPayload.plan = ownerPlan;
     try {
       await setDoc(newCreatorRef, {
         ...pubPayload,

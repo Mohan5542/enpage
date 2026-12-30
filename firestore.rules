@@ -102,6 +102,7 @@ service cloud.firestore {
           'responseTime', 'clientsHelped', 'yearsExp', 'services', 'videos',
           'portfolioItems', 'credentials', 'processSteps', 'guarantees', 'guides',
           'primaryRemoved', 'isStarterSeed', 'samplesCleared', 'schemaVersion',
+          'customDomain', 'growthConciergeNote',
           'createdAt', 'updatedAt'
         ]) &&
         data.ownerUid == uid &&
@@ -115,6 +116,8 @@ service cloud.firestore {
         data.get('currency', '').matches('(?s).{0,3}') &&
         data.get('avatarUrl', '').size() <= 450000 &&
         data.get('about', '').size() <= 2500 &&
+        isOptString(data, 'customDomain', 253) &&
+        isOptString(data, 'growthConciergeNote', 1000) &&
         validItems(data.get('services', []),20) &&
         validItems(data.get('videos', []),30) &&
         validItems(data.get('portfolioItems', []),30) &&
@@ -132,7 +135,7 @@ service cloud.firestore {
     function isValidCreatorPublic(data, slug) {
       return data.keys().hasAll(['ownerUid', 'slug', 'published', 'name', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
-          'ownerUid', 'slug', 'published', 'name', 'role', 'city', 'location',
+          'ownerUid', 'slug', 'published', 'plan', 'name', 'role', 'city', 'location',
           'currency', 'phoneCode', 'botHours', 'botTone', 'avatarUrl', 'headline', 'about',
           'instagram', 'website', 'linkedin', 'youtube', 'calendar', 'whatsapp',
           'publicEmail', 'publicPhone', 'availabilityStatus', 'nextOpening',
@@ -146,6 +149,7 @@ service cloud.firestore {
         data.slug == slug &&
         isValidSlug(data.slug) &&
         data.published is bool &&
+        (!('plan' in data) || data.plan in ['starter', 'complete', 'growth']) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.get('role', '').matches('(?s).{0,120}') &&
         data.get('city', '').matches('(?s).{0,80}') &&
@@ -188,6 +192,23 @@ service cloud.firestore {
         validItems(data.get('customQa', []),30) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function validPublishedPlan(data, uid) {
+      let paidPlan = get(/databases/$(database)/documents/manualPayments/$(uid)).data.plan;
+      let pubPlan = ('plan' in data) ? data.plan : 'complete';
+      return pubPlan == paidPlan && (
+        paidPlan != 'starter' || (
+          data.get('services', []).size() <= 3 &&
+          data.get('videos', []).size() == 0 &&
+          data.get('portfolioItems', []).size() == 0 &&
+          data.get('credentials', []).size() == 0 &&
+          data.get('processSteps', []).size() == 0 &&
+          data.get('guarantees', []).size() == 0 &&
+          data.get('resultsList', []).size() == 0 &&
+          data.get('guides', []).size() == 0
+        )
+      );
     }
 
     function isValidLead(data, leadId) {
@@ -290,19 +311,22 @@ service cloud.firestore {
     function validMethodAmount(d) {
       let method = ('method' in d) ? d.method : 'upi';
       let currency = ('currency' in d) ? d.currency : 'INR';
-      return (method == 'upi' && currency == 'INR' && d.utr.matches('^[0-9]{12}$') &&
-          ((d.plan == 'starter' && d.amount == 19160) || (d.plan == 'complete' && d.amount == 46040)
-            || (d.plan == 'growth' && d.amount == 83840)))
+      let optOk = !('billingOption' in d) || d.billingOption in ['monthly', 'split50', 'founding'];
+      return optOk && ((method == 'upi' && currency == 'INR' && d.utr.matches('^[0-9]{12}$') &&
+          ((d.plan == 'starter' && d.amount in [16498, 7500])
+            || (d.plan == 'complete' && d.amount in [32498, 15000, 21998])
+            || (d.plan == 'growth' && d.amount in [64998, 30000])))
         || (method in ['paypal', 'card', 'bank'] && currency == 'USD' && d.utr.matches('^[A-Za-z0-9._-]{6,64}$') &&
-          ((d.plan == 'starter' && d.amount == 228) || (d.plan == 'complete' && d.amount == 548)
-            || (d.plan == 'growth' && d.amount == 998)));
+          ((d.plan == 'starter' && d.amount == 328)
+            || (d.plan == 'complete' && d.amount in [648, 438])
+            || (d.plan == 'growth' && d.amount == 1298))));
     }
     function validReceipt(uid, d) {
       let owner = get(/databases/$(database)/documents/users/$(uid)).data;
       let draft = get(/databases/$(database)/documents/users/$(uid)/drafts/$(d.slug)).data;
       return isOwner(uid) && timely(uid) && d.uid == uid && d.slug == owner.username
         && d.email == request.auth.token.email && d.state == 'pending'
-        && d.keys().hasOnly(['uid','slug','email','plan','amount','method','currency','state','utr','name','phone','address','payer','submitted'])
+        && d.keys().hasOnly(['uid','slug','email','plan','amount','method','currency','billingOption','state','utr','name','phone','address','payer','submitted'])
         && d.submitted == request.time && d.utr is string
         && d.name is string && d.name.size() > 0 && d.name.size() <= 120
         && d.phone.matches('^[+]?[0-9 -]{7,24}$') && d.address is string && d.address.size() <= 200
@@ -319,7 +343,11 @@ service cloud.firestore {
       allow update: if (existing().state == 'rejected' && validReceipt(uid,incoming())) ||
         (isReviewer() && existing().state == 'pending' && request.auth.uid != uid
          && incoming().state in ['approved','rejected'] && incoming().reviewed == request.time
-         && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed']));
+         && incoming().diff(existing()).affectedKeys().hasOnly(['state','reviewed'])) ||
+        (isReviewer() && existing().state == 'approved' && incoming().state == 'approved'
+         && incoming().plan in ['starter','complete','growth'] && incoming().amount is number
+         && incoming().reviewed == request.time
+         && incoming().diff(existing()).affectedKeys().hasOnly(['plan','amount','reviewed']));
       allow delete: if (isReviewer() || isOwner(uid)) && existing().state == 'rejected' && isExpiredUnpaidUser(uid);
     }
     match /upiClaims/{utr} {
@@ -426,11 +454,13 @@ service cloud.firestore {
       );
       allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
       allow create: if isVerifiedUser() && isValidSlug(slug) &&
-        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        (!incoming().published || (paid(request.auth.uid) && validPublishedPlan(incoming(), request.auth.uid))) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidSlug(slug) &&
-        isValidCreatorPublic(incoming(), slug) && (!incoming().published || paid(request.auth.uid)) &&
+        isValidCreatorPublic(incoming(), slug) &&
+        (!incoming().published || (paid(request.auth.uid) && validPublishedPlan(incoming(), request.auth.uid))) &&
         existing().ownerUid == request.auth.uid &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().slug == existing().slug &&

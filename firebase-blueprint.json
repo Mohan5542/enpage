@@ -187,6 +187,16 @@
           "type": "array",
           "description": "Interactive practice guides (max 20)."
         },
+        "customDomain": {
+          "type": "string",
+          "description": "Custom domain configured for Growth Care creators.",
+          "maxLength": 253
+        },
+        "growthConciergeNote": {
+          "type": "string",
+          "description": "Growth Care monthly concierge request or custom domain DNS notes.",
+          "maxLength": 1000
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -221,6 +231,11 @@
         "published": {
           "type": "boolean",
           "description": "Controls public visibility of this portfolio."
+        },
+        "plan": {
+          "type": "string",
+          "description": "Enforced paid plan tier for this published portfolio.",
+          "enum": ["starter", "complete", "growth"]
         },
         "name": {
           "type": "string",
@@ -549,6 +564,7 @@
         "amount": { "type": "number" },
         "method": { "type": "string", "enum": ["upi", "paypal", "card", "bank"] },
         "currency": { "type": "string", "enum": ["INR", "USD"] },
+        "billingOption": { "type": "string", "enum": ["monthly", "split50", "founding"] },
         "state": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "utr": { "type": "string", "maxLength": 64 },
         "name": { "type": "string", "maxLength": 120 },

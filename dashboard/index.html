@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=75">
+<link rel="stylesheet" href="../assets/styles.css?v=79">
 <meta property="og:title" content="Your Enpage dashboard">
 <meta property="og:description" content="Guided 5-step onboarding to build and launch your Enpage.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=75">
-<script src="../assets/release.js?v=75"></script>
-<link rel="stylesheet" href="../assets/footer.css?v=75">
+<link rel="stylesheet" href="../assets/review.css?v=79">
+<script src="../assets/release.js?v=79"></script>
+<link rel="stylesheet" href="../assets/footer.css?v=79">
 </head>
 <body class="wiz-body">
 
@@ -83,7 +83,8 @@
         <span style="color:#16a34a;font-weight:bold">✓</span> Progress saved automatically · Resume anytime
       </div>
     </div>
-    <p class="ep-dash-unlock"><b>Included after approval:</b> Profile editor, Services &amp; packages, Assistant/FAQs, Private Leads, Orders, Analytics &amp; QR/Share link. Your draft stays hidden and <code>noindex</code> until approved and published.</p>
+    <div id="wizPlanBar" class="ep-plan-bar" aria-label="Selected plan"></div>
+    <p class="ep-dash-unlock" id="wizDashUnlock"><b>Included after approval:</b> Profile editor, Services &amp; packages, Assistant/FAQs, Private Leads, Orders, Analytics &amp; QR/Share link. Your draft stays hidden and <code>noindex</code> until approved and published.</p>
 
     <div class="wiz-layout">
       <div class="panel wiz-card">
@@ -254,9 +255,9 @@
             </div>
 
             <div class="wiz-field">
-              <label for="calendar">Booking / calendar link <span class="opt">(optional)</span></label>
+              <label for="calendar">Calendar booking link <span class="opt">(Complete &amp; Growth plans)</span></label>
               <input id="calendar" placeholder="https://calendly.com/yourname">
-              <span class="wiz-hint">If added, your chatbot can share it when visitors ask to schedule a call.</span>
+              <span class="wiz-hint">Real calendar booking (Calendly / Google Calendar) unlocks on Complete and Growth plans. Launch collects booking requests via your enquiry form.</span>
             </div>
 
             <div class="wiz-field">
@@ -416,39 +417,73 @@
             <div class="wiz-summary-list" id="launchSummary"></div>
 
             <!-- Shown if NOT yet paid -->
-            <div id="checkoutBox" class="wiz-checkout">
+            <div id="checkoutBox" class="wiz-checkout" data-no-cur="1">
               <div class="wiz-pay-head">
                 <div>
                   <h3>Checkout</h3>
-                  <span id="checkoutCurNote">Displayed in your selected currency</span>
+                  <span id="checkoutCurNote">Geo-matched round pricing for your country</span>
                 </div>
                 <div class="wiz-pay-head-tools">
-                  <select id="checkoutCurrency" class="wiz-pay-cur" aria-label="Checkout display currency"></select>
+                  <select id="checkoutCurrency" class="wiz-pay-cur" aria-label="Checkout region pricing"></select>
                   <span class="wiz-demo-note" id="paymentBadge">Preview checkout</span>
                 </div>
               </div>
 
               <div class="wiz-plan-picker" role="group" aria-label="Choose Enpage plan">
                 <button type="button" data-plan-pick="starter">
-                  <b>Starter</b>
-                  <span>$199 setup · $29/mo</span>
+                  <b>Launch</b>
+                  <span>$299 setup · $29/mo</span>
                 </button>
                 <button type="button" data-plan-pick="complete" class="on">
-                  <b>Complete Portfolio</b>
-                  <span>$499 setup · $49/mo</span>
+                  <b>Complete · Main</b>
+                  <span>$599 setup · $49/mo</span>
                 </button>
                 <button type="button" data-plan-pick="growth">
-                  <b>Growth Care</b>
-                  <span>$899 setup · $99/mo</span>
+                  <b>Growth</b>
+                  <span>$1,199 setup · $99/mo</span>
                 </button>
               </div>
 
-              <div class="wiz-pay-breakdown">
-                <div class="pay-row"><span>One-time setup &amp; custom page</span><b id="paySetup">$499</b></div>
-                <div class="pay-row"><span>Care plan — hosting, chatbot &amp; updates</span><b id="payMonthly">$49 / mo</b></div>
-                <div class="pay-row wiz-pay-total"><span>Setup + first month</span><b id="payTotal">$548</b></div>
-                <div class="wiz-usd-ref" id="payUsdRef" hidden></div>
+              <div class="wiz-billing-bar" id="checkoutBillingBar">
+                <span class="wiz-billing-label">Billing &amp; setup option</span>
+                <div class="wiz-billing-pills" id="checkoutBillingPills" role="group" aria-label="Choose billing option">
+                  <button type="button" data-bill-opt="monthly" class="on">Monthly care</button>
+                  <button type="button" data-bill-opt="split50" hidden>50% setup split (India)</button>
+                  <button type="button" data-bill-opt="founding">Founding Offer · Complete</button>
+                </div>
+                <small class="wiz-billing-note" id="billingOptionNote"></small>
               </div>
+
+              <div class="wiz-pay-breakdown">
+                <div class="pay-row"><span>One-time setup &amp; custom page</span><b id="paySetup">$599</b></div>
+                <div class="pay-row"><span>Care plan (hosting, chat script &amp; monthly edits)</span><b id="payMonthly">$49 / mo</b></div>
+                <div class="pay-row" id="paySplitRow" hidden><span>Remaining balance due at launch</span><b id="paySplitRemaining"></b></div>
+                <div class="pay-row wiz-pay-total"><span id="payTotalLabel">Due today (setup + first month)</span><b id="payTotal">$648</b></div>
+                <div class="pay-row wiz-pay-year"><span>1st year total (setup + 12 mos care)</span><b id="payFirstYear">$1,187</b></div>
+                <div class="wiz-usd-ref" id="payUsdRef" hidden></div>
+                <small class="wiz-tax-note" id="payTaxNote"></small>
+              </div>
+
+              <section class="wiz-feature-scope" id="checkoutFeatureScope" aria-label="Features included before payment">
+                <div class="wiz-scope-head">
+                  <div>
+                    <span class="wiz-scope-kicker">Review before paying</span>
+                    <h4 id="checkoutScopeTitle">Included with Complete</h4>
+                  </div>
+                  <span class="wiz-edit-cap-badge" id="checkoutEditCapBadge">5 edit requests / mo</span>
+                </div>
+                <ul class="wiz-scope-list" id="checkoutScopeIncluded"></ul>
+                <div class="wiz-scope-locked" id="checkoutScopeLockedWrap" hidden>
+                  <b>Not included in this tier (upgrade anytime):</b>
+                  <ul id="checkoutScopeLocked"></ul>
+                </div>
+                <div class="wiz-scope-promises">
+                  <span>✓ 7-day delivery guarantee</span>
+                  <span>✓ 14-day money-back guarantee</span>
+                  <span>✓ Cancel anytime — full page export + domain transfer</span>
+                  <span>✓ No EnPage cut on your sales (standard gateway fees belong to your payment provider)</span>
+                </div>
+              </section>
 
               <fieldset class="wiz-pay-methods" id="paymentMethods">
                 <legend>Payment method</legend>
@@ -460,11 +495,11 @@
                 <div id="upiQR" aria-label="UPI payment QR code" role="img"></div>
                 <strong id="upiPayee"></strong>
                 <a id="upiLink" class="btn btn-clay">Paytm / UPI apps ↗</a>
-                <p>Verify the recipient and amount in your UPI app. Enter your PIN only there.</p>
+                <p>Verify the recipient and amount in your UPI app. Enter your PIN only there. UPI + GST invoice available after approval.</p>
                 <div class="ep-field"><label for="upiPhone">Mobile number with country code</label><input id="upiPhone" type="tel" autocomplete="tel" maxlength="24"></div>
                 <div class="ep-field"><label for="upiPayer">Your UPI ID (optional)</label><input id="upiPayer" autocomplete="off" maxlength="140" autocapitalize="none"></div>
                 <div class="ep-field"><label for="upiReference">UTR / UPI reference number</label><input id="upiReference" inputmode="numeric" placeholder="12 digits from the payment receipt" maxlength="12" autocomplete="off"></div>
-                <p>Activation takes 3–4 days after submission. If your account isn’t activated, your payment will be refunded within 5–7 days.</p>
+                <p>7-day delivery guarantee · 14-day money-back guarantee. Cancel anytime for full page export + domain transfer.</p>
                 <button type="button" id="sendReference" class="wiz-pay-btn">Submit for verification →</button>
               </section>
               <section id="intlPayBox" hidden>
@@ -476,7 +511,7 @@
                 <div class="ep-field"><label for="intlPhone">Mobile number with country code</label><input id="intlPhone" type="tel" autocomplete="tel" maxlength="24"></div>
                 <div class="ep-field"><label for="intlPayer" id="intlPayerLabel">Your PayPal email or payer ID (optional)</label><input id="intlPayer" autocomplete="email" maxlength="140" autocapitalize="none"></div>
                 <div class="ep-field"><label for="intlReference" id="intlRefLabel">Transaction ID / payment reference</label><input id="intlReference" placeholder="Paste transaction ID (6–64 letters/numbers)" maxlength="64" autocomplete="off"></div>
-                <p>Activation takes 1–3 business days after verification. Keep your payment receipt until your dashboard unlocks.</p>
+                <p>7-day delivery guarantee · 14-day money-back guarantee. Keep your payment receipt until your dashboard unlocks.</p>
                 <button type="button" id="sendIntlReference" class="wiz-pay-btn">Submit for verification →</button>
               </section>
               <div class="wiz-err" id="errStep5" role="alert"></div>
@@ -547,11 +582,11 @@
     <div class="ep-foot-main">
       <div class="ep-foot-intro">
         <a class="logo notranslate" href="../">En<span>Page</span></a>
-        <p>Turn one link into a booking-ready portfolio, 24/7 FAQ assistant, and private leads workspace — with 0% commission.</p>
+        <p>Turn one link into a booking-ready portfolio, guided chat assistant, and private leads workspace — and keep control of your client payments.</p>
         <ul class="ep-foot-points" aria-label="Platform highlights">
-          <li>0% platform commission</li>
+          <li>No EnPage cut on your sales</li>
           <li>Direct client enquiries</li>
-          <li>UPI, PayPal &amp; global checkout</li>
+          <li>India UPI/GST &amp; Global Card/PayPal</li>
         </ul>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
@@ -566,12 +601,12 @@
     </div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=75"></script>
-<script src="../assets/creator-tools.js?v=75"></script>
-<script src="../assets/qr.js?v=75"></script>
-<script src="../assets/share.js?v=75"></script>
-<script src="../assets/store.js?v=75"></script>
-<script type="module" src="../assets/firebase-db.js?v=75"></script>
-<script src="../assets/dashboard.js?v=75"></script>
+<script src="../assets/profile.js?v=79"></script>
+<script src="../assets/creator-tools.js?v=79"></script>
+<script src="../assets/qr.js?v=79"></script>
+<script src="../assets/share.js?v=79"></script>
+<script src="../assets/store.js?v=79"></script>
+<script type="module" src="../assets/firebase-db.js?v=79"></script>
+<script src="../assets/dashboard.js?v=79"></script>
 </body>
 </html>

@@ -200,7 +200,7 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const p = node.parentElement;
-      if (!p || skipTags.has(p.tagName) || p.closest('.ep-legal,[data-no-cur]')) return NodeFilter.FILTER_REJECT;
+      if (!p || skipTags.has(p.tagName) || p.closest('.ep-legal,[data-no-cur],.ep-geo-pricing,#pricingAddons,#authPlanSummary')) return NodeFilter.FILTER_REJECT;
       return /\$[0-9][0-9,]*\b/.test(node.textContent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     }
   });

@@ -161,7 +161,8 @@ test('manual UPI review gates access, preserves timely submissions and releases 
   await b('admin/login','POST',{...admin,password:'incorrect'},401);
   await b('admin/login','POST',admin);
   const quote=await a('checkout','POST',payload);
-  assert.equal(quote.amount,19160);
+  assert.equal(quote.amount,16498);
+  assert.equal(quote.currency,'INR');
   const receipt={id:quote.id,name:details.name,phone:'+91 9876543210',utr:'012345678901'};
   await guest('upi/submit','POST',receipt,401);
   await a('upi/submit','POST',{...receipt,utr:'12'},400);
@@ -275,3 +276,193 @@ test('multi-admin login, Google ID token login/reset, and 7-day PII receipt purg
   await fresh('upi/submit','POST',{id:q2.id,name:'Reuse',phone:'+91 9876543210',utr:'999888777666'},409);
 });
 
+test('geo round pricing and plan feature projection limits Launch vs Complete vs Growth',()=>{
+  // Fixed market-round INR & USD quotes (no FX conversion for plans)
+  const inLaunch=ProfilePolicy.quotePlan('starter',{country:'IN',billingOption:'monthly'});
+  assert.equal(inLaunch.currency,'INR');
+  assert.equal(inLaunch.setup,14999);
+  assert.equal(inLaunch.monthly,1499);
+  assert.equal(inLaunch.dueToday,16498);
+  assert.equal(inLaunch.firstYearTotal,32987);
+
+  const usComplete=ProfilePolicy.quotePlan('complete',{country:'US',billingOption:'monthly'});
+  assert.equal(usComplete.currency,'USD');
+  assert.equal(usComplete.setup,599);
+  assert.equal(usComplete.dueToday,648);
+  assert.equal(usComplete.firstYearTotal,1187);
+
+  const inAnnualFallback=ProfilePolicy.quotePlan('complete',{market:'IN',billingOption:'annual'});
+  assert.equal(inAnnualFallback.billingOption,'monthly');
+  assert.equal(inAnnualFallback.dueToday,32498);
+
+  const inSplit=ProfilePolicy.quotePlan('complete',{market:'IN',billingOption:'split50'});
+  assert.equal(inSplit.dueToday,15000);
+  assert.equal(inSplit.remainingAtLaunch,17498);
+
+  const usFounding=ProfilePolicy.quotePlan('complete',{market:'INTL',billingOption:'founding'});
+  assert.equal(usFounding.dueToday,438);
+  assert.equal(usFounding.firstYearTotal,867);
+
+  const richDraft={
+    name:'Ananya Rao',
+    headline:'Career Coach',
+    about:'Helping professionals transition smoothly.',
+    calendar:'https://calendly.com/ananya/intro',
+    services:[
+      {id:'svc_1',title:'1:1 Coaching',priceType:'fixed',priceAmount:5000,currency:'INR'},
+      {id:'svc_2',title:'Resume Intensive',priceType:'fixed',priceAmount:2500,currency:'INR'},
+      {id:'svc_3',title:'Mock Interview',priceType:'fixed',priceAmount:1500,currency:'INR'},
+      {id:'svc_4',title:'Salary Negotiation',priceType:'fixed',priceAmount:3000,currency:'INR'}
+    ],
+    videos:[{id:'v1',title:'Intro',youtubeUrl:'https://youtu.be/abcdefghijk',featured:true}],
+    portfolioItems:[{id:'p1',title:'Product Lead Offer',summary:'Landed role in 6 weeks'}],
+    credentials:[{label:'ICF PCC',detail:'Accredited Coach'}],
+    processSteps:[{step:'1',title:'Audit',detail:'Review resume & goals'}],
+    guarantees:[{title:'Clear Roadmap',detail:'Written plan after call'}],
+    resultsList:[{client:'Client A',timeframe:'6 weeks',outcome:'Senior PM offer'}],
+    guides:[{title:'Interview Prep',summary:'STAR framework',steps:'List 5 stories',tip:'Keep under 2 mins'}],
+    faqs:[{q:'Where are calls?',a:'On Zoom.'},{q:'Do you have a video?',a:'Watch my YouTube walkthrough.'}]
+  };
+
+  assert.equal(ProfilePolicy.allows('starter','multiService'),true);
+  assert.equal(ProfilePolicy.planLimits('starter').maxServices,3);
+  assert.equal(ProfilePolicy.allows('starter','calendarBooking'),false);
+  assert.equal(ProfilePolicy.allows('starter','videos'),false);
+  assert.equal(ProfilePolicy.allows('complete','calendarBooking'),true);
+  assert.equal(ProfilePolicy.allows('complete','videos'),true);
+  assert.equal(ProfilePolicy.allows('complete','customDomain'),false);
+  assert.equal(ProfilePolicy.allows('growth','customDomain'),true);
+  assert.equal(ProfilePolicy.allows('growth','secondPage'),true);
+  assert.equal(ProfilePolicy.allows('growth','growthConcierge'),true);
+  assert.equal(ProfilePolicy.requiredPlanFor('videos'),'complete');
+  assert.equal(ProfilePolicy.requiredPlanFor('calendarBooking'),'complete');
+  assert.equal(ProfilePolicy.requiredPlanFor('customDomain'),'growth');
+  assert.equal(ProfilePolicy.upgradeDiff('starter','complete').setupUsd,300);
+  assert.equal(ProfilePolicy.upgradeDiff('starter','complete').inrSetup,15000);
+
+  const starterOut=ProfilePolicy.project(richDraft,'starter');
+  assert.equal(starterOut.plan,'starter');
+  assert.equal(starterOut.services.length,3);
+  assert.deepEqual(starterOut.services.map(s=>s.title),['1:1 Coaching','Resume Intensive','Mock Interview']);
+  assert.equal(starterOut.calendar,undefined);
+  assert.deepEqual(starterOut.videos,[]);
+  assert.deepEqual(starterOut.portfolioItems,[]);
+  assert.deepEqual(starterOut.credentials,[]);
+  assert.deepEqual(starterOut.processSteps,[]);
+  assert.deepEqual(starterOut.guarantees,[]);
+  assert.deepEqual(starterOut.resultsList,[]);
+  assert.deepEqual(starterOut.guides,[]);
+  assert.deepEqual(starterOut.customQa,[{q:'Where are calls?',a:'On Zoom.'}]);
+
+  const completeOut=ProfilePolicy.project(richDraft,'complete');
+  assert.equal(completeOut.plan,'complete');
+  assert.equal(completeOut.services.length,4);
+  assert.equal(completeOut.calendar,'https://calendly.com/ananya/intro');
+  assert.equal(completeOut.videos.length,1);
+  assert.equal(completeOut.portfolioItems.length,1);
+  assert.equal(completeOut.credentials.length,1);
+  assert.equal(completeOut.processSteps.length,1);
+  assert.equal(completeOut.guarantees.length,1);
+  assert.equal(completeOut.resultsList.length,1);
+  assert.equal(completeOut.guides.length,1);
+  assert.equal(completeOut.customQa.length,2);
+
+  const growthOut=ProfilePolicy.project(richDraft,'growth');
+  assert.equal(growthOut.plan,'growth');
+  assert.equal(growthOut.services.length,4);
+  assert.equal(growthOut.videos.length,1);
+});
+
+test('server API enforces paid plan boundaries and allows admin plan upgrade',async t=>{
+  const app=express();
+  let now=Date.now();
+  const admin={email:'admin@example.test',password:'test-admin-pass'};
+  const api=createApi(':memory:',{clock:()=>now,manual:{...admin,vpa:'test@bank',payee:'Test Payee'}});
+  app.use('/api',api);
+  t.after(()=>api.close());
+  const server=app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+  function browser(){
+    const jar=new Map();
+    return async(path,method='GET',body={},status=200)=>{
+      const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+        method,headers:{'X-Enpage':'1','content-type':'application/json',cookie:[...jar.values()].join('; ')},
+        body:method==='GET'?undefined:JSON.stringify(body)
+      });
+      for(const line of res.headers.getSetCookie()) jar.set(line.split('=')[0],line.split(';')[0]);
+      assert.equal(res.status,status,method+' '+path);
+      return status===200?res.json():null;
+    };
+  }
+  const user=browser(),reviewer=browser(),guest=browser();
+  const creds={register:true,email:'planuser@example.test',username:'planuser',password:'test-user-123'};
+  const details={username:'planuser',name:'Plan User',role:'Teacher',country:'IN',headline:'Lessons'};
+  await user('account','POST',creds);
+  const quote=await user('checkout','POST',{plan:'starter',method:'upi',details});
+  await user('upi/submit','POST',{id:quote.id,name:'Plan User',phone:'+91 9876543210',utr:'123456789012'});
+  await reviewer('admin/login','POST',admin);
+  await reviewer('admin/review','POST',{id:quote.id,decision:'approve'});
+
+  const sess=await user('session');
+  assert.equal(sess.paid,true);
+  assert.equal(sess.plan,'starter');
+
+  const richPublish={
+    approved:true,
+    profile:{
+      name:'Plan User',
+      headline:'Lessons',
+      calendar:'https://calendly.com/planuser/intro',
+      services:[
+        {id:'s1',title:'First Call',priceType:'fixed',priceAmount:1500,currency:'INR'},
+        {id:'s2',title:'Second Package',priceType:'fixed',priceAmount:3000,currency:'INR'},
+        {id:'s3',title:'Third Package',priceType:'fixed',priceAmount:4500,currency:'INR'},
+        {id:'s4',title:'Fourth Package',priceType:'fixed',priceAmount:6000,currency:'INR'}
+      ],
+      videos:[{id:'v1',title:'Intro',youtubeUrl:'https://youtu.be/abcdefghijk',featured:true}],
+      portfolioItems:[{id:'p1',title:'Case Study',summary:'Results'}],
+      credentials:[{label:'Certified',detail:'2024'}],
+      processSteps:[{step:'1',title:'Step 1',detail:'Start'}],
+      guarantees:[{title:'Guarantee',detail:'Refunds'}],
+      resultsList:[{client:'Client',timeframe:'2w',outcome:'Done'}],
+      guides:[{title:'Guide',summary:'Summary',steps:'Step 1'}]
+    }
+  };
+
+  // Launch account saves rich payload -> server caps at 3 programs and strips disallowed tiers cleanly
+  const putRes=await user('owner/planuser','PUT',richPublish);
+  assert.equal(putRes.plan,'starter');
+
+  const pubStarter=await guest('public/planuser');
+  assert.equal(pubStarter.plan,'starter');
+  assert.equal(pubStarter.services.length,3);
+  assert.deepEqual(pubStarter.services.map(s=>s.title),['First Call','Second Package','Third Package']);
+  assert.equal(pubStarter.calendar,undefined);
+  assert.deepEqual(pubStarter.videos,[]);
+  assert.deepEqual(pubStarter.portfolioItems,[]);
+  assert.deepEqual(pubStarter.credentials,[]);
+  assert.deepEqual(pubStarter.resultsList,[]);
+
+  // Admin rejects invalid plan or unpaid account upgrade
+  await reviewer('admin/upgrade-plan','POST',{owner:sess.id,plan:'invalid'},400);
+  await guest('admin/upgrade-plan','POST',{owner:sess.id,plan:'growth'},401);
+
+  // Admin upgrades paid Launch account to Complete, then Growth
+  const upComplete=await reviewer('admin/upgrade-plan','POST',{owner:sess.id,plan:'complete'});
+  assert.equal(upComplete.plan,'complete');
+  assert.equal((await user('owner')).plan,'complete');
+
+  const putComplete=await user('owner/planuser','PUT',richPublish);
+  assert.equal(putComplete.plan,'complete');
+  const pubComplete=await guest('public/planuser');
+  assert.equal(pubComplete.plan,'complete');
+  assert.equal(pubComplete.services.length,4);
+  assert.equal(pubComplete.calendar,'https://calendly.com/planuser/intro');
+  assert.equal(pubComplete.videos.length,1);
+  assert.equal(pubComplete.portfolioItems.length,1);
+
+  const upGrowth=await reviewer('admin/upgrade-plan','POST',{owner:sess.id,plan:'growth'});
+  assert.equal(upGrowth.plan,'growth');
+  assert.equal((await user('session')).plan,'growth');
+});
