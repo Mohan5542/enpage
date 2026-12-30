@@ -1549,7 +1549,7 @@ if ($('dashForm')) {
           $('intlRefLabel').textContent=method==='paypal'?'PayPal Transaction ID':'Transaction / transfer reference ID';
           const mailSubject=encodeURIComponent(`Enpage ${planName} payment (${titleLabel}) — $${amt} USD`);
           const mailBody=encodeURIComponent(`Hi Enpage team,\n\nI would like a ${titleLabel} payment link/invoice for the ${planName} plan ($${amt} USD).\n\nName: ${d.name}\nEmail: ${email}\nUsername: ${committedUsername}\n`);
-          invLinkEl.href=`mailto:info@brandique.in?subject=${mailSubject}&body=${mailBody}`;
+          invLinkEl.href=`mailto:enpage@brandique.in?subject=${mailSubject}&body=${mailBody}`;
           let payUrl='';
           let detailLines=[];
           if(method==='paypal'){

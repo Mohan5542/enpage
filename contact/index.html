@@ -4,19 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Contact — Enpage</title>
-<meta name="description" content="Contact the Enpage team using the message form or email info@brandique.in. Replies usually within one business day.">
+<meta name="description" content="Contact the Enpage team using the message form or email enpage@brandique.in. Replies usually within one business day.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/styles.css?v=74">
-<meta property="og:title" content="Contact — Enpage"><meta property="og:description" content="Send a message to the Enpage team at info@brandique.in. Replies usually within one business day."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=74"></script>
+<meta property="og:title" content="Contact — Enpage"><meta property="og:description" content="Send a message to the Enpage team at enpage@brandique.in. Replies usually within one business day."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=74"></script>
 <link rel="stylesheet" href="../assets/footer.css?v=74">
 </head>
 <body>
 
 <nav class="nav">
   <div class="wrap nav-in">
-    <a class="logo notranslate" href="../">En<span>page</span></a>
+    <a class="logo notranslate" href="../">En<span>Page</span></a>
     <div class="nav-links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
@@ -41,7 +41,7 @@
         <dl>
           <div>
             <dt>Email</dt>
-            <dd><a href="mailto:info@brandique.in">info@brandique.in</a></dd>
+            <dd><a href="mailto:enpage@brandique.in">enpage@brandique.in</a></dd>
           </div>
           <div>
             <dt>Response time</dt>
@@ -85,7 +85,7 @@
           <textarea id="ctMsg" rows="4" required placeholder="Tell us what you need help with…"></textarea>
         </div>
         <button type="submit" class="btn btn-clay">Open email draft</button>
-        <p id="contactStatus" role="status" aria-live="polite" style="font-size:13.5px;color:var(--muted);margin:0">Opens your email app addressed to info@brandique.in so you control sending directly.</p>
+        <p id="contactStatus" role="status" aria-live="polite" style="font-size:13.5px;color:var(--muted);margin:0">Opens your email app addressed to enpage@brandique.in so you control sending directly.</p>
       </form>
     </div>
   </div>
@@ -95,13 +95,13 @@
   <div class="wrap">
     <div class="ep-foot-main">
       <div class="ep-foot-intro">
-        <a class="logo notranslate" href="../">En<span>page</span></a>
+        <a class="logo notranslate" href="../">En<span>Page</span></a>
         <p>Show your work, share your services and turn enquiries into conversations.</p>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
       <nav aria-label="Explore"><h4>Explore</h4><a href="../how-it-works/">How it works</a><a href="../features/">Features</a><a href="../pricing/">Pricing</a><a href="../about/">About</a></nav>
       <nav aria-label="Creators"><h4>Creators</h4><a href="../signin/#up">Create account</a><a href="../signin/">Sign in</a><a href="../dashboard/">Dashboard</a></nav>
-      <nav aria-label="Support"><h4>Support</h4><a href="../faq/">FAQs</a><a href="../contact/">Contact us</a><a href="mailto:info@brandique.in">info@brandique.in</a></nav>
+      <nav aria-label="Support"><h4>Support</h4><a href="../faq/">FAQs</a><a href="../contact/">Contact us</a><a href="mailto:enpage@brandique.in">enpage@brandique.in</a></nav>
     </div>
     <div class="ep-foot-end"><div><span class="ep-foot-c">©</span> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
@@ -114,10 +114,10 @@
   if (copyBtn) {
     copyBtn.onclick = async () => {
       try {
-        await navigator.clipboard.writeText('info@brandique.in');
-        copyStatus.textContent = 'Copied info@brandique.in';
+        await navigator.clipboard.writeText('enpage@brandique.in');
+        copyStatus.textContent = 'Copied enpage@brandique.in';
       } catch {
-        copyStatus.textContent = 'Email: info@brandique.in';
+        copyStatus.textContent = 'Email: enpage@brandique.in';
       }
     };
   }
@@ -138,8 +138,8 @@
       if (msg.length < 8) { status.textContent = 'Please write a short message (8+ characters).'; msgEl.focus(); return; }
       const subject = encodeURIComponent('[Enpage] ' + topicEl.value + ' — ' + name);
       const body = encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\nTopic: ' + topicEl.value + '\n\n' + msg);
-      status.textContent = 'Ready — opening your email app to send to info@brandique.in.';
-      location.href = 'mailto:info@brandique.in?subject=' + subject + '&body=' + body;
+      status.textContent = 'Ready — opening your email app to send to enpage@brandique.in.';
+      location.href = 'mailto:enpage@brandique.in?subject=' + subject + '&body=' + body;
     });
   }
 })();

@@ -479,7 +479,7 @@
     }
     if (/refund|cancel|guarantee|money back|risk/.test(q)) {
       if (p.isBlueprint) {
-        parts.push('Refunds & cancellation: This is a sample demo (no payments taken). For Enpage plans, setup fees are refundable before work starts and monthly care can be cancelled anytime via info@brandique.in.');
+        parts.push('Refunds & cancellation: This is a sample demo (no payments taken). For Enpage plans, setup fees are refundable before work starts and monthly care can be cancelled anytime via enpage@brandique.in.');
       } else if (p.botPaymentInfo) {
         parts.push(`Refunds & payment terms: ${p.botPaymentInfo}`);
       } else if (Array.isArray(p.guarantees) && p.guarantees.length) {
@@ -538,7 +538,7 @@
     }
 
     const handoff = p.isBlueprint
-      ? 'Need help from a real person? Email info@brandique.in or try the sample enquiry form below.'
+      ? 'Need help from a real person? Email enpage@brandique.in or try the sample enquiry form below.'
       : (p.whatsapp ? `Message ${first} on WhatsApp or use the enquiry form below.` : `Use the enquiry form below to ask ${first} directly.`);
     return `I don't have an exact answer for that yet. ${handoff}`;
   };
