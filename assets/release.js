@@ -70,6 +70,12 @@
   window.addEventListener('pageshow', e => {
     if (e.persisted) checkVersion();
   });
+  const adminUrl = new URL('admin/', root).href;
+  document.addEventListener('click', e => {
+    if (e.target && e.target.closest && e.target.closest('.ep-foot-c')) {
+      location.href = adminUrl;
+    }
+  });
   workers.register(new URL('sw.js', root), {scope:root.href, updateViaCache:'none'})
     .then(reg => {
       if (!reg.installing && !reg.waiting) checkVersion();

@@ -233,7 +233,50 @@ function epFormatPrice(d) {
 if ($('authForm')) {
   let mode = 'in';
   const urlParams = new URLSearchParams(location.search);
-  const reqPlan = Object.hasOwn(EP_PLANS,urlParams.get('plan')) ? urlParams.get('plan') : 'complete';
+  let reqPlan = Object.hasOwn(EP_PLANS,urlParams.get('plan')) ? urlParams.get('plan') : 'complete';
+  const AUTH_INR_TOTALS = { starter: 19160, complete: 46040, growth: 83840 };
+  const AUTH_USD_TOTALS = { starter: 228, complete: 548, growth: 998 };
+  const fmtAuthPlanPrice = (usd) => {
+    const code = String(localStorage.getItem('enpage_currency') || 'USD').toUpperCase();
+    const info = Object.hasOwn(EP_CURRENCIES, code) ? EP_CURRENCIES[code] : EP_CURRENCIES.USD;
+    const raw = usd * info.rate;
+    const v = raw >= 1000 ? Math.round(raw / 10) * 10 : Math.round(raw);
+    return info.sym + v.toLocaleString('en-US');
+  };
+  const renderAuthPlanSummary = () => {
+    const box = $('authPlanSummary');
+    if (!box) return;
+    const plan = EP_PLANS[reqPlan] || EP_PLANS.complete;
+    const totalUsd = AUTH_USD_TOTALS[plan.id] || (plan.setupUsd + plan.monthlyUsd);
+    const totalInr = AUTH_INR_TOTALS[plan.id] || Math.round(totalUsd * 84);
+    $('authPlanName').textContent = plan.name;
+    $('authPlanDesc').textContent = plan.desc;
+    $('authPlanTotal').textContent = fmtAuthPlanPrice(totalUsd);
+    $('authPlanBreakdown').textContent = `${fmtAuthPlanPrice(plan.setupUsd)} setup + ${fmtAuthPlanPrice(plan.monthlyUsd)} first month`;
+    $('authPlanInr').textContent = '₹' + totalInr.toLocaleString('en-IN');
+    $('authPlanUsd').textContent = '$' + totalUsd.toLocaleString('en-US');
+    box.querySelectorAll('[data-auth-plan]').forEach(btn => {
+      const on = btn.dataset.authPlan === plan.id;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  };
+  if ($('authPlanSummary')) {
+    $('authPlanSummary').querySelectorAll('[data-auth-plan]').forEach(btn => {
+      btn.onclick = () => {
+        if (!Object.hasOwn(EP_PLANS, btn.dataset.authPlan)) return;
+        reqPlan = btn.dataset.authPlan;
+        renderAuthPlanSummary();
+        try {
+          const u = new URL(location.href);
+          u.searchParams.set('plan', reqPlan);
+          history.replaceState(null, '', u.pathname + u.search + u.hash);
+        } catch {}
+      };
+    });
+    window.addEventListener('enpage-plan-currency', renderAuthPlanSummary);
+    renderAuthPlanSummary();
+  }
 
   if(urlParams.has('expired')){
     $('localInfo').hidden=false;
@@ -245,7 +288,26 @@ if ($('authForm')) {
     location.replace(siteUrl('dashboard/?plan='+reqPlan+'#step5'));
   }
   if (existingUser && $('alreadySignedIn')) {
-    $('alreadySignedIn').hidden = false;
+    const authBits = [
+      document.querySelector('.ep-auth-tabs'),
+      document.querySelector('.ep-auth-heading'),
+      $('authPlanSummary'),
+      document.querySelector('.ep-google-wrap'),
+      $('authForm')
+    ].filter(Boolean);
+    const setSignedInView = active => {
+      $('alreadySignedIn').hidden = !active;
+      authBits.forEach(el => {
+        if (el === $('authPlanSummary')) {
+          el.hidden = active || mode !== 'up';
+          el.style.display = (active || mode !== 'up') ? 'none' : '';
+        } else {
+          el.hidden = active;
+          el.style.display = active ? 'none' : '';
+        }
+      });
+    };
+    setSignedInView(true);
     $('sessionName').textContent = `Signed in as ${existingUser.name || 'Creator'}`;
     $('sessionEmail').textContent = existingEmail;
     $('switchAccountBtn').onclick = async () => {
@@ -253,7 +315,7 @@ if ($('authForm')) {
       const fb = window.EnpageFirebase || (await window.EnpageStore?.getFirebase?.());
       if (fb?.available && fb.currentUser?.()) await fb.signOut();
       localStorage.removeItem('enpage_session');
-      $('alreadySignedIn').hidden = true;
+      setSignedInView(false);
     };
   }
 
@@ -279,15 +341,22 @@ if ($('authForm')) {
     $('nameRow').style.display = m === 'up' ? 'grid' : 'none';
     $('forgotBtn').style.display = m === 'in' ? 'inline-block' : 'none';
     $('passMeter').hidden = m !== 'up';
+    if ($('passConfirmWrap')) $('passConfirmWrap').hidden = m !== 'up';
+    if ($('verifyEmailNote')) $('verifyEmailNote').hidden = m !== 'up';
+    if ($('usernameStatus')) $('usernameStatus').hidden = m !== 'up' || !$('usernameStatus').textContent;
     $('forgotNote').hidden = true;
 
     $('pass').autocomplete = m === 'up' ? 'new-password' : 'current-password';
-    $('pass').placeholder = m === 'up' ? 'Create a password (6+ characters)' : 'Enter your password';
+    $('pass').placeholder = m === 'up' ? 'Create a password (8+ characters)' : 'Enter your password';
     $('authTitle').textContent = m === 'up' ? 'Create your account' : 'Welcome back';
     $('authSub').textContent = m === 'up'
-      ? 'Launch your Enpage portfolio storefront, videos, and dashboard.'
+      ? 'Free to draft first — pay only when you are ready to publish.'
       : 'Sign in to view and edit your profile.';
-    $('authBtn').textContent = m === 'up' ? 'Create account' : 'Sign in';
+    $('authBtn').textContent = m === 'up' ? 'Create free account' : 'Sign in';
+    if ($('authPlanSummary')) {
+      $('authPlanSummary').hidden = m !== 'up';
+      if (m === 'up') renderAuthPlanSummary();
+    }
     showErr('');
     showOk('');
   };
@@ -300,13 +369,13 @@ if ($('authForm')) {
     if (mode !== 'up') return;
     const v = $('pass').value;
     let score = 0;
-    if (v.length >= 6) score++;
-    if (v.length >= 9) score++;
+    if (v.length >= 8) score++;
+    if (v.length >= 11) score++;
     if (/[0-9]/.test(v) && /[a-zA-Z]/.test(v)) score++;
     if (/[^a-zA-Z0-9]/.test(v) || (/[A-Z]/.test(v) && /[a-z]/.test(v))) score++;
     const bars = document.querySelector('.ep-pass-bars');
     if (bars) bars.setAttribute('data-score', String(v ? Math.max(1, score) : 0));
-    const labels = ['Use 6+ characters with a number or symbol','Weak — add more characters','Fair — try adding a number','Good password','Strong password'];
+    const labels = ['Use 8+ characters with letters and a number','Weak — use 8+ characters with a number','Fair — try adding a capital letter or symbol','Good password','Strong password'];
     $('passMeterText').textContent = labels[v ? Math.max(1, score) : 0];
   });
 
@@ -332,10 +401,51 @@ if ($('authForm')) {
   }
 
   const newHandle = $('signupUsername');
+  let handleTimer = null;
+  let handleReqId = 0;
   newHandle.addEventListener('input',()=>{
     newHandle.value = newHandle.value.toLowerCase();
-    $('addressHint').textContent = ProfilePolicy.validUsername(newHandle.value)
-      ? displayUrl(creatorUrl(newHandle.value)) : 'Use letters, numbers and single hyphens, up to 40 characters.';
+    const val = newHandle.value.trim();
+    const st = $('usernameStatus');
+    const valid = ProfilePolicy.validUsername(val);
+    $('addressHint').textContent = valid
+      ? displayUrl(creatorUrl(val)) : 'Use letters, numbers and single hyphens, up to 40 characters.';
+    clearTimeout(handleTimer);
+    if (!st) return;
+    if (!val) { st.hidden = true; st.textContent = ''; st.className = 'ep-username-status'; return; }
+    if (!valid) {
+      st.hidden = false;
+      st.className = 'ep-username-status is-err';
+      st.textContent = 'Format invalid — use lowercase letters, numbers, and single hyphens.';
+      return;
+    }
+    st.hidden = false;
+    st.className = 'ep-username-status';
+    st.textContent = 'Checking public address…';
+    const myId = ++handleReqId;
+    handleTimer = setTimeout(async () => {
+      try {
+        let taken = false;
+        const fb = window.EnpageFirebase || (await window.EnpageStore?.getFirebase?.());
+        if (fb?.available && fb.getPublicCreator) {
+          const pub = await fb.getPublicCreator(val).catch(() => null);
+          if (pub) taken = true;
+        }
+        if (!taken) {
+          const localPages = pages();
+          if (localPages[val]) taken = true;
+        }
+        if (myId !== handleReqId) return;
+        st.className = 'ep-username-status ' + (taken ? 'is-err' : 'is-ok');
+        st.textContent = taken
+          ? 'Already taken — please choose another username.'
+          : 'Looks available (final check happens when you create your account).';
+      } catch {
+        if (myId !== handleReqId) return;
+        st.className = 'ep-username-status';
+        st.textContent = 'Could not check right now — we will verify on sign-up.';
+      }
+    }, 350);
   });
   if(location.hash==='#up') {
     try {
@@ -417,9 +527,13 @@ if ($('authForm')) {
       $('email').focus();
       return showErr('Please enter a valid email address.');
     }
-    if (mode === 'up' && pass.length < 6) {
+    if (mode === 'up' && (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/[0-9]/.test(pass))) {
       $('pass').focus();
-      return showErr('Password must be at least 6 characters long.');
+      return showErr('Password must be at least 8 characters and include both a letter and a number.');
+    }
+    if (mode === 'up' && $('passConfirm') && pass !== $('passConfirm').value) {
+      $('passConfirm').focus();
+      return showErr('Passwords do not match. Please re-enter the same password.');
     }
     if (!pass) {
       $('pass').focus();
@@ -1235,6 +1349,8 @@ if ($('dashForm')) {
         tab.classList.toggle('is-locked', n > state.maxStep && !paid);
       });
       $('wizBarFill').style.width = (s * 20) + '%';
+      const pctEl = $('wizProgressPct');
+      if (pctEl) pctEl.textContent = `Step ${s} of 5 · ${s * 20}% complete`;
       $('wizBackBtn').hidden = s === 1;
       $('saveDraftBtn').hidden = $('saveState').hidden = s === 5;
       $('wizNextBtn').hidden = s === 5;
@@ -1621,6 +1737,82 @@ if ($('dashForm')) {
     n.parentNode.replaceChild(frag, n);
   });
 
+  // Authoritative language state (prevents stale multi-scope googtrans cookies from locking the site in Hindi).
+  const LANG_LOWER = new Map(LANGS.map(([c]) => [c.toLowerCase(), c]));
+  const RTL_LANGS = new Set(['ar', 'ur', 'he', 'fa']);
+  const normLang = raw => LANG_LOWER.get(String(raw || '').trim().toLowerCase()) || 'en';
+  const readCookieLang = () => {
+    const all = [...document.cookie.matchAll(/googtrans=(?:\/|%2[fF])[^;/]+(?:\/|%2[fF])([a-zA-Z-]+)/g)];
+    return all.length ? normLang(all[all.length - 1][1]) : '';
+  };
+  const cookieDomains = () => {
+    const out = new Set(['']);
+    const host = location.hostname || '';
+    if (host) {
+      out.add(host);
+      if (host.includes('.')) out.add('.' + host);
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+        const parts = host.split('.');
+        for (let i = 1; i < parts.length - 1; i++) {
+          const parent = parts.slice(i).join('.');
+          if (parent && parent.includes('.')) {
+            out.add(parent);
+            out.add('.' + parent);
+          }
+        }
+      }
+    }
+    return [...out];
+  };
+  const cookiePaths = () => {
+    const out = new Set(['/']);
+    const segs = (location.pathname || '/').split('/').filter(Boolean);
+    let acc = '';
+    for (const seg of segs) {
+      acc += '/' + seg;
+      out.add(acc);
+      out.add(acc + '/');
+    }
+    return [...out];
+  };
+  const clearGoogTransCookies = () => {
+    const exp = 'max-age=0;expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    const domains = cookieDomains();
+    const paths = cookiePaths();
+    for (const d of domains) {
+      for (const p of paths) {
+        document.cookie = 'googtrans=;' + exp + ';path=' + p + (d ? ';domain=' + d : '');
+      }
+    }
+  };
+  const applyLangCookie = code => {
+    const target = normLang(code);
+    clearGoogTransCookies();
+    if (target === 'en') return;
+    document.cookie = 'googtrans=/en/' + target + ';path=/;max-age=31536000;SameSite=Lax';
+    if (readCookieLang() !== target && location.protocol === 'https:') {
+      document.cookie = 'googtrans=/en/' + target + ';path=/;max-age=31536000;SameSite=None;Secure';
+    }
+  };
+  const getSavedLang = () => {
+    try {
+      const stored = localStorage.getItem('enpage_lang');
+      if (stored !== null && stored !== '') return normLang(stored);
+    } catch {}
+    return readCookieLang() || 'en';
+  };
+  const setLang = code => {
+    const target = normLang(code);
+    try { localStorage.setItem('enpage_lang', target); } catch {}
+    applyLangCookie(target);
+    location.reload();
+  };
+  const activeLang = getSavedLang();
+  window.__enpageActiveLang = activeLang;
+  applyLangCookie(activeLang);
+  document.documentElement.lang = activeLang;
+  document.documentElement.dir = RTL_LANGS.has(activeLang) ? 'rtl' : 'ltr';
+
   // header selectors
   const navLinks = document.querySelector('.nav-links');
   if (navLinks) {
@@ -1629,18 +1821,8 @@ if ($('dashForm')) {
     const langSel = document.createElement('select');
     langSel.title = 'Language';
     LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; langSel.appendChild(o); });
-    const curLang = (document.cookie.match(/googtrans=\/en\/([a-zA-Z-]+)/) || [])[1] || 'en';
-    langSel.value = curLang;
-    langSel.onchange = () => {
-      const v = langSel.value;
-      if (v === 'en') {
-        document.cookie = 'googtrans=;path=/;max-age=0';
-        document.cookie = 'googtrans=;path=/;domain=' + location.hostname + ';max-age=0';
-      } else {
-        document.cookie = 'googtrans=/en/' + v + ';path=/;max-age=31536000';
-      }
-      location.reload();
-    };
+    langSel.value = activeLang;
+    langSel.onchange = () => setLang(langSel.value);
     const curSel = document.createElement('select');
     curSel.title = 'Country / currency';
     Object.entries(CUR).forEach(([code, v]) => {
@@ -1662,26 +1844,78 @@ if ($('dashForm')) {
     if (e.key === 'enpage_currency' && e.newValue && (CUR[e.newValue] || Object.hasOwn(EP_CURRENCIES, e.newValue))) {
       applyCurrency(e.newValue);
     }
+    if (e.key === 'enpage_lang') {
+      const next = normLang(e.newValue);
+      if (next !== activeLang) {
+        applyLangCookie(next);
+        location.reload();
+      }
+    }
   });
   window.addEventListener('pageshow', () => {
     const saved = localStorage.getItem('enpage_currency');
     if (saved && (CUR[saved] || Object.hasOwn(EP_CURRENCIES, saved))) applyCurrency(saved);
+    const savedLang = getSavedLang();
+    if (savedLang !== activeLang) {
+      applyLangCookie(savedLang);
+      location.reload();
+    }
   });
 
   // Google Translate engine: load immediately only if a non-English language is active, otherwise on demand.
-  const activeLang = (document.cookie.match(/googtrans=\/en\/([a-zA-Z-]+)/) || [])[1];
+  const syncTranslateCombo = target => {
+    if (!target || target === 'en') return;
+    let tries = 0;
+    const applyOnce = () => {
+      const combo = document.querySelector('select.goog-te-combo');
+      if (!combo || !combo.options || !combo.options.length) return false;
+      const wanted = [...combo.options].some(o => o.value === target)
+        ? target
+        : (target === 'he' && [...combo.options].some(o => o.value === 'iw') ? 'iw' : '');
+      if (!wanted) return false;
+      if (combo.value !== wanted) {
+        combo.value = wanted;
+        combo.dispatchEvent(new Event('change'));
+      }
+      return true;
+    };
+    const timer = setInterval(() => {
+      tries += 1;
+      const ok = applyOnce();
+      if (ok) {
+        clearInterval(timer);
+        setTimeout(applyOnce, 600);
+      } else if (tries >= 30) {
+        clearInterval(timer);
+      }
+    }, 200);
+  };
   window.__loadEnpageTranslate = function () {
     if (window.__enpageTranslateLoaded) return;
     window.__enpageTranslateLoaded = true;
+    const html = document.documentElement;
+    html.classList.add('ep-translating');
+    const done = () => html.classList.remove('ep-translating');
+    const safety = setTimeout(done, 900);
+    const mo = new MutationObserver(() => {
+      if (html.classList.contains('translated-ltr') || html.classList.contains('translated-rtl')) {
+        clearTimeout(safety);
+        mo.disconnect();
+        setTimeout(done, 80);
+      }
+    });
+    mo.observe(html, { attributes: true, attributeFilter: ['class'] });
     const holder = document.createElement('div');
     holder.id = 'google_translate_element';
     holder.style.display = 'none';
     document.body.appendChild(holder);
     window.googleTranslateElementInit = function () {
       new google.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+      syncTranslateCombo(getSavedLang());
     };
     const s = document.createElement('script');
     s.async = true;
+    s.onerror = () => { clearTimeout(safety); mo.disconnect(); done(); };
     s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
     document.head.appendChild(s);
   };
@@ -1694,7 +1928,7 @@ if ($('dashForm')) {
   // shorten selector labels immediately (no layout delay)
   document.querySelectorAll('.head-selects select').forEach(sel => {
     [...sel.options].forEach(o => {
-      if (/^[A-Z]{3}$/.test(o.value) || o.value.length <= 5 && /^[a-z-]+$/.test(o.value)) {
+      if (/^[A-Z]{3}$/.test(o.value) || o.value.length <= 5 && /^[a-zA-Z-]+$/.test(o.value)) {
         o.dataset.full = o.textContent;
         o.textContent = o.value.toUpperCase().replace('ZH-CN', '中文');
       }
@@ -1748,7 +1982,7 @@ if ($('dashForm')) {
     box.dataset.pills = '1';
     selects.forEach((sel, idx) => {
       const wrap = document.createElement('div');
-      wrap.className = 'pill-wrap';
+      wrap.className = 'pill-wrap notranslate';
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'pill-btn';
       const menu = document.createElement('div');
@@ -1820,10 +2054,11 @@ if ($('dashForm')) {
 
 // v25 superseded by v47 5-step onboarding wizard (toast/QR/progress built in)
 
-// v27 RTL direction for Arabic/Urdu/Hebrew/Persian
+// v27 RTL/LTR direction synced from authoritative active language
 (function(){
-  const m=document.cookie.match(/googtrans=\/en\/([a-z-]+)/);
-  if(m&&['ar','ur','he','fa'].includes(m[1]))document.documentElement.dir='rtl';
+  const lang = window.__enpageActiveLang || 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = ['ar','ur','he','fa'].includes(lang) ? 'rtl' : 'ltr';
 })();
 
 // v28 header shadow on scroll
@@ -1892,7 +2127,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
   }
   function popupFor(sel,title,idx){
     let pop=document.querySelector('.picker-popup');
-    if(!pop){pop=document.createElement('div');pop.className='picker-popup';document.body.appendChild(pop);}
+    if(!pop){pop=document.createElement('div');pop.className='picker-popup notranslate';document.body.appendChild(pop);}
     pop.innerHTML='<div class="picker-card"><div class="picker-head"><h3>'+title+'</h3><button type="button" class="picker-close" aria-label="Close">×</button></div><div class="picker-grid">'+
       [...sel.options].map(o=>'<button type="button" data-v="'+o.value+'" class="'+(o.value===sel.value?'sel':'')+'">'+
         (o.dataset.full||o.textContent)+'</button>').join('')+'</div></div>';
@@ -1926,7 +2161,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){
     });
     if(window.innerWidth<=860){
       let holder=sheet.querySelector('.sheet-selects');
-      if(!holder){holder=document.createElement('div');holder.className='sheet-selects';sheet.appendChild(holder);}
+      if(!holder){holder=document.createElement('div');holder.className='sheet-selects notranslate';sheet.appendChild(holder);}
       pills.forEach(p=>{if(p.parentElement!==holder)holder.appendChild(p);});
     } else {
       pills.forEach(p=>{if(p.parentElement!==box)box.appendChild(p);});

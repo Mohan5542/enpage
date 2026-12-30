@@ -79,9 +79,9 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
     CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY, expires INTEGER, email TEXT);
     CREATE TABLE IF NOT EXISTS admin_credentials(email TEXT PRIMARY KEY, salt TEXT NOT NULL, digest BLOB NOT NULL, is_custom INTEGER DEFAULT 0, updated INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS payment_settings(id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL);`);
-  try{db.exec('ALTER TABLE admin_sessions ADD COLUMN email TEXT');}catch{}
   try{db.exec("ALTER TABLE receipts ADD COLUMN method TEXT DEFAULT 'upi'");}catch{}
   try{db.exec("ALTER TABLE receipts ADD COLUMN currency TEXT DEFAULT 'INR'");}catch{}
+  try{db.exec("ALTER TABLE receipts ADD COLUMN reject_reason TEXT");}catch{}
 
   function getPaymentConfig(){
     let saved={};
@@ -226,7 +226,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
     const receiptRows=db.prepare(`SELECT r.*,a.email,p.slug FROM receipts r
       LEFT JOIN accounts a ON a.id=r.owner LEFT JOIN pages p ON p.owner=r.owner
       ORDER BY (r.state='pending') DESC,r.submitted DESC`).all()
-      .map(r=>({...r,method:r.method||'upi',currency:r.currency||'INR',source:'server'}));
+      .map(r=>({...r,method:r.method||'upi',currency:r.currency||'INR',rejectReason:r.reject_reason||'',source:'server'}));
     const withReceipts=new Set(receiptRows.map(r=>r.owner).filter(Boolean));
     const accountRows=db.prepare(`SELECT a.id AS owner,a.email,p.slug,x.created,x.expires,x.paid,x.plan,x.setup,p.profile
       FROM accounts a
@@ -257,7 +257,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
     res.json({rows:[...receiptRows,...accountRows],adminEmail:req.adminEmail,paymentSettings:getPaymentConfig()});
   });
   router.post('/admin/review',(req,res)=>{
-    const {id,decision}=req.body;
+    const {id,decision,reason}=req.body;
     if(typeof id!=='string'||!['approve','reject'].includes(decision)) return res.sendStatus(400);
     db.exec('BEGIN IMMEDIATE');
     try{
@@ -268,7 +268,7 @@ export function installReviews({router,db,get,run,clock,cookie,options,manual,ga
         approved?now:null,approved?null:r.deadline,r.owner,id).changes){
         db.exec('ROLLBACK');return res.sendStatus(409);
       }
-      run('UPDATE receipts SET state=?,reviewed=? WHERE id=?',approved?'approved':'rejected',now,id);
+      run('UPDATE receipts SET state=?,reviewed=?,reject_reason=? WHERE id=?',approved?'approved':'rejected',now,approved?null:(reason||null),id);
       if(!approved) run('UPDATE access SET checkout=NULL,plan=NULL WHERE owner=?',r.owner);
       db.exec('COMMIT');
       res.json({ok:true});

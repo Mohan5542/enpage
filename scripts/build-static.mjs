@@ -23,6 +23,7 @@ const PUBLIC_FILES = [
 ];
 
 const PUBLIC_DIRS = [
+  'about',
   'assets',
   'admin',
   'contact',
@@ -111,6 +112,7 @@ const requiredPages = [
   'contact/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'about/index.html',
 ];
 for (const rel of requiredPages) {
   const full = path.join(OUT, rel);

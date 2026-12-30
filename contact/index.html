@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Contact Enpage — Enpage</title>
-<meta name="description" content="Do you need a website, what the chatbot says, who sees your leads, pricing and cancellation.">
+<title>Contact — Enpage</title>
+<meta name="description" content="Contact the Enpage team using the message form or email info@brandique.in. Replies usually within one business day.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=69">
-<meta property="og:title" content="Enpage — Your enquiry page, chatbot and booking in one link"><meta property="og:description" content="Premium coach page, 24/7 chatbot, booking form and private leads list."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=69"></script>
-<link rel="stylesheet" href="../assets/footer.css?v=69">
+<link rel="stylesheet" href="../assets/styles.css?v=74">
+<meta property="og:title" content="Contact — Enpage"><meta property="og:description" content="Send a message to the Enpage team at info@brandique.in. Replies usually within one business day."><meta property="og:type" content="website"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E"><script defer src="../assets/release.js?v=74"></script>
+<link rel="stylesheet" href="../assets/footer.css?v=74">
 </head>
 <body>
 
@@ -29,7 +29,69 @@
   </div>
 </nav>
 
-<header class="page-hero"><div class="wrap"><div class="kicker">Contact Enpage</div><h1>Message us — no calls needed</h1><p class="lead">Email us at <a href="mailto:info@brandique.in">info@brandique.in</a> and we reply by message, usually within one business day.</p><p>Enpage — A BrandiQue Venture, Visakhapatnam, India.</p></div></header><footer class="ep-foot">
+<header class="page-hero">
+  <div class="wrap">
+    <div class="kicker">Contact Enpage</div>
+    <h1>Message us — no calls needed</h1>
+    <p class="lead">Questions about plans, manual payment verification, invoices, or custom domains? Reach out below and we reply by message, usually within one business day.</p>
+
+    <div class="ep-contact-grid">
+      <aside class="ep-contact-info">
+        <h2>Support details</h2>
+        <dl>
+          <div>
+            <dt>Email</dt>
+            <dd><a href="mailto:info@brandique.in">info@brandique.in</a></dd>
+          </div>
+          <div>
+            <dt>Response time</dt>
+            <dd>Usually within 1 business day (Mon–Sat, IST)</dd>
+          </div>
+          <div>
+            <dt>Payment review &amp; invoices</dt>
+            <dd>2–12 business hours after submitting your reference in Step 5</dd>
+          </div>
+          <div>
+            <dt>Business &amp; location</dt>
+            <dd>BrandiQue Web Solutions<br>Visakhapatnam, Andhra Pradesh, India</dd>
+          </div>
+        </dl>
+        <p style="margin-top:16px"><button type="button" class="btn btn-ghost" id="copyEmailBtn">Copy email address</button></p>
+        <p id="copyEmailStatus" role="status" style="font-size:13px;color:var(--muted);margin-top:8px"></p>
+      </aside>
+
+      <form id="contactForm" class="ep-contact-form" novalidate>
+        <h2>Send a message</h2>
+        <div class="ep-field">
+          <label for="ctName">Your name <span aria-hidden="true">*</span></label>
+          <input id="ctName" required placeholder="Full name">
+        </div>
+        <div class="ep-field">
+          <label for="ctEmail">Your email <span aria-hidden="true">*</span></label>
+          <input id="ctEmail" type="email" required placeholder="you@email.com">
+        </div>
+        <div class="ep-field">
+          <label for="ctTopic">Topic</label>
+          <select id="ctTopic">
+            <option>Pricing &amp; plans</option>
+            <option>Payment verification / invoice</option>
+            <option>Setup &amp; customization</option>
+            <option>Care plan or refund</option>
+            <option>Other enquiry</option>
+          </select>
+        </div>
+        <div class="ep-field">
+          <label for="ctMsg">Message <span aria-hidden="true">*</span></label>
+          <textarea id="ctMsg" rows="4" required placeholder="Tell us what you need help with…"></textarea>
+        </div>
+        <button type="submit" class="btn btn-clay">Open email draft</button>
+        <p id="contactStatus" role="status" aria-live="polite" style="font-size:13.5px;color:var(--muted);margin:0">Opens your email app addressed to info@brandique.in so you control sending directly.</p>
+      </form>
+    </div>
+  </div>
+</header>
+
+<footer class="ep-foot">
   <div class="wrap">
     <div class="ep-foot-main">
       <div class="ep-foot-intro">
@@ -37,13 +99,50 @@
         <p>Show your work, share your services and turn enquiries into conversations.</p>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
-      <nav aria-label="Explore"><h4>Explore</h4><a href="../how-it-works/">How it works</a><a href="../features/">Features</a><a href="../pricing/">Pricing</a></nav>
+      <nav aria-label="Explore"><h4>Explore</h4><a href="../how-it-works/">How it works</a><a href="../features/">Features</a><a href="../pricing/">Pricing</a><a href="../about/">About</a></nav>
       <nav aria-label="Creators"><h4>Creators</h4><a href="../signin/#up">Create account</a><a href="../signin/">Sign in</a><a href="../dashboard/">Dashboard</a></nav>
       <nav aria-label="Support"><h4>Support</h4><a href="../faq/">FAQs</a><a href="../contact/">Contact us</a><a href="mailto:info@brandique.in">info@brandique.in</a></nav>
     </div>
-    <div class="ep-foot-end"><div><a class="ep-admin-link" href="../admin/" aria-label="Admin sign in">©</a> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
+    <div class="ep-foot-end"><div><span class="ep-foot-c">©</span> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
 </footer>
-<script src="../assets/app.js?v=69"></script>
+<script src="../assets/app.js?v=74"></script>
+<script>
+(() => {
+  const copyBtn = document.getElementById('copyEmailBtn');
+  const copyStatus = document.getElementById('copyEmailStatus');
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText('info@brandique.in');
+        copyStatus.textContent = 'Copied info@brandique.in';
+      } catch {
+        copyStatus.textContent = 'Email: info@brandique.in';
+      }
+    };
+  }
+  const form = document.getElementById('contactForm');
+  const status = document.getElementById('contactStatus');
+  if (form) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const nameEl = document.getElementById('ctName');
+      const emailEl = document.getElementById('ctEmail');
+      const topicEl = document.getElementById('ctTopic');
+      const msgEl = document.getElementById('ctMsg');
+      const name = nameEl.value.trim();
+      const email = emailEl.value.trim();
+      const msg = msgEl.value.trim();
+      if (name.length < 2) { status.textContent = 'Please enter your name.'; nameEl.focus(); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = 'Please enter a valid email address.'; emailEl.focus(); return; }
+      if (msg.length < 8) { status.textContent = 'Please write a short message (8+ characters).'; msgEl.focus(); return; }
+      const subject = encodeURIComponent('[Enpage] ' + topicEl.value + ' — ' + name);
+      const body = encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\nTopic: ' + topicEl.value + '\n\n' + msg);
+      status.textContent = 'Ready — opening your email app to send to info@brandique.in.';
+      location.href = 'mailto:info@brandique.in?subject=' + subject + '&body=' + body;
+    });
+  }
+})();
+</script>
 </body>
 </html>

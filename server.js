@@ -95,6 +95,7 @@ const KNOWN_PAGES = new Set([
   'contact',
   'privacy',
   'terms',
+  'about',
 ]);
 
 const COMPRESSIBLE_EXT = new Set(['.html', '.css', '.js', '.json', '.svg', '.txt', '.xml']);

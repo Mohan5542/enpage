@@ -127,23 +127,81 @@
     );
   }
 
+  const PLAN_BREAKDOWN={
+    starter:'Starter ($199 setup + $29 1st mo)',
+    complete:'Complete ($499 setup + $49 1st mo)',
+    growth:'Growth ($899 setup + $99 1st mo)'
+  };
+  const AUDIT_KEY='enpage_admin_audit';
+  function readAudit(){
+    try{const list=JSON.parse(localStorage.getItem(AUDIT_KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}
+  }
+  function renderAudit(){
+    const ul=$('auditLogList');if(!ul)return;
+    const entries=readAudit();
+    if(!entries.length){ul.innerHTML='<li>No actions logged on this device yet.</li>';return;}
+    ul.replaceChildren(...entries.slice(0,30).map(e=>{
+      const li=document.createElement('li');
+      li.textContent=new Date(e.at).toLocaleString()+' — '+e.action+(e.detail?' ('+e.detail+')':'');
+      return li;
+    }));
+  }
+  function logAudit(action,detail=''){
+    try{
+      const next=[{at:Date.now(),action,detail},...readAudit()].slice(0,50);
+      localStorage.setItem(AUDIT_KEY,JSON.stringify(next));
+      renderAudit();
+    }catch{}
+  }
+  function csvCell(v){
+    let s=String(v??'').replace(/\r?\n/g,' ');
+    if(/^[=+\-@\t]/.test(s)) s="'"+s;
+    return '"'+s.replace(/"/g,'""')+'"';
+  }
+  function exportCsv(){
+    const headers=['Name','Email','Username','Mobile','Location','Status','Method','Plan','Currency','Amount','Reference','Submitted','Reviewed','Registered'];
+    const lines=[headers.map(csvCell).join(',')];
+    for(const r of records){
+      lines.push([r.name,r.email,r.slug,r.phone,r.address,r.state,r.method||'upi',r.plan,r.currency||'INR',r.amount??'',r.utr,date(r.submitted),date(r.reviewed),date(r.created)].map(csvCell).join(','));
+    }
+    const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='enpage-accounts-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    logAudit('Exported CSV',records.length+' accounts');
+  }
+
   function display(){
     const term=$('findUser').value.trim().toLowerCase(),filter=$('paymentFilter').value;
     const rows=records.filter(r=>(!filter||r.state===filter)&&[r.name,r.slug,r.email,r.phone,r.utr,r.payer,...(r.history||[]).map(h=>h.utr)].join(' ').toLowerCase().includes(term));
-    $('totals').textContent=records.length+' accounts · '+records.filter(r=>r.state==='pending').length+' awaiting review · '+records.filter(r=>r.state==='approved').length+' approved';
+    const pending=records.filter(r=>r.state==='pending').length;
+    const approvedRows=records.filter(r=>r.state==='approved');
+    const expiredCount=records.filter(r=>r.state==='expired').length;
+    $('totals').textContent=records.length+' accounts · '+pending+' awaiting review · '+approvedRows.length+' approved'+(expiredCount?' · '+expiredCount+' expired':'');
+    if($('revenueSummary')){
+      const sumInr=approvedRows.filter(r=>String(r.currency||'INR').toUpperCase()!=='USD').reduce((s,r)=>s+(Number(r.amount)||0),0);
+      const sumUsd=approvedRows.filter(r=>String(r.currency||'').toUpperCase()==='USD').reduce((s,r)=>s+(Number(r.amount)||0),0);
+      $('revenueSummary').textContent='Approved revenue totals: ₹'+sumInr.toLocaleString('en-IN')+' INR · $'+sumUsd.toLocaleString('en-US')+' USD';
+    }
     list.replaceChildren(...rows.map(card));
     if(!rows.length)list.textContent='No matching accounts.';
+    renderAudit();
   }
   $('findUser').oninput=$('paymentFilter').onchange=display;
+  if($('exportCsvBtn'))$('exportCsvBtn').onclick=exportCsv;
 
   const date=value=>value?new Date(value).toLocaleString():'—';
   function hide(message){
     stopWatching?.();stopWatching=null;
     generation++;records=[];$('totals').textContent='';
+    if($('revenueSummary'))$('revenueSummary').textContent='';
     if($('adminWho'))$('adminWho').textContent='';
     if($('linkGoogleWrap'))$('linkGoogleWrap').hidden=true;
     if(changePassBox)changePassBox.hidden=true;
     if($('paymentSettingsBox'))$('paymentSettingsBox').hidden=true;
+    if($('purgeConfirmBox'))$('purgeConfirmBox').hidden=true;
     panel.hidden=true;
     list.replaceChildren();
     login.reset();
@@ -153,13 +211,13 @@
     status.textContent=message;
   }
 
-  async function submitDecision(r,decision){
+  async function submitDecision(r,decision,reason=''){
     if(r.source==='firebase'){
       const fb=await getFirebase();
       if(!fb?.available)throw Error('Firebase unavailable');
-      return fb.reviewer('review',{id:r.id,decision,utr:r.utr});
+      return fb.reviewer('review',{id:r.id,decision,utr:r.utr,reason});
     }
-    return epRequest('admin/review','POST',{id:r.id,decision,utr:r.utr});
+    return epRequest('admin/review','POST',{id:r.id,decision,utr:r.utr,reason});
   }
 
   const METHOD_LABELS={upi:'UPI',paypal:'PayPal',card:'Card / Link',bank:'Bank / Wise'};
@@ -186,13 +244,19 @@
     const payMethod=METHOD_LABELS[r.method]||METHOD_LABELS.upi;
     const total=fmtReceiptAmount(r.amount,payCur);
     const fields=document.createElement('dl');
-    for(const [label,value] of Object.entries({
+    const planText=PLAN_BREAKDOWN[String(r.plan||'').toLowerCase()]||r.plan;
+    const entries = {
       'Email':r.email,'Username':r.slug,'Mobile':r.phone,'Location':r.address,
-      'Payment method':payMethod,'Payer ID / Email':r.payer,'Plan':r.plan,'Total':total,
-      'Reference / UTR':r.utr,'Submitted':date(r.submitted),'Reviewed':date(r.reviewed),
+      'Payment method':payMethod,'Payer ID / Email':r.payer,'Plan':planText,'Total':total,
+      'Reference / UTR':r.utr
+    };
+    if(r.rejectReason || r.reason) entries['Rejection reason'] = r.rejectReason || r.reason;
+    Object.assign(entries, {
+      'Submitted':date(r.submitted),'Reviewed':date(r.reviewed),
       'Registered':date(r.created),'Last login':date(r.last),
       'Sign-in method':r.provider || (r.source==='server'?'server account':'')
-    })){
+    });
+    for(const [label,value] of Object.entries(entries)){
       const dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=label;dd.textContent=value||'—';fields.append(dt,dd);
     }
@@ -212,10 +276,25 @@
       button.className='btn '+(decision==='approve'?'btn-clay':'btn-ghost');
       button.textContent=decision==='approve'?'Approve payment':'Reject reference';
       button.onclick=async()=>{
-        if(!confirm(decision==='approve'?'Verified '+total+' via '+payMethod+' (ref '+r.utr+') in your account? Activate '+r.email+'?':'Reject this reference? The original deadline applies. No refund is sent automatically.'))return;
+        let reason = '';
+        if(decision==='approve'){
+          if(!confirm('Verified '+total+' via '+payMethod+' (ref '+r.utr+') in your account? Activate '+r.email+'?'))return;
+        }else{
+          reason = prompt('Enter rejection reason for customer (e.g. Reference not found in bank account / Invalid amount):', 'Reference / UTR not found in bank account');
+          if(reason === null) return;
+        }
         article.inert=true;
         try{
-          await submitDecision(r,decision);
+          await submitDecision(r,decision,reason);
+          logAudit(decision==='approve'?'Approved payment':'Rejected reference',(r.email||r.slug)+' · '+total+(reason?' · Reason: '+reason:''));
+          if(decision==='reject' && r.email){
+            const mailSubject = encodeURIComponent('Update on your Enpage payment verification');
+            const mailBody = encodeURIComponent(`Hi ${r.name || 'Creator'},\n\nWe were unable to verify your payment reference (${r.utr || '—'}).\nReason: ${reason || 'Reference not found in account'}\n\nPlease check your transaction receipt or reply with a payment screenshot so we can help activate your account.\n\nBest regards,\nEnpage Admin Team`);
+            const mailLink = `mailto:${encodeURIComponent(r.email)}?subject=${mailSubject}&body=${mailBody}`;
+            if(confirm(`Reference marked as rejected.\nWould you like to send an email notification to ${r.email} now?`)){
+              window.open(mailLink, '_blank');
+            }
+          }
           await refresh();
         }catch(e){
           article.inert=false;
@@ -229,8 +308,7 @@
   }
 
   function showPanel({rows,signedEmail,serverOk,fbOk,hasServer,fbAvailable,fbError}){
-    $('rulesHelp').hidden=fbError?.code!=='permission-denied';
-    $('adminSetup').hidden=true;
+    if($('rulesHelp'))$('rulesHelp').hidden=fbError?.code!=='permission-denied';
     if(resetBox)resetBox.hidden=true;
     login.hidden=true;login.reset();
     maskAllPasswords();
@@ -307,7 +385,7 @@
 
       if(current!==generation)return serverOk || fbOk;
       if(!serverOk && !fbOk){
-        $('rulesHelp').hidden=fbError?.code!=='permission-denied';
+        if($('rulesHelp'))$('rulesHelp').hidden=fbError?.code!=='permission-denied';
         if(justSignedIn){
           status.textContent='Sign-in verified, but the browser blocked the session cookie in this preview frame. Open /admin/ in a full browser tab or enable cookies for this site.';
           return false;
@@ -332,7 +410,7 @@
     }catch(e){
       if(current!==generation)return false;
       if(e.status!==401)console.error('Review loading failed',e.code||e.name);
-      $('rulesHelp').hidden=e.code!=='permission-denied';
+      if($('rulesHelp'))$('rulesHelp').hidden=e.code!=='permission-denied';
       if(e.status===401 && !login.hidden){
         status.textContent=justSignedIn?'Session verification failed. Open /admin/ in a new browser tab or retry.':'';
         return false;
@@ -516,6 +594,7 @@
         }
         if(!savedAny) throw Error('Sign in again to save payment settings.');
         $('paymentSettingsBox').hidden=true;
+        logAudit('Updated payment methods');
         status.textContent='Payment methods saved (UPI / PayPal / Card / Bank).';
       }catch(err){
         status.textContent=err?.status===400?'Check your UPI ID, PayPal email, PayPal.Me handle, or https:// card link.':err?.status===401?'Session expired. Sign in again.':(err?.message||'Could not save payment settings.');
@@ -541,6 +620,7 @@
         await epRequest('admin/reset','POST',{newPassword});
         $('cpNewPass').value='';$('cpConfirmPass').value='';
         changePassBox.hidden=true;
+        logAudit('Changed admin password');
         status.textContent='Admin password updated.';
       }catch(err){
         status.textContent=err?.status===401?'Session expired. Sign in again.':'Could not update password.';
@@ -549,8 +629,24 @@
   }
 
   if($('purgeExpiredBtn')){
-    $('purgeExpiredBtn').onclick=async()=>{
-      if(!confirm('Delete all unpaid accounts whose 7-day setup window has expired?'))return;
+    $('purgeExpiredBtn').onclick=()=>{
+      const box=$('purgeConfirmBox');
+      if(!box)return;
+      const expiredCount=records.filter(r=>r.state==='expired').length;
+      if($('purgeCountText')) $('purgeCountText').textContent=expiredCount?expiredCount+' expired unpaid account(s) currently listed will be permanently deleted.':'No expired unpaid accounts are currently listed (checking server & Firebase will confirm).';
+      if($('purgeConfirmInput'))$('purgeConfirmInput').value='';
+      box.hidden=false;
+      $('purgeConfirmInput')?.focus();
+    };
+  }
+  if($('purgeCancelBtn'))$('purgeCancelBtn').onclick=()=>{$('purgeConfirmBox').hidden=true;};
+  if($('purgeConfirmBtn')){
+    $('purgeConfirmBtn').onclick=async()=>{
+      if($('purgeConfirmInput')?.value.trim()!=='DELETE'){
+        status.textContent='Type DELETE in capitals to confirm deletion.';
+        return;
+      }
+      $('purgeConfirmBox').hidden=true;
       status.textContent='Checking and deleting expired unpaid accounts…';
       let total=0;
       try{
@@ -565,6 +661,7 @@
           const fbRes=await fb.reviewer('purge');
           total+=Number(fbRes?.removed||0);
         }
+        logAudit('Purged expired unpaid accounts',total+' removed');
         await refresh();
         status.textContent=total?total+' expired unpaid account(s) deleted.':'No expired unpaid accounts found.';
       }catch(err){
@@ -573,7 +670,7 @@
     };
   }
 
-  $('copyRules').onclick=async()=>{
+  if($('copyRules'))$('copyRules').onclick=async()=>{
     try{
       const response=await fetch('../firestore.rules',{cache:'no-store'});
       const rules=await response.text();
@@ -603,14 +700,12 @@
     hasServerCached=Boolean(server);
     if(server) await refresh();
     else{
-      $('adminSetup').hidden=false;
       status.textContent='';
       const fb=await getFirebase();
       if(fb?.available && await fb.waitForAuth()) await refresh();
     }
   }).catch(async()=>{
     hasServerCached=false;
-    $('adminSetup').hidden=false;
     status.textContent='';
     const fb=await getFirebase();
     if(fb?.available && await fb.waitForAuth()) await refresh();

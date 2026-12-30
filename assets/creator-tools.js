@@ -27,35 +27,57 @@ globalThis.CreatorTools = (() => {
     }
     return text=>{
       const q=normalize(text);
+      const handoff=p.whatsapp
+        ?'You can also ask '+p.name+' directly via WhatsApp or the enquiry form below.'
+        :'You can send a message using the enquiry form below to reach '+p.name+' directly.';
+      const parts=[];
       const faq=best(p.customQa,'q',q);
-      if(faq) return faq.a;
-      if(/refund|cancel|emi\b|installment|payment policy/.test(q)) return p.botPaymentInfo||missing;
-      if(/phone|mobile|whatsapp|email|contact|reach|social|instagram|సంప్రద|ఫోన్/.test(q)) return contact||missing;
-      if(/\b(book|booking|schedule)\b/.test(q) && !p.calendar && !p.botSchedule && !contact && !p.botHours && !input.sharedCopy) return 'Use Request a call to suggest a time. A time is only confirmed after the creator responds.';
-      if(/schedule|book|availability|available|openings|hours|timing|appointment|call|సమయం/.test(q))
-        return join([p.availabilityStatus,p.nextOpening,p.botHours,p.responseTime,p.botSchedule,p.calendar||contact])||missing;
-      if(/video|youtube|walkthrough/.test(q)) return join(p.videos.map(v=>join([v.title,v.youtubeUrl])))||p.youtube||missing;
-      if(/location|based|address|city/.test(q)) return p.location||p.city||missing;
-      if(/language|speak/.test(q)) return p.botLanguages||missing;
-      if(/credential|qualification|experience|certifi/.test(q)) return join([p.yearsExp,...p.credentials.map(c=>join([c.label,c.detail]))])||missing;
-      if(/result|testimonial|review/.test(q)) return join(p.resultsList.map(r=>join([r.client,r.outcome,r.timeframe])))||missing;
-      if(/process|how it works/.test(q)) return join(p.processSteps.map(s=>join([s.title,s.detail])))||missing;
-      if(/guarantee|commitment/.test(q)) return join(p.guarantees.map(g=>join([g.title,g.detail])))||missing;
-      if(/portfolio|projects?|case stud|previous work/.test(q)) return join(p.portfolioItems.map(w=>join([w.title,w.summary,w.outcome])))||missing;
-      if(/prerequisite|requirement/.test(q)) return p.botPrereq||missing;
-      if(/ideal for|best for|who is this for/.test(q)&&p.botIdeal) return p.botIdeal;
-      if(/include|deliverable/.test(q)&&p.botIncluded&&!best(p.services,'title',q)) return p.botIncluded;
+      if(faq) parts.push(faq.a);
+      if(/refund|cancel|emi\b|installment|payment policy|money back/.test(q) && p.botPaymentInfo) parts.push(p.botPaymentInfo);
+      if(/guarantee|commitment|risk/.test(q) && p.guarantees.length) parts.push(join(p.guarantees.map(g=>join([g.title,g.detail]))));
       const svc=best(p.services,'title',q);
-      if(svc) return offer(svc);
-      if(/duration|how long|timeline|slots|spots|ఎంత సమయం/.test(q)) return join(p.services.filter(s=>s.duration||s.timeline||s.spotsLabel).map(s=>join([s.title,s.duration,s.timeline,s.spotsLabel])))||missing;
-      if(/services?|products?|packages?|offer|price|pricing|cost|how much|fee|ధర|సేవ|entha|ent[h]?a|em unnayi|emi unnayi/.test(q))
-        return p.services.length?'Current offers: '+p.services.map(s=>join([s.title,formatPrice(s),s.duration])).join(' • '):missing;
+      if(svc) parts.push(offer(svc));
+      else if(/services?|products?|packages?|offer|price|pricing|cost|how much|fee|ధర|సేవ|entha|ent[h]?a|em unnayi|emi unnayi/.test(q) && p.services.length)
+        parts.push('Current offers: '+p.services.map(s=>join([s.title,formatPrice(s),s.duration])).join(' • '));
+      if(/duration|how long|timeline|slots|spots|ఎంత సమయం/.test(q) && !svc){
+        const dur=join(p.services.filter(s=>s.duration||s.timeline||s.spotsLabel).map(s=>join([s.title,s.duration,s.timeline,s.spotsLabel])));
+        if(dur) parts.push('Duration & timeline: '+dur);
+      }
+      if(/schedule|book|booking|availability|available|openings|hours|timing|appointment|call|సమయం/.test(q)){
+        const sched=join([p.availabilityStatus,p.nextOpening,p.botHours,p.responseTime,p.botSchedule,p.calendar||'' ]);
+        if(sched) parts.push(sched);
+        else if(!input.sharedCopy) parts.push('Use Request a call to suggest a time. A time is only confirmed after the creator responds.');
+      }
+      if(/phone|mobile|whatsapp|email|contact|reach|social|instagram|సంప్రద|ఫోన్/.test(q) && contact) parts.push(contact);
+      if(/video|youtube|walkthrough/.test(q)){
+        const vids=join(p.videos.map(v=>join([v.title,v.youtubeUrl])))||p.youtube;
+        if(vids) parts.push(vids);
+      }
+      if(/location|based|address|city/.test(q) && (p.location||p.city)) parts.push(p.location||p.city);
+      if(/language|speak/.test(q) && p.botLanguages) parts.push(p.botLanguages);
+      if(/credential|qualification|experience|certifi/.test(q)){
+        const creds=join([p.yearsExp,...p.credentials.map(c=>join([c.label,c.detail]))]);
+        if(creds) parts.push(creds);
+      }
+      if(/result|testimonial|review/.test(q) && p.resultsList.length) parts.push(join(p.resultsList.map(r=>join([r.client,r.outcome,r.timeframe]))));
+      if(/process|how it works/.test(q) && p.processSteps.length) parts.push(join(p.processSteps.map(s=>join([s.title,s.detail]))));
+      if(/portfolio|projects?|case stud|previous work/.test(q) && p.portfolioItems.length) parts.push(join(p.portfolioItems.map(w=>join([w.title,w.summary,w.outcome]))));
+      if(/prerequisite|requirement/.test(q) && p.botPrereq) parts.push(p.botPrereq);
+      if(/ideal for|best for|who is this for/.test(q) && p.botIdeal) parts.push(p.botIdeal);
+      if(/include|deliverable/.test(q) && p.botIncluded && !svc) parts.push(p.botIncluded);
       const guide=best(p.guides,'title',q);
-      if(guide) return join([guide.title,guide.steps,guide.tip]);
-      if(/guide|learn|practice|lesson|start/.test(q)&&p.guides.length) return join(p.guides.map(g=>g.title));
+      if(guide) parts.push(join([guide.title,guide.steps,guide.tip]));
+      else if(/guide|learn|practice|lesson|start/.test(q) && p.guides.length) parts.push(join(p.guides.map(g=>g.title)));
+      if(parts.length){
+        const unique=[...new Set(parts)];
+        if(/refund|cancel|guarantee/.test(q) && !p.botPaymentInfo && !p.guarantees.length){
+          unique.push('No refund or guarantee policy is listed on this profile. '+handoff);
+        }
+        return unique.join('\n\n');
+      }
       if(/^(hi|hello|hey|namaste|హాయ్)\b/.test(q)) return p.botGreeting||'Hello! Ask about '+p.name+'’s profile.';
-      if(/about|who|specialty|introduce|what do you do/.test(q)) return join([p.name,p.role,p.headline,p.about]);
-      return missing;
+      if(/\b(who are you|who is|tell me about (you|yourself|this)|specialty|introduce|what do you do)\b|^(about|bio|profile)\b/.test(q)) return join([p.name,p.role,p.headline,p.about]);
+      return 'This profile does not list that specific detail yet. '+handoff;
     };
   }
 

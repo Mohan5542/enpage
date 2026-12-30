@@ -454,28 +454,53 @@
       }
     }
 
-    // 3. Match a specific service by title
-    for (const s of services) {
+    // Compound question support (price + duration + refund/guarantee + availability)
+    const parts = [];
+    const matchedSvc = services.find((s) => {
       const titleLow = s.title.toLowerCase();
       const tokens = titleLow.split(/\s+/).filter((w) => w.length > 3);
-      if (q.includes(titleLow) || (tokens.length && tokens.filter((t) => q.includes(t)).length >= Math.min(2, tokens.length))) {
-        const price = S.formatServicePrice(s);
-        const del = s.deliverables && s.deliverables.length ? ` Includes: ${s.deliverables.slice(0, 3).join(', ')}.` : '';
-        const dur = s.duration ? ` Duration: ${s.duration}.` : '';
-        return `${s.title} is ${price}.${dur}${del}`;
+      return q.includes(titleLow) || (tokens.length && tokens.filter((t) => q.includes(t)).length >= Math.min(2, tokens.length));
+    });
+    if (matchedSvc) {
+      const price = S.formatServicePrice(matchedSvc);
+      const del = matchedSvc.deliverables && matchedSvc.deliverables.length ? ` Includes: ${matchedSvc.deliverables.slice(0, 3).join(', ')}.` : '';
+      const dur = matchedSvc.duration ? ` Duration: ${matchedSvc.duration}.` : '';
+      parts.push(`${matchedSvc.title} is ${price}.${dur}${del}`);
+    } else if (/service|offer|package|catalog|list|what do you do|sell|price|cost|rate|fee|how much/.test(q) && services.length) {
+      const summary = services
+        .slice(0, 5)
+        .map((s) => `${s.title} (${S.formatServicePrice(s)}${s.duration ? ', ' + s.duration : ''})`)
+        .join(' · ');
+      parts.push(`Current offers: ${summary}.`);
+    }
+    if (/duration|how long|timeline|weeks?|months?/.test(q) && !matchedSvc && services.length) {
+      const durs = services.filter((s) => s.duration).map((s) => `${s.title}: ${s.duration}`).join(' · ');
+      if (durs) parts.push(`Durations: ${durs}.`);
+    }
+    if (/refund|cancel|guarantee|money back|risk/.test(q)) {
+      if (p.isBlueprint) {
+        parts.push('Refunds & cancellation: This is a sample demo (no payments taken). For Enpage plans, setup fees are refundable before work starts and monthly care can be cancelled anytime via info@brandique.in.');
+      } else if (p.botPaymentInfo) {
+        parts.push(`Refunds & payment terms: ${p.botPaymentInfo}`);
+      } else if (Array.isArray(p.guarantees) && p.guarantees.length) {
+        parts.push(`Guarantee: ${p.guarantees.map((g) => [g.title, g.detail].filter(Boolean).join(' — ')).join(' · ')}`);
+      } else {
+        parts.push(`No refund or guarantee policy is listed yet. Ask ${first} directly using the enquiry form below.`);
       }
+    }
+    if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
+      const avail = [p.availabilityStatus, p.nextOpening, p.responseTime, 'Use Request a call to suggest a time.'].filter(Boolean).join(' · ');
+      if (avail) parts.push(avail);
+    }
+    if (parts.length > 1 || (parts.length === 1 && /refund|cancel|guarantee|money back/.test(q))) {
+      return [...new Set(parts)].join('\n\n');
     }
 
+    // 3. Match a specific service by title
+    if (matchedSvc) return parts[0];
+
     // 4. List all services & prices
-    if (/service|offer|package|catalog|list|what do you do|sell|price|cost|rate|fee|how much/.test(q)) {
-      if (services.length) {
-        const summary = services
-          .slice(0, 5)
-          .map((s) => `${s.title} (${S.formatServicePrice(s)}${s.duration ? ', ' + s.duration : ''})`)
-          .join(' · ');
-        return `Current offers: ${summary}.`;
-      }
-    }
+    if (parts.length) return parts[0];
 
     // 5. Recommend the right service
     if (/recommend|best|which|fit|right for me|start|choose|compare/.test(q)) {
@@ -493,15 +518,15 @@
 
     // 6. Credentials / process / work
     if (/credential|award|experience|certif|work|sample|portfolio|case stud|process|step/.test(q)) {
-      const parts = [];
-      if (p.yearsExp) parts.push(`${p.yearsExp} experience`);
+      const credParts = [];
+      if (p.yearsExp) credParts.push(`${p.yearsExp} experience`);
       if (Array.isArray(p.portfolioItems) && p.portfolioItems.length) {
-        parts.push(`${p.portfolioItems.length} featured case stud${p.portfolioItems.length === 1 ? 'y' : 'ies'}`);
+        credParts.push(`${p.portfolioItems.length} featured case stud${p.portfolioItems.length === 1 ? 'y' : 'ies'}`);
       }
       if (Array.isArray(p.processSteps) && p.processSteps.length) {
-        parts.push(`a ${p.processSteps.length}-step collaboration roadmap below`);
+        credParts.push(`a ${p.processSteps.length}-step collaboration roadmap below`);
       }
-      if (parts.length) return `This page highlights ${parts.join(', ')}. Click any case study card to inspect the full brief and measurable outcome.`;
+      if (credParts.length) return `This page highlights ${credParts.join(', ')}. Click any case study card to inspect the full brief and measurable outcome.`;
     }
 
     if (p.sharedCopy) {
@@ -511,12 +536,11 @@
       return [p.availabilityStatus,p.nextOpening,p.responseTime,p.botHours,
         contact ? 'Use the links in Contact to reach the creator.' : 'No direct contact link is listed.'].filter(Boolean).join(' · ');
     }
-    // 7. Availability / booking
-    if (/avail|open|slot|spot|book|buy|join|when|reply|response/.test(q)) {
-      return [p.availabilityStatus,p.nextOpening,p.responseTime,'Use Request a call to suggest a time.'].filter(Boolean).join(' · ');
-    }
 
-    return 'Use the enquiry form below to ask '+first+' directly.';
+    const handoff = p.isBlueprint
+      ? 'Need help from a real person? Email info@brandique.in or try the sample enquiry form below.'
+      : (p.whatsapp ? `Message ${first} on WhatsApp or use the enquiry form below.` : `Use the enquiry form below to ask ${first} directly.`);
+    return `I don't have an exact answer for that yet. ${handoff}`;
   };
 
   /* ---------------- Blueprint Live Demo Builder (Zero Personal Names) ---------------- */
@@ -530,19 +554,19 @@
     return {
       isBlueprint: true,
       username: 'live-demo-blueprint',
-      name: '[Your Name / Studio]',
-      role: '[Your Role / Specialty]',
-      location: '[City, Country]',
+      name: 'Sample Coach Page',
+      role: 'Sample Role / Specialty',
+      location: 'City, Country',
       currency: 'USD',
       phoneCode: '+1',
-      availabilityStatus: 'Availability Badge · e.g. Open for 3 clients',
-      nextOpening: 'Next Opening Slot',
+      availabilityStatus: 'Sample · Open for enquiries',
+      nextOpening: 'Sample opening date',
       responseTime: 'Reply Speed (e.g. Under 2 hrs)',
-      botLanguages: '[Your Spoken Languages]',
+      botLanguages: 'Sample languages',
       clientsHelped: '',
       yearsExp: '',
       headline: 'Your clear value headline goes here, explaining the outcome you deliver.',
-      about: 'This interactive layout shows how your creator storefront looks to every visitor: image-backed services, case studies, clear workflow, client outcomes, and a checkout preview.',
+      about: 'This interactive sample shows how your creator storefront looks to every visitor: image-backed services, case studies, clear workflow, client outcomes, and a checkout preview.',
       whatsapp: '',
       instagram: 'https://instagram.com',
       youtube: 'https://youtube.com',
@@ -569,7 +593,7 @@
           currency: 'USD',
           duration: '8 weeks',
           timeline: 'Onboarding within 48 hours of checkout',
-          spotsLabel: '3 slots open',
+          spotsLabel: 'Sample availability',
           note: 'Reschedule before kickoff at no extra cost. Full scope reviewed together on Day 1.',
           buyLabel: 'Buy now',
           featured: true,
@@ -593,7 +617,7 @@
           currency: 'USD',
           duration: '90 min',
           timeline: '48h prep + recorded debrief',
-          spotsLabel: 'This week',
+          spotsLabel: 'Sample schedule',
           note: 'Includes 7-day async follow-up Q&A after the session.',
           buyLabel: 'Buy now',
           featured: false,
@@ -617,7 +641,7 @@
           currency: 'USD',
           duration: '2 hours live',
           timeline: 'Next cohort starting soon',
-          spotsLabel: '10 seats left',
+          spotsLabel: 'Sample cohort',
           note: 'Replay and templates unlocked immediately after confirmation.',
           buyLabel: 'Grab a seat',
           featured: false,
@@ -1438,7 +1462,7 @@
         nav.insertBefore(jump('colours','Colour pairings'),nav.querySelector('[href="#practice"]'));
         if (!page.avatarUrl && !page.videos?.length) {
           const card=find('.pf-identity-card');
-          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=69'))}">`);
+          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=74'))}">`);
         }
       }
     } else if (!hasContent) {
@@ -1709,10 +1733,19 @@
       <div class="pf-bp-banner">
         <div class="wrap pf-bp-banner-in">
           <div>
-            <b>Interactive Portfolio Blueprint</b>
-            <span>Demo only · Sample services, work and testimonials. No payments or orders are processed.</span>
+            <b>Interactive Sample Demo</b>
+            <span>Sample coach page — preview services, work and enquiries. No real payments or orders are processed.</span>
           </div>
           <a class="btn btn-clay pf-bp-cta" href="${esc(siteUrl('signin/#up'))}">Create yours →</a>
+        </div>
+      </div>` : ''}
+      ${opts.draftPreview ? `
+      <div class="pf-draft-banner" role="status">
+        <div class="wrap pf-draft-banner-in">
+          <div>
+            <strong>Private draft preview</strong> — hidden from the public and search engines until payment is approved and you publish a completed profile.
+          </div>
+          <a class="btn btn-ghost" href="${esc(siteUrl('dashboard/'))}">Back to dashboard</a>
         </div>
       </div>` : ''}
 
@@ -1982,20 +2015,20 @@
                 ${page.calendar ? `<div><a class="pf-text-link" href="${esc(safeHttpUrl(page.calendar))}" target="_blank" rel="noopener">Open external booking calendar →</a></div>` : ''}
               </div>
             </div>
-            <form id="pfLeadForm" class="pf-lead-form">
+            <form id="pfLeadForm" class="pf-lead-form" novalidate>
               <div class="pf-form-grid2">
                 <div class="pf-field">
-                  <label for="pfLname">Full name</label>
+                  <label for="pfLname">Full name <span aria-hidden="true">*</span></label>
                   <input id="pfLname" required placeholder="Your name">
                 </div>
                 <div class="pf-field">
-                  <label for="pfLphone">Phone / WhatsApp</label>
+                  <label for="pfLphone">Phone / WhatsApp <span aria-hidden="true">*</span></label>
                   <input id="pfLphone" required placeholder="${esc((page.phoneCode || '+1') + ' 98765 43210')}">
                 </div>
               </div>
               <div class="pf-form-grid2">
                 <div class="pf-field">
-                  <label for="pfLemail">Email address</label>
+                  <label for="pfLemail">Email address <span aria-hidden="true">*</span></label>
                   <input id="pfLemail" type="email" required placeholder="you@email.com">
                 </div>
                 <div class="pf-field">
@@ -2007,11 +2040,20 @@
                 </div>
               </div>
               <div class="pf-field">
+                <label for="pfLslot">Preferred call time &amp; timezone</label>
+                <input id="pfLslot" placeholder="e.g. Weekdays 6:00 PM (Your timezone auto-detected)">
+              </div>
+              <div class="pf-field">
                 <label for="pfLmsg">Tell me about your goal</label>
                 <textarea id="pfLmsg" rows="3" placeholder="What outcome are you aiming for and when would you like to start?"></textarea>
               </div>
+              <p class="pf-book-note" style="font-size:12px;opacity:0.85;margin:4px 0 10px 0;line-height:1.4">⏱ Direct follow-up within 24 business hours. No-show or rescheduled calls can be reorganized anytime.</p>
+              <label class="pf-consent" for="pfLconsent">
+                <input id="pfLconsent" type="checkbox" required>
+                <span>I agree to share these details so ${esc(firstName)} can reply to my enquiry. See the <a href="${esc(siteUrl('privacy/'))}">Privacy Policy</a>.</span>
+              </label>
               <button type="submit" class="btn btn-clay pf-submit-btn">${isBp ? 'Preview enquiry submission' : 'Send enquiry'}</button>
-              <div id="pfLeadStatus" class="pf-form-status" role="status"></div>
+              <div id="pfLeadStatus" class="pf-form-status" role="status" aria-live="polite"></div>
             </form>
           </div>
         </div>
@@ -2775,39 +2817,89 @@
     // Discovery call lead form
     r$('#pfLeadForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const lname = r$('#pfLname').value.trim();
-      const lphone = r$('#pfLphone').value.trim();
-      const lemail = r$('#pfLemail').value.trim();
+      const nameEl = r$('#pfLname');
+      const phoneEl = r$('#pfLphone');
+      const emailEl = r$('#pfLemail');
+      const consentEl = r$('#pfLconsent');
+      const statusEl = r$('#pfLeadStatus');
+      const slotEl = r$('#pfLslot');
+      const lname = nameEl.value.trim();
+      const lphone = phoneEl.value.trim();
+      const lemail = emailEl.value.trim();
       const lsvc = r$('#pfLservice').value;
+      const lslot = slotEl ? slotEl.value.trim() : '';
       const lmsg = r$('#pfLmsg').value.trim();
+      const fullMsg = [lslot ? 'Preferred time: ' + lslot : '', lmsg].filter(Boolean).join('\n');
+
+      if (lname.length < 2) {
+        statusEl.textContent = 'Please enter your full name.';
+        nameEl.focus();
+        return;
+      }
+      if (lphone.length < 5) {
+        statusEl.textContent = 'Please enter a valid phone or WhatsApp number.';
+        phoneEl.focus();
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lemail)) {
+        statusEl.textContent = 'Please enter a valid email address.';
+        emailEl.focus();
+        return;
+      }
+      if (consentEl && !consentEl.checked) {
+        statusEl.textContent = 'Please confirm the privacy checkbox before sending.';
+        consentEl.focus();
+        return;
+      }
 
       if (isBp || isEmbedded) {
-        r$('#pfLeadStatus').textContent = 'Preview only. Nothing was sent.';
+        statusEl.textContent = 'Preview only — nothing was sent or stored.';
         e.target.reset();
         showToast('Preview enquiry shown');
         return;
       }
 
-      if (lphone.length < 5) {
-        r$('#pfLeadStatus').textContent = 'Please enter a valid phone or WhatsApp number.';
-        r$('#pfLphone').focus();
-        return;
-      }
-
       try {
         if (page.firebaseBacked) {
-          await S.createLead(page.username, { name: lname, phone: lphone, email: lemail, serviceInterest: lsvc, message: lmsg });
+          await S.createLead(page.username, { name: lname, phone: lphone, email: lemail, serviceInterest: lsvc, message: fullMsg });
         } else {
-          await epRequest('public/'+page.username+'/lead','POST',{name:lname,phone:lphone,email:lemail,serviceInterest:lsvc,message:lmsg});
+          await epRequest('public/'+page.username+'/lead','POST',{name:lname,phone:lphone,email:lemail,serviceInterest:lsvc,message:fullMsg});
         }
-        r$('#pfLeadStatus').textContent = 'Request sent. No time has been reserved.';
+        const coachRawPhone = String(page.phoneNumber || page.phone || page.whatsapp || '').replace(/[^0-9]/g, '');
+        const waAlertText = encodeURIComponent(`Hi ${page.name || 'Coach'}, new discovery call enquiry received via your Enpage portfolio:\n\n👤 Name: ${lname}\n📞 Phone/WA: ${lphone}\n✉ Email: ${lemail}\n🎯 Service: ${lsvc || 'General enquiry'}\n⏰ Time: ${lslot || 'Flexible'}\n📝 Note: ${lmsg || 'None'}`);
+        const waAlertUrl = coachRawPhone ? `https://api.whatsapp.com/send?phone=${coachRawPhone}&text=${waAlertText}` : `https://api.whatsapp.com/send?text=${waAlertText}`;
+        const mailtoUrl = `mailto:${encodeURIComponent(page.publicEmail || page.email || '')}?subject=${encodeURIComponent('New Lead: ' + lname + ' — Discovery Call')}&body=${waAlertText}`;
+
+        statusEl.innerHTML = `
+          <div style="padding:14px;background:var(--card,#fff);border:1.5px solid #16a34a;border-radius:12px;margin-top:14px;color:var(--text,#111);box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:#16a34a;margin-bottom:6px">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Enquiry recorded successfully!
+            </div>
+            <p style="font-size:13px;margin:0 0 10px 0;line-height:1.4">Your request has been logged. Want instant confirmation? Connect directly with ${esc(firstName)} on WhatsApp:</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <a href="${waAlertUrl}" target="_blank" rel="noopener noreferrer" class="btn" style="background:#25D366;color:#fff;border:none;font-size:13px;padding:8px 14px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border-radius:8px;font-weight:600">
+                <span>💬</span> Send WhatsApp alert
+              </a>
+              ${(page.publicEmail || page.email) ? `<a href="${mailtoUrl}" class="btn btn-ghost" style="font-size:13px;padding:8px 14px;text-decoration:none;border-radius:8px">✉ Email copy</a>` : ''}
+            </div>
+          </div>
+        `;
       } catch {
-        r$('#pfLeadStatus').textContent = 'We could not send your request. Please try again.';
+        statusEl.textContent = 'We could not send your request. Please try again.';
         return;
       }
       e.target.reset();
       showToast('Enquiry sent');
     });
+
+    try {
+      const detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const slotInput = r$('#pfLslot');
+      if (slotInput && detectedTz && !slotInput.value) {
+        slotInput.placeholder = `e.g. Weekdays 6:00 PM (${detectedTz})`;
+      }
+    } catch {}
 
     if(isBp && launcher) r$('.pf-jump-in')?.prepend(launcher);
     renderServices('All');
@@ -2870,14 +2962,53 @@
         return;
       }
     }
+    const setRobots = value => {
+      let tag = document.querySelector('meta[name="robots"]');
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.name = 'robots';
+        document.head.appendChild(tag);
+      }
+      tag.content = value;
+    };
+    setRobots('noindex,nofollow');
     if(!page){
-      root.innerHTML = '<section class="wrap"><h1>Portfolio unavailable</h1><p>Ask the creator for an updated link. A draft saved on another device cannot open here.</p></section>';
+      root.innerHTML = '<section class="page-hero"><div class="wrap"><div class="kicker">Not available</div><h1>This page isn’t live yet</h1><p class="lead">The creator may still be finishing their draft, or the link may be out of date.</p><p style="margin-top:20px"><a class="btn btn-clay" href="'+esc(siteUrl(''))+'">Back to Enpage home</a></p></div></section>';
       return;
+    }
+    const curUid = fb?.currentUser?.()?.uid || '';
+    const isOwner = Boolean(curUid && page.ownerUid && curUid === page.ownerUid);
+    const hasPlaceholder = v => /^your (role|best headline|name)/i.test(String(v || '').trim());
+    const hasContent = Boolean(
+      (page.services || []).length > 0 ||
+      (page.guides || []).length > 0 ||
+      (page.portfolioItems || []).length > 0 ||
+      (page.about && String(page.about).trim().length >= 24 && !hasPlaceholder(page.about))
+    );
+    const isUnpublished = !page.sharedCopy && page.published !== true;
+    const isIncomplete = !page.sharedCopy && !hasContent && (hasPlaceholder(page.headline) || hasPlaceholder(page.role) || !page.headline);
+    if ((isUnpublished || isIncomplete) && !isOwner) {
+      root.innerHTML = '<section class="page-hero"><div class="wrap"><div class="kicker">Draft preview</div><h1>This creator page is still in progress</h1><p class="lead">Pages stay private until setup is completed and published. Please check back soon or ask the creator for an updated link.</p><p style="margin-top:20px"><a class="btn btn-clay" href="'+esc(siteUrl(''))+'">Back to Enpage home</a></p></div></section>';
+      return;
+    }
+    const draftPreview = Boolean(isUnpublished || isIncomplete);
+    if (!draftPreview && !page.sharedCopy && page.published === true) {
+      setRobots('index,follow');
     }
     document.title = page.name + ' · Enpage';
     window.__enpageChatGreeting = ()=>CreatorTools.greeting(page);
     window.__enpageChatReply = CreatorTools.assistant(page,svc=>S.formatServicePrice(svc));
-    await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,deepServiceId:params.get('service')});
+    await renderPortfolioInto(root,page,{shared:!!page.sharedCopy,portable,draftPreview,deepServiceId:params.get('service')});
+    if (draftPreview) {
+      $('chatBtn').hidden = true;
+      const leadForm = root.querySelector('#pfLeadForm');
+      if (leadForm) {
+        leadForm.querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
+        const st = root.querySelector('#pfLeadStatus');
+        if (st) st.textContent = 'Enquiry form and assistant turn on automatically after payment approval and publishing.';
+      }
+      return;
+    }
     CreatorTools.setupVisitor(page,siteUrl);
     if (published) return;
     if (portable) {
@@ -2892,8 +3023,7 @@
       return;
     }
     if (page.firebaseBacked) {
-      const curUid = fb?.currentUser?.()?.uid;
-      if (!curUid || curUid !== page.ownerUid) {
+      if (!isOwner) {
         S.recordPageView(slug, { source: S.detectSource(), device: S.detectDevice() }).catch(() => {});
       }
     } else {
@@ -3379,6 +3509,7 @@
               <button type="button" class="db-mini-btn" data-copy-src="ig">Copy Instagram link</button>
               <button type="button" class="db-mini-btn" data-copy-src="wa">Copy WhatsApp link</button>
               <button type="button" class="db-mini-btn" data-copy-src="yt">Copy YouTube link</button>
+              <button type="button" class="db-mini-btn" id="dbDownloadQr">Download QR Code</button>
             </div>
             ` : ""}
           </div>
@@ -3941,6 +4072,25 @@
 
     // Overview share buttons
     $('dbCopyShareBtn')?.addEventListener('click', () => copyText(shareUrl, 'Portfolio link copied'));
+    $('dbDownloadQr')?.addEventListener('click', () => {
+      const targetUrl = shareUrl || siteUrl('creator/?u=' + encodeURIComponent(username));
+      try {
+        if (typeof PortfolioShare !== 'undefined' && PortfolioShare.qrImage) {
+          const imgUrl = PortfolioShare.qrImage(targetUrl);
+          const a = document.createElement('a');
+          a.href = imgUrl;
+          a.download = `enpage-qr-${username || 'portfolio'}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('QR code downloaded');
+        } else {
+          $('epShare')?.click();
+        }
+      } catch {
+        $('epShare')?.click();
+      }
+    });
     ws.querySelectorAll('[data-copy-src]').forEach((b) => {
       b.onclick = () => {
         const sep = shareUrl.includes('?') ? '&' : '?';

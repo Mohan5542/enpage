@@ -8,7 +8,7 @@
   };
   const load = file => new Promise((resolve,reject)=>{
     const script = document.createElement('script');
-    script.src = '../assets/'+file+'.js?v=69';
+    script.src = '../assets/'+file+'.js?v=74';
     script.onload = resolve;
     script.onerror = reject;
     document.body.append(script);

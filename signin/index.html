@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=69">
+<link rel="stylesheet" href="../assets/styles.css?v=74">
 <meta property="og:title" content="Sign in — Enpage">
 <meta property="og:description" content="Sign in or create your Enpage account.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23C2410C%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2758%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Georgia%27%3EE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="../assets/review.css?v=69">
-<script src="../assets/release.js?v=69"></script>
-<link rel="stylesheet" href="../assets/footer.css?v=69">
+<link rel="stylesheet" href="../assets/review.css?v=74">
+<script src="../assets/release.js?v=74"></script>
+<link rel="stylesheet" href="../assets/footer.css?v=74">
 </head>
 <body class="ep-auth-body">
 
@@ -57,6 +57,31 @@
       <p class="sub2" id="authSub">Sign in to manage your page and leads.</p>
     </div>
 
+    <section id="authPlanSummary" class="ep-plan-summary" aria-label="Selected plan and payment steps" hidden>
+      <div class="ep-plan-summary-top">
+        <div>
+          <small class="ep-plan-kicker">Selected plan</small>
+          <b id="authPlanName">Complete Portfolio</b>
+          <span id="authPlanDesc">Multi-service storefront, YouTube gallery &amp; analytics</span>
+        </div>
+        <div class="ep-plan-price">
+          <strong id="authPlanTotal">$548</strong>
+          <small id="authPlanBreakdown">$499 setup + $49 first month</small>
+        </div>
+      </div>
+      <div class="ep-plan-picks" role="group" aria-label="Change plan">
+        <button type="button" data-auth-plan="starter">Starter</button>
+        <button type="button" data-auth-plan="complete">Complete</button>
+        <button type="button" data-auth-plan="growth">Growth</button>
+      </div>
+      <ol class="ep-plan-steps">
+        <li><b>Create account free first</b> — build and preview your draft before paying anything.</li>
+        <li><b>Pay &amp; submit reference in Step 5</b> — UPI (<span id="authPlanInr">₹46,040</span> INR) or PayPal / Card link / Bank transfer (<span id="authPlanUsd">$548</span> USD).</li>
+        <li><b>Manual verification (2–12 hrs)</b> — once verified, your live link unlocks and we send your receipt &amp; invoice by email or WhatsApp.</li>
+      </ol>
+      <p class="ep-plan-note">0% commission on your sales. No automatic charge today — you choose when to pay inside your dashboard.</p>
+    </section>
+
     <div class="ep-google-wrap">
       <button type="button" id="googleAuthBtn" class="ep-google-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.2-.2-1.7H12z"/><path fill="#34A853" d="M3.3 7.3l3.2 2.3C7.4 7.7 9.5 6.4 12 6.4c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 8.2 2.2 4.9 4.4 3.3 7.3z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.9-.9 6.5-2.4l-3-2.5c-.8.6-1.9 1-3.5 1-2.7 0-5-1.8-5.8-4.3l-3.2 2.5C4.6 19.3 8 21.8 12 21.8z"/><path fill="#4285F4" d="M21.4 12.2c0-.6-.1-1.2-.2-1.7H12v3.9h5.5c-.3 1.4-1.1 2.5-2.1 3.2l3 2.5c1.8-1.6 3-4.1 3-7.9z"/></svg>
@@ -68,21 +93,22 @@
     <form id="authForm" class="ep-auth-form" novalidate>
       <p id="localInfo" role="status" hidden></p>
       <div id="nameRow" class="ep-field" style="display:none">
-        <label for="cname">Full name</label>
+        <label for="cname">Full name <span aria-hidden="true">*</span></label>
         <input id="cname" name="name" autocomplete="name" placeholder="Your full name">
-        <label for="signupUsername">Username</label>
-        <input id="signupUsername" autocomplete="username" maxlength="40" placeholder="your-name" autocapitalize="none" spellcheck="false" aria-describedby="addressHint">
+        <label for="signupUsername">Username <span aria-hidden="true">*</span></label>
+        <input id="signupUsername" autocomplete="username" maxlength="40" placeholder="your-name" autocapitalize="none" spellcheck="false" aria-describedby="addressHint usernameStatus">
         <small id="addressHint">Use letters, numbers and single hyphens. Your public address will end in /creator/your-name.</small>
+        <small id="usernameStatus" class="ep-username-status" role="status" aria-live="polite" hidden></small>
       </div>
 
       <div class="ep-field">
-        <label for="email">Email</label>
+        <label for="email">Email <span aria-hidden="true">*</span></label>
         <input id="email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required>
       </div>
 
       <div class="ep-field">
         <div class="ep-label-row">
-          <label for="pass">Password</label>
+          <label for="pass">Password <span aria-hidden="true">*</span></label>
           <button type="button" class="ep-inline-help" id="forgotBtn">Forgot?</button>
         </div>
         <div class="pass-wrap">
@@ -94,9 +120,16 @@
         </div>
         <div id="passMeter" class="ep-pass-meter" hidden>
           <div class="ep-pass-bars"><i></i><i></i><i></i><i></i></div>
-          <span id="passMeterText">Use 6+ characters with a number or symbol</span>
+          <span id="passMeterText">Use 8+ characters with letters and a number</span>
         </div>
       </div>
+
+      <div id="passConfirmWrap" class="ep-field" hidden>
+        <label for="passConfirm">Confirm password <span aria-hidden="true">*</span></label>
+        <input id="passConfirm" type="password" autocomplete="new-password" placeholder="Re-enter your password">
+      </div>
+
+      <p id="verifyEmailNote" class="ep-verify-note" hidden>We will send a verification email after sign-up — please confirm it to unlock your dashboard and protect your account.</p>
 
       <div id="forgotNote" class="ep-info-note" hidden>
         Local preview accounts stay in this browser.
@@ -122,16 +155,16 @@
         <p>Show your work, share your services and turn enquiries into conversations.</p>
         <a class="ep-foot-demo" href="../demo/">Explore the live demo <span aria-hidden="true">↗</span></a>
       </div>
-      <nav aria-label="Explore"><h4>Explore</h4><a href="../how-it-works/">How it works</a><a href="../features/">Features</a><a href="../pricing/">Pricing</a></nav>
+      <nav aria-label="Explore"><h4>Explore</h4><a href="../how-it-works/">How it works</a><a href="../features/">Features</a><a href="../pricing/">Pricing</a><a href="../about/">About</a></nav>
       <nav aria-label="Creators"><h4>Creators</h4><a href="../signin/#up">Create account</a><a href="../signin/">Sign in</a><a href="../dashboard/">Dashboard</a></nav>
       <nav aria-label="Support"><h4>Support</h4><a href="../faq/">FAQs</a><a href="../contact/">Contact us</a><a href="mailto:info@brandique.in">info@brandique.in</a></nav>
     </div>
-    <div class="ep-foot-end"><div><a class="ep-admin-link" href="../admin/" aria-label="Admin sign in">©</a> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
+    <div class="ep-foot-end"><div><span class="ep-foot-c">©</span> 2026 Enpage · A BrandiQue Venture</div><div><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></div></div>
   </div>
 </footer>
-<script src="../assets/profile.js?v=69"></script>
-<script src="../assets/store.js?v=69"></script>
-<script type="module" src="../assets/firebase-db.js?v=69"></script>
-<script src="../assets/platform.js?v=69"></script>
+<script src="../assets/profile.js?v=74"></script>
+<script src="../assets/store.js?v=74"></script>
+<script type="module" src="../assets/firebase-db.js?v=74"></script>
+<script src="../assets/platform.js?v=74"></script>
 </body>
 </html>

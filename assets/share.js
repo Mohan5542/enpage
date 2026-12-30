@@ -143,5 +143,5 @@ window.PortfolioShare = (() => {
     if (published) generate();
     else find('form').onsubmit=generate;
   }
-  return {read,show};
+  return {read,show,encode,qrImage};
 })();
