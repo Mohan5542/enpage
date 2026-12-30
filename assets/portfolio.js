@@ -1462,7 +1462,7 @@
         nav.insertBefore(jump('colours','Colour pairings'),nav.querySelector('[href="#practice"]'));
         if (!page.avatarUrl && !page.videos?.length) {
           const card=find('.pf-identity-card');
-          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=74'))}">`);
+          card.insertAdjacentHTML('afterbegin',`<img class="makeup-art" alt="" src="${esc(siteUrl('assets/makeup.svg?v=75'))}">`);
         }
       }
     } else if (!hasContent) {

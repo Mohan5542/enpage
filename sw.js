@@ -1,5 +1,5 @@
 // Bump this together with the asset query strings in every HTML entry point.
-const version = '74';
+const version = '75';
 const prefix = 'enpage:' + self.registration.scope + ':';
 const cacheName = prefix + version;
 const pages = ['','features/','how-it-works/','faq/','pricing/','demo/','creator/',
@@ -39,9 +39,24 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET'||!request.url.startsWith(self.registration.scope)) return;
   const path=request.url.slice(self.registration.scope.length);
-  const key=request.mode==='navigate' ? path.split(/[?#]/)[0].replace(/index\.html$/,'') : path;
-  if(!(request.mode==='navigate' ? pages : files).includes(key)) return;
-  // Never cache API responses, private records, or user-specific query strings.
+  if(request.mode==='navigate'){
+    const key=path.split(/[?#]/)[0].replace(/index\.html$/,'');
+    if(!pages.includes(key)) return;
+    // Network-first for HTML navigations so page switches never revert to stale cached HTML.
+    event.respondWith((async()=>{
+      const cache=await caches.open(cacheName);
+      try{
+        const fresh=await fetch(request,{cache:'no-store'});
+        if(fresh&&fresh.ok) cache.put(absolute(key),fresh.clone()).catch(()=>{});
+        return fresh;
+      }catch{
+        return (await cache.match(absolute(key))) || Response.error();
+      }
+    })());
+    return;
+  }
+  if(!files.includes(path)) return;
+  // Versioned static assets (?v=...) are immutable per release.
   event.respondWith(caches.open(cacheName).then(async cache=>
-    (await cache.match(absolute(key))) || fetch(request,{cache:'no-store'})));
+    (await cache.match(absolute(path))) || fetch(request,{cache:'no-store'})));
 });
